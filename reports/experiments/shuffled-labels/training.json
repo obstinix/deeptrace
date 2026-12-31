@@ -1,0 +1,200 @@
+{
+  "dataset": "gan140k_shuffled",
+  "architecture": "efficientnet_b0",
+  "dropout": 0.2,
+  "training": {
+    "epochs": 3,
+    "samples_per_epoch": 32000,
+    "batch_size": 64,
+    "accumulate": 1,
+    "lr_head": 0.0001,
+    "lr_backbone": 5e-05,
+    "lr_backbone_first": 2e-05,
+    "weight_decay": 0.02,
+    "warmup_epochs": 1.0,
+    "label_smoothing": 0.05,
+    "ema_decay": 0.999,
+    "clip_norm": 1.0,
+    "patience": 6,
+    "seed": 0
+  },
+  "augmentation": {
+    "flip": {
+      "p": 0.5
+    },
+    "affine": {
+      "p": 0.5,
+      "degrees": 6.0,
+      "scale": [
+        0.94,
+        1.08
+      ],
+      "shift": 0.03
+    },
+    "colour": {
+      "p": 0.8,
+      "brightness": 0.25,
+      "contrast": 0.25,
+      "saturation": 0.25,
+      "hue": 6.0
+    },
+    "grey": {
+      "p": 0.05
+    },
+    "rescale": {
+      "p": 0.5,
+      "factor": [
+        0.3,
+        0.9
+      ]
+    },
+    "blur": {
+      "p": 0.25,
+      "sigma": [
+        0.3,
+        1.8
+      ]
+    },
+    "noise": {
+      "p": 0.25,
+      "sigma": [
+        1.0,
+        9.0
+      ]
+    },
+    "jpeg": {
+      "p": 0.7,
+      "quality": [
+        30,
+        95
+      ]
+    },
+    "erase": {
+      "p": 0.25,
+      "area": [
+        0.02,
+        0.12
+      ]
+    }
+  },
+  "manifest_sha256": "facb937d7f90641d41e23858e9acbddef6a84594b395e9d0b02267f8092b46a2",
+  "parameters": 4010110,
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "torch": "2.11.0+cu128",
+  "steps_per_epoch": 500,
+  "best": {
+    "auc": 0.470418,
+    "epoch": 2
+  },
+  "training_minutes": 5.2,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 0.69430419921875,
+      "images_per_second": 255.3,
+      "max_temperature_c": 77.88,
+      "lr_curve": [
+        [
+          100,
+          1.9960079840319362e-05
+        ],
+        [
+          200,
+          3.9920159680638724e-05
+        ],
+        [
+          300,
+          5.988023952095808e-05
+        ],
+        [
+          400,
+          7.984031936127745e-05
+        ],
+        [
+          500,
+          9.98003992015968e-05
+        ]
+      ],
+      "val_auc": 0.435243,
+      "val_balanced_accuracy": 0.454539,
+      "val_accuracy": 0.463029,
+      "val_recall": 0.27114,
+      "val_calibration_error": 0.064956,
+      "accumulate": 1,
+      "gpu_memory_gb": 3.0,
+      "seconds": 169.1
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6926909790039063,
+      "images_per_second": 529.1,
+      "max_temperature_c": 84.41,
+      "lr_curve": [
+        [
+          600,
+          9.7625120033811e-05
+        ],
+        [
+          700,
+          9.06375492512025e-05
+        ],
+        [
+          800,
+          7.972103549313659e-05
+        ],
+        [
+          900,
+          6.594416318607654e-05
+        ],
+        [
+          1000,
+          5.0655508580551034e-05
+        ]
+      ],
+      "val_auc": 0.470418,
+      "val_balanced_accuracy": 0.48003,
+      "val_accuracy": 0.480153,
+      "val_recall": 0.477378,
+      "val_calibration_error": 0.044022,
+      "accumulate": 1,
+      "gpu_memory_gb": 3.0,
+      "seconds": 71.2
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.6930716552734375,
+      "images_per_second": 525.4,
+      "max_temperature_c": 83.72,
+      "lr_curve": [
+        [
+          1100,
+          3.535163171166922e-05
+        ],
+        [
+          1200,
+          2.153058267573727e-05
+        ],
+        [
+          1300,
+          1.0545262049303184e-05
+        ],
+        [
+          1400,
+          3.470989554511796e-06
+        ],
+        [
+          1500,
+          1.0002442725080187e-06
+        ]
+      ],
+      "val_auc": 0.46406,
+      "val_balanced_accuracy": 0.475722,
+      "val_accuracy": 0.47743,
+      "val_recall": 0.438832,
+      "val_calibration_error": 0.044078,
+      "accumulate": 1,
+      "gpu_memory_gb": 3.0,
+      "seconds": 71.5
+    }
+  ]
+}

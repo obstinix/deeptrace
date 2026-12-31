@@ -10,3 +10,5 @@ public/runtime/
 tests/fixtures/parity/
 # Interim models used while building
 public/models/interim.onnx
+
+.shot*.mjs
