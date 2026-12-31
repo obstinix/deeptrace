@@ -38,63 +38,19 @@ class AttentionRollout:
         self.head_fusion   = head_fusion
         self.discard_ratio = discard_ratio
         self._attention_weights: List[torch.Tensor] = []
-        self._hooks = []
-        self._register_hooks()
 
-    def _register_hooks(self):
-        """Register a forward hook on every attention module in the ViT blocks."""
-        self._hooks = []
-        for block in self.model.blocks:
-            # timm ViT blocks expose attention weights via block.attn.attn_drop
-            # We hook the softmax output of the attention module directly.
-            hook = block.attn.register_forward_hook(self._hook_fn)
-            self._hooks.append(hook)
+    def _listen(self, attention: nn.Module):
+        """Work out the attention of one layer from its own query, key and value output.
 
-    def _hook_fn(self, module, input, output):
-        # timm's Attention module stores the raw attention map before dropout
-        # in module.attn_weights when you set attn_drop_rate=0.
-        # Fallback: recompute from the QK product captured in the module.
-        if hasattr(module, "attn_weights"):
-            self._attention_weights.append(module.attn_weights.detach())
-        else:
-            # Reconstruct from the output — this path is for timm < 1.0
-            # where attn_weights is not stored as an attribute.
-            # We catch it by patching forward; see _patch_attn_forward() below.
-            pass
-
-    def _patch_attn_forward(self):
+        The layer itself is not changed. timm uses a fused attention function that never exposes the weights.
         """
-        Monkey-patch timm attention blocks to store attention weights.
-        Called automatically if the hook-based approach finds no weights.
-        """
-        for block in self.model.blocks:
-            orig_forward = block.attn.forward
-
-            def make_patched(orig):
-                def patched_forward(x, *args, **kwargs):
-                    B, N, C = x.shape
-                    qkv = block.attn.qkv(x)
-                    qkv = qkv.reshape(B, N, 3, block.attn.num_heads,
-                                      C // block.attn.num_heads).permute(2, 0, 3, 1, 4)
-                    q, k, v = qkv.unbind(0)
-                    scale   = math.sqrt(q.shape[-1])
-                    attn    = (q @ k.transpose(-2, -1)) / scale
-                    attn    = attn.softmax(dim=-1)
-                    # Store for rollout
-                    self._attention_weights.append(attn.detach())
-                    attn_drop = block.attn.attn_drop(attn)
-                    out = (attn_drop @ v).transpose(1, 2).reshape(B, N, C)
-                    out = block.attn.proj(out)
-                    out = block.attn.proj_drop(out)
-                    return out
-                return patched_forward
-
-            block.attn.forward = make_patched(orig_forward)
-
-    def remove_hooks(self):
-        for h in self._hooks:
-            h.remove()
-        self._hooks = []
+        def hook(_module, _input, qkv):
+            batch, tokens, _ = qkv.shape
+            q, k, _ = qkv.reshape(batch, tokens, 3, attention.num_heads, -1).permute(2, 0, 3, 1, 4).unbind(0)
+            q, k = attention.q_norm(q), attention.k_norm(k)
+            weights = (q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])).softmax(dim=-1)
+            self._attention_weights.append(weights.detach())
+        return hook
 
     def __call__(self, input_tensor: torch.Tensor) -> np.ndarray:
         """
@@ -109,24 +65,13 @@ class AttentionRollout:
         """
         self._attention_weights = []
         self.model.eval()
-
-        with torch.no_grad():
-            _ = self.model(input_tensor)
-
-        # If hooks didn't capture weights, try the patched approach
-        if len(self._attention_weights) == 0:
-            self.remove_hooks()
-            self._patch_attn_forward()
-            self._attention_weights = []
+        hooks = [block.attn.qkv.register_forward_hook(self._listen(block.attn)) for block in self.model.blocks]
+        try:
             with torch.no_grad():
-                _ = self.model(input_tensor)
-
-        if len(self._attention_weights) == 0:
-            raise RuntimeError(
-                "AttentionRollout: could not capture attention weights. "
-                "Ensure timm >= 0.9 and attn_drop_rate=0.0 in build_model()."
-            )
-
+                self.model(input_tensor)
+        finally:
+            for hook in hooks:
+                hook.remove()
         return self._rollout()
 
     def _rollout(self) -> np.ndarray:
