@@ -4,27 +4,24 @@ tests/test_auth.py
 Unit tests for DeepTrace API key management, database operations,
 tier restrictions, and in-memory rate limit fallbacks.
 """
-import pytest
-import os
-import sqlite3
-import time
-from pathlib import Path
-
-# Override DB path for tests to avoid writing to production/development DB
-os.environ["DEEPTRACE_DB_PATH"] = "tests/test_deeptrace.db"
+from types import SimpleNamespace
 
 import api.auth.keys as key_store
 import api.auth.ratelimit as rl
+import pytest
 from api.auth.tiers import get_tier
 
+
 @pytest.fixture(autouse=True)
-async def setup_test_db():
-    """Initialises a clean temporary test database before every test."""
-    db_path = Path("tests/test_deeptrace.db")
-    db_path.unlink(missing_ok=True)
+async def setup_test_db(tmp_path, monkeypatch):
+    """A clean database for every test, and a Redis that is down without a connection timeout."""
+    def down():
+        raise ConnectionError("no Redis in tests")
+
+    monkeypatch.setattr(key_store, "DB_PATH", str(tmp_path / "keys.db"))
+    monkeypatch.setattr(rl, "_r", down)
     await key_store.init_db()
-    yield
-    db_path.unlink(missing_ok=True)
+
 
 @pytest.mark.anyio
 async def test_key_lifecycle():
@@ -33,7 +30,7 @@ async def test_key_lifecycle():
     key_info = await key_store.create_key(name="test-key", tier="free", notes="Unit test key")
     assert "raw_key" in key_info
     assert key_info["tier"] == "free"
-    
+
     raw_key = key_info["raw_key"]
     key_id = key_info["id"]
 
@@ -43,7 +40,7 @@ async def test_key_lifecycle():
     assert record["id"] == key_id
     assert record["name"] == "test-key"
     assert record["tier"] == "free"
-    
+
     # 3. List Keys
     keys = await key_store.list_keys()
     assert len(keys) >= 1
@@ -58,13 +55,15 @@ async def test_key_lifecycle():
     assert record_after is None
 
 @pytest.mark.anyio
-async def test_rate_limiting_fallback():
+async def test_rate_limiting_fallback(monkeypatch):
     """Tests that rate limiter falls back gracefully to in-memory limits when Redis is down."""
     # Reset in-memory counter state
     rl._IN_MEMORY_LIMITS.clear()
-    
+    # The limiter counts per clock minute, so the clock must not move during the test
+    monkeypatch.setattr(rl, "time", SimpleNamespace(time=lambda: 1_000_000.0))
+
     key_id = "test-client-id"
-    
+
     # 1. Run 3 requests under a limit of 5
     for i in range(3):
         state = rl.check_and_increment(
@@ -83,7 +82,7 @@ async def test_rate_limiting_fallback():
     # 3. Assert next one raises RateLimitExceeded
     with pytest.raises(rl.RateLimitExceeded) as exc_info:
         rl.check_and_increment(key_id, 5, 100, 500)
-        
+
     assert exc_info.value.window == "minute"
     assert exc_info.value.limit == 5
 
