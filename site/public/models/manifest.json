@@ -1,0 +1,1 @@
+{"name": "efficientnet_b0", "file": "interim.onnx", "bytes": 16021148, "sha256": "fb2cb80051f6874ce5fe908340f2f11b51bc4b45bc0fb0ed167c5d4144e97df5", "input_size": 224, "temperature": 1.0, "thresholds": null}

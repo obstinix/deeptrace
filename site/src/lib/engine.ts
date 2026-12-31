@@ -58,6 +58,9 @@ export class Engine {
 
   /** Downloads the model once. Later calls return the same promise, unless it failed. */
   load(listeners: Listeners = {}): Promise<Loaded> {
+    if (typeof OffscreenCanvas === "undefined") {
+      return Promise.reject(new Error("This browser is too old to examine photos. Safari 17 or a current Chrome, Edge or Firefox can."));
+    }
     const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
     // ?backend=wasm turns WebGPU off, for tests and for visitors whose graphics driver misbehaves
     const wasmOnly = new URLSearchParams(location.search).get("backend") === "wasm";
