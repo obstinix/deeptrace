@@ -1,7 +1,7 @@
 """Metrics and evaluation reports.
 
 Every published number comes from a report that this module writes. The positive
-class is fake. A case is called fake when p_fake >= threshold.
+class is fake, so recall is the true positive rate. A case is called fake when p_fake >= threshold.
 """
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.utils.calibration import expected_calibration_error
 
 RESAMPLES = 1000
-INTERVAL_METRICS = ("balanced_accuracy", "accuracy", "auc", "equal_error_rate", "precision", "recall", "f1")
+INTERVAL_METRICS = (
+    "balanced_accuracy", "accuracy", "auc", "equal_error_rate", "precision", "recall", "f1",
+    "false_positive_rate", "true_negative_rate", "false_negative_rate",
+    "tpr_at_1pct_fpr", "tpr_at_0.1pct_fpr", "fpr_at_95pct_tpr",
+)
 
 
 def _ratio(a: float, b: float) -> float:
@@ -45,13 +49,20 @@ class _Scored:
             "precision": precision,
             "recall": recall,
             "f1": _ratio(2 * tp, 2 * tp + fp + fakes - tp),
-            "auc": float("nan"),
-            "equal_error_rate": float("nan"),
+            "false_positive_rate": 1 - specificity,
+            "true_negative_rate": specificity,
+            "false_negative_rate": 1 - recall,
+            **dict.fromkeys(("auc", "equal_error_rate", "tpr_at_1pct_fpr", "tpr_at_0.1pct_fpr", "fpr_at_95pct_tpr"),
+                            float("nan")),
         }
         if fakes and reals:
             tpr = np.concatenate([[0.0], np.cumsum(w * self.fake)[self.ends] / fakes])
             fpr = np.concatenate([[0.0], np.cumsum(w * ~self.fake)[self.ends] / reals])
             out["auc"] = float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
+            # The best real threshold that keeps the limit. No interpolation between thresholds.
+            out["tpr_at_1pct_fpr"] = float(tpr[fpr <= 0.01].max())
+            out["tpr_at_0.1pct_fpr"] = float(tpr[fpr <= 0.001].max())
+            out["fpr_at_95pct_tpr"] = float(fpr[tpr >= 0.95 - 1e-12].min())
             # Where the false alarm rate meets the miss rate, between two ROC points.
             gap = fpr - (1 - tpr)
             i = int(np.argmax(gap >= 0))

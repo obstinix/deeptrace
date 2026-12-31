@@ -45,6 +45,19 @@ def test_perfect_and_reversed_scores():
     assert (bad["auc"], bad["equal_error_rate"]) == (0.0, 1.0)
 
 
+def test_operating_points():
+    labels = np.repeat([0, 1], 1000)
+    scores = np.concatenate([np.linspace(0, 0.5, 1000), np.linspace(0.4, 1, 1000)])
+    m = compute_metrics(labels, scores, resamples=5)
+    reals, fakes = np.sort(scores[:1000])[::-1], scores[1000:]
+    # At most 10 and 1 false alarms in 1000 reals
+    assert m["tpr_at_1pct_fpr"] == pytest.approx((fakes > reals[10]).mean(), abs=2e-3)
+    assert m["tpr_at_0.1pct_fpr"] == pytest.approx((fakes > reals[1]).mean(), abs=2e-3)
+    assert m["fpr_at_95pct_tpr"] == pytest.approx((scores[:1000] >= np.sort(fakes)[50]).mean(), abs=2e-3)
+    assert m["false_positive_rate"] == pytest.approx(1 - m["true_negative_rate"])
+    assert m["false_negative_rate"] == pytest.approx(1 - m["recall"])
+
+
 def test_intervals_resample_videos_not_frames(scores):
     """Copies of the same frame add no information, so they must not narrow the interval."""
     labels, p = scores

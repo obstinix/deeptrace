@@ -14,13 +14,13 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from sklearn.metrics import roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.data.manifest import ManifestDataset  # noqa: E402
+from deepfake_recognition.data.manifest import CropLoader, ManifestDataset  # noqa: E402
 from deepfake_recognition.evaluation import (  # noqa: E402
     RESAMPLES,
     compute_metrics,
@@ -29,24 +29,28 @@ from deepfake_recognition.evaluation import (  # noqa: E402
     video_scores,
     write_report,
 )
-from deepfake_recognition.labels import p_fake_from_logits  # noqa: E402
+from deepfake_recognition.labels import REAL, p_fake_from_logits  # noqa: E402
+from deepfake_recognition.preprocess import to_input_batch  # noqa: E402
 
 
 @torch.no_grad()
 def predict_logits(model: torch.nn.Module, dataset: ManifestDataset, device: str,
-                   batch_size: int = 64, workers: int = 0) -> np.ndarray:
-    """Logits for every row, in manifest order."""
-    loader = DataLoader(dataset, batch_size=batch_size, num_workers=workers, pin_memory=device == "cuda")
-    return np.concatenate([model(x.to(device)).float().cpu().numpy() for x, _, _ in loader])
+                   batch_size: int = 64, threads: int = 8, loader: CropLoader | None = None) -> np.ndarray:
+    """Logits for every row, in manifest order. A custom loader may change the crops first."""
+    loader = loader or CropLoader(dataset, batch_size, threads)
+    return np.concatenate([
+        model(to_input_batch(crops.to(device), dataset.input_size)).float().cpu().numpy()
+        for crops, _ in loader.batches(range(len(dataset)))
+    ])
 
 
 def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test", device: str = "cpu",
-             threshold: float = 0.5, batch_size: int = 64, workers: int = 0, resamples: int = RESAMPLES,
+             threshold: float = 0.5, batch_size: int = 64, threads: int = 8, resamples: int = RESAMPLES,
              allow_identity_overlap: bool = False) -> dict:
     model, meta = load_model(checkpoint, device)
     dataset = ManifestDataset(manifest, split, meta["preprocess"]["input_size"],
                               allow_identity_overlap=allow_identity_overlap)
-    logits = predict_logits(model, dataset, device, batch_size, workers)
+    logits = predict_logits(model, dataset, device, batch_size, threads)
     labels, scores = dataset.targets(), p_fake_from_logits(logits)
     videos = np.array([r.video_id for r in dataset.rows])
     has_videos = len(np.unique(videos)) < len(videos)
@@ -70,6 +74,16 @@ def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test
             **compute_metrics(video_labels, per_video, np.arange(len(per_video)), threshold, resamples),
             "roc": roc_points(video_labels, per_video),
         }
+    sources = sorted({(r.label, r.source) for r in dataset.rows})
+    if len(sources) > 2:
+        source = np.array([r.source for r in dataset.rows])
+        report["called_fake_by_source"] = {
+            name: {"label": label, "images": int((source == name).sum()),
+                   "called_fake": round(float((scores[source == name] >= threshold).mean()), 6),
+                   **({} if label == "real" else {"auc_against_all_real": round(float(roc_auc_score(
+                       labels[(source == name) | (labels == REAL)], scores[(source == name) | (labels == REAL)])), 6)})}
+            for label, name in sources
+        }
     return report
 
 
@@ -81,14 +95,14 @@ def main() -> None:
     parser.add_argument("--split", default="test", choices=["val", "test"])
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--allow-identity-overlap", action="store_true", help="only for protocol B, which has it by design")
     parser.add_argument("--out", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
 
     report = evaluate(args.checkpoint, args.manifest, args.protocol, args.split,
                       "cuda" if torch.cuda.is_available() else "cpu", args.threshold,
-                      args.batch_size, args.workers, allow_identity_overlap=args.allow_identity_overlap)
+                      args.batch_size, args.threads, allow_identity_overlap=args.allow_identity_overlap)
     suffix = "" if args.split == "test" else f"_{args.split}"
     path = args.out / report["model"] / f"{report['dataset']}_{args.protocol}{suffix}.json"
     write_report(path, report)
