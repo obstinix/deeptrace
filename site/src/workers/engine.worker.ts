@@ -35,8 +35,8 @@ async function fetchModel(url: string, model: ModelInfo, onProgress: (loaded: nu
     if ((await sha256(data)) === model.sha256) return { data, cached: true };
     await cache?.delete(key);
   }
-  const response = await fetch(url);
-  if (!response.ok || !response.body) throw new Error(`The model could not be downloaded (HTTP ${response.status}).`);
+  const response = await download(url);
+  if (!response.body) throw new Error("The model could not be downloaded.");
   const data = new Uint8Array(model.bytes);
   let loaded = 0;
   for (let reader = response.body.getReader(), part = await reader.read(); !part.done; part = await reader.read()) {
@@ -77,17 +77,28 @@ async function startSession(data: ArrayBuffer, size: number, wasmOnly: boolean) 
   return open("wasm");
 }
 
+function startDetector(base: string): Promise<FaceDetector> {
+  return FilesetResolver.forVisionTasks(`${base}runtime`, true).then((files) =>
+    FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: `${base}runtime/${params.detector.model}`, delegate: "CPU" },
+      runningMode: "IMAGE",
+      minDetectionConfidence: params.detector.min_confidence,
+    }));
+}
+
+/** fetch, with words a visitor can use when the connection fails. */
+async function download(url: string): Promise<Response> {
+  const response = await fetch(url).catch(() => undefined);
+  if (response?.ok) return response;
+  throw new Error(response ? `The model could not be downloaded (HTTP ${response.status}).`
+    : "The model could not be downloaded. Check your connection and try again.");
+}
+
 async function load(id: number, base: string, wasmOnly: boolean): Promise<void> {
-  const response = await fetch(`${base}models/manifest.json`);
-  if (!response.ok) throw new Error(`The model could not be downloaded (HTTP ${response.status}).`);
+  const response = await download(`${base}models/manifest.json`);
   const model = (await response.json()) as ModelInfo;
   const [detector, { data, cached }] = await Promise.all([
-    FilesetResolver.forVisionTasks(`${base}runtime`, true).then((files) =>
-      FaceDetector.createFromOptions(files, {
-        baseOptions: { modelAssetPath: `${base}runtime/${params.detector.model}`, delegate: "CPU" },
-        runningMode: "IMAGE",
-        minDetectionConfidence: params.detector.min_confidence,
-      })),
+    startDetector(base),
     fetchModel(`${base}models/${model.file}`, model, (loaded) => send({ type: "progress", id, loaded, total: model.bytes })),
   ]);
   const { backend, run } = await startSession(data, model.input_size, wasmOnly);

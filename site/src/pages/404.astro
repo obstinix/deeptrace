@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+<Base title="Page not found: DeepTrace" description="This page does not exist.">
+  <div>
+    <h1>This frame is blank</h1>
+    <p>There is no page at this address. It may have moved, or the link has a typing error.</p>
+    <p><a href={base}>Go to the table</a></p>
+  </div>
+</Base>
+<style>
+  div { padding: clamp(1rem, 3vw, 2.5rem) var(--page); display: grid; gap: 1.2rem; }
+  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; }
+  p { max-width: 50ch; font-size: 1.1875rem; }
+</style>

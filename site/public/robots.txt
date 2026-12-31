@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://obstinix.github.io/deeptrace/sitemap-index.xml

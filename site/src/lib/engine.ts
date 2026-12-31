@@ -19,12 +19,17 @@ interface Waiting extends Listeners {
 type Unnumbered<T> = T extends { id: number } ? Omit<T, "id"> : never;
 
 export class Engine {
-  #worker = new Worker(new URL("../workers/engine.worker.ts", import.meta.url), { type: "module" });
+  #worker!: Worker;
   #waiting = new Map<number, Waiting>();
   #next = 1;
   #loading?: Promise<Loaded>;
 
   constructor() {
+    this.#start();
+  }
+
+  #start(): void {
+    this.#worker = new Worker(new URL("../workers/engine.worker.ts", import.meta.url), { type: "module" });
     this.#worker.onmessage = ({ data }: MessageEvent<Reply>) => this.#receive(data);
     this.#worker.onerror = (event) => {
       for (const { reject } of this.#waiting.values()) reject(new Error(event.message || "The examination stopped unexpectedly."));
@@ -57,7 +62,10 @@ export class Engine {
     // ?backend=wasm turns WebGPU off, for tests and for visitors whose graphics driver misbehaves
     const wasmOnly = new URLSearchParams(location.search).get("backend") === "wasm";
     this.#loading ??= this.#ask<Loaded>({ type: "load", base, wasmOnly }, listeners).catch((error) => {
+      // Start again with a clean worker, so that nothing half loaded is left behind
       this.#loading = undefined;
+      this.#worker.terminate();
+      this.#start();
       throw error;
     });
     return this.#loading;
