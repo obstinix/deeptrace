@@ -1,24 +1,18 @@
+#!/usr/bin/env python3
+"""Decide on VALIDATION whether combining the models is worth it.
+
+    python training/fit_ensemble.py --manifest data/manifests/gan140k.csv
+
+Needs a calibrated checkpoint of every model (training/calibrate.py). Uses the half of validation
+that did not fit the temperatures, damaged like online pictures. Two ways to combine are tried:
+the plain mean of the logits, and logistic regression scored on folds it was not fitted on.
+
+The ensemble is kept only if it clearly beats the best single model: the 95% interval of the paired
+difference in balanced accuracy must lie above zero. Writes reports/ensemble/selection_<dataset>.json,
+and checkpoints/ensemble/weights.json only if it is kept.
 """
-training/fit_ensemble.py
+from __future__ import annotations
 
-Fit the DeepTrace ensemble meta-classifier on the validation set.
-
-For each trained model, extract its calibrated P(fake) on every image in
-the validation split. Then fit a logistic regression that takes the three
-per-model probabilities as input and predicts the ground truth label.
-
-This learns per-architecture weights that are empirically optimal for
-the specific models and training data, rather than hand-tuned defaults.
-
-Usage:
-    python training/fit_ensemble.py
-    python training/fit_ensemble.py --strategy weighted_average
-    python training/fit_ensemble.py --strategy learned --save
-
-Output:
-    checkpoints/ensemble/weights.json
-    logs/ensemble/fit_report.json
-"""
 import argparse
 import json
 import sys
@@ -26,173 +20,83 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "training"))
 
-from calibrate import DEFAULT_MANIFEST, extract_logits
-from deepfake_recognition.labels import p_fake_from_logits
+from calibrate import DEFAULT_MANIFEST, OnlineLoader, first_half
+from deepfake_recognition.architectures import SUPPORTED_ARCHITECTURES
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.data.manifest import ManifestDataset
+from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
+from deepfake_recognition.labels import FAKE, REAL
 from deepfake_recognition.utils.calibration import TemperatureScaler
 from deepfake_recognition.utils.ensemble import EnsembleScorer
-from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
-
-# ---------------------------------------------------------------------------
-# Probability extraction
-# ---------------------------------------------------------------------------
-
-def extract_member_probs(
-    arch: str, manifest: str, ckpt_path: str, temp_path: str, device: torch.device,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Calibrated p_fake and labels of the validation split. Both shaped (N,)."""
-    logits, labels = extract_logits(arch, manifest, ckpt_path, device)
-    if Path(temp_path).exists():
-        logits = logits / TemperatureScaler.load(temp_path).temperature
-    return p_fake_from_logits(logits), labels
+from evaluate import predict_logits
 
 
-# ---------------------------------------------------------------------------
-# Evaluation helpers
-# ---------------------------------------------------------------------------
-
-def auc_roc(probs: np.ndarray, labels: np.ndarray) -> float:
-    from sklearn.metrics import roc_auc_score
-    return float(roc_auc_score(labels, probs))
-
-
-def accuracy(probs: np.ndarray, labels: np.ndarray,
-             threshold: float = 0.5) -> float:
-    preds = (probs >= threshold).astype(int)
-    return float((preds == labels).mean())
+def paired_difference(labels: np.ndarray, new: np.ndarray, old: np.ndarray, resamples: int = 2000) -> tuple[float, float, float]:
+    """Balanced accuracy of new minus old, with a 95% interval from resampling the same images for both."""
+    parts = [((new[labels == t] >= 0.5) == (t == FAKE)).astype(float) - ((old[labels == t] >= 0.5) == (t == FAKE)) for t in (REAL, FAKE)]
+    rng = np.random.default_rng(0)
+    draws = [np.mean([p[rng.integers(0, len(p), len(p))].mean() for p in parts]) for _ in range(resamples)]
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return float(np.mean([p.mean() for p in parts])), float(low), float(high)
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-
-def parse_args():
-    p = argparse.ArgumentParser(description="DeepTrace ensemble")
-    p.add_argument("--strategy", default="learned",
-                   choices=["weighted_average", "learned"],
-                   help="Ensemble strategy to fit (default: learned)")
-    p.add_argument("--manifest", default=DEFAULT_MANIFEST,
-                   help="Dataset manifest; the val split is used")
-    p.add_argument("--device",   default="cuda")
-    p.add_argument("--save",     action="store_true", default=True)
-    return p.parse_args()
+def margins(architecture: str, manifest: Path, device: str) -> tuple[np.ndarray, np.ndarray, str]:
+    """Calibrated logit margins (fake minus real) and labels of the second half of validation."""
+    path = Path(SUPPORTED_ARCHITECTURES[architecture])
+    model, meta = load_model(path, device, architecture=architecture)
+    dataset = ManifestDataset(manifest, "val", meta["preprocess"]["input_size"])
+    logits = predict_logits(model, dataset, device, loader=OnlineLoader(dataset, 64, 8))
+    temperature = TemperatureScaler.load(str(path.parent / "temperature.json"), checkpoint=str(path)).temperature
+    second = np.array([not first_half(r.video_id) for r in dataset.rows])
+    return (logits[second, FAKE] - logits[second, REAL]) / temperature, dataset.targets()[second], file_sha256(path)
 
 
-def main():
-    args    = parse_args()
-    device  = torch.device(
-        "cuda" if torch.cuda.is_available() and args.device == "cuda" else "cpu"
-    )
-    print(f"[ensemble] device: {device}")
-    print(f"[ensemble] strategy: {args.strategy}")
+def sigmoid(x: np.ndarray) -> np.ndarray:
+    return 1 / (1 + np.exp(-x))
 
-    if not Path(args.manifest).exists():
-        sys.exit(f"[ensemble] ERROR: manifest not found: {args.manifest}")
-    print(f"[ensemble] manifest: {args.manifest}")
 
-    # Extract per-model calibrated probabilities
-    member_cols   = []   # each element: (N,) float array of P(fake)
-    feature_order = []
-    labels_ref    = None
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--manifest", type=Path, default=Path(DEFAULT_MANIFEST))
+    args = parser.parse_args()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    for arch, ckpt in SUPPORTED_ARCHITECTURES.items():
-        temp_path = str(Path(ckpt).parent / "temperature.json")
-        if not Path(ckpt).exists():
-            print(f"[ensemble] SKIP {arch} — checkpoint not found: {ckpt}")
-            continue
-
-        print(f"\n[ensemble] extracting probs: {arch} ...")
-        probs, labels = extract_member_probs(
-            arch, args.manifest, ckpt, temp_path, device
-        )
-
-        if labels_ref is None:
-            labels_ref = labels
-        else:
-            assert np.array_equal(labels_ref, labels), \
-                f"Label mismatch between {feature_order[0]} and {arch}"
-
-        member_cols.append(probs)
-        feature_order.append(arch)
-
-        ind_auc = auc_roc(probs, labels)
-        ind_acc = accuracy(probs, labels)
-        print(f"  {arch}: AUC={ind_auc:.4f}  Acc={ind_acc:.4f}")
-
-    if len(member_cols) < 2:
-        print("[ensemble] ERROR: need at least 2 loaded models to fit ensemble")
-        sys.exit(1)
-
-    # Stack into matrix: (N, n_models)
-    X      = np.stack(member_cols, axis=1)   # (N, n_models)
-    labels = labels_ref
-
-    print(f"\n[ensemble] matrix shape: {X.shape}  |  "
-          f"fake fraction: {labels.mean():.3f}")
-
-    scorer = EnsembleScorer(
-        strategy="weighted_average",   # init with defaults; fit() overrides
-        weights_path="checkpoints/ensemble/weights.json",
-    )
-
-    if args.strategy == "weighted_average":
-        # Derive weights from individual AUC scores
-        aucs    = [auc_roc(X[:, i], labels) for i in range(X.shape[1])]
-        raw_w   = {arch: max(0.0, auc - 0.5) for arch, auc in zip(feature_order, aucs)}
-        scorer.fit_weighted(raw_w, save=args.save)
-        print(f"\n[ensemble] derived weights: {scorer.active_weights}")
-
-    elif args.strategy == "learned":
-        scorer.fit_learned(X, labels, feature_order, save=args.save)
-
-    # Evaluate ensemble on the same val set
-    ens_probs = np.array([
-        scorer.score({arch: float(X[i, j])
-                      for j, arch in enumerate(feature_order)})["ensemble_fake_prob"]
-        for i in range(len(labels))
-    ])
-
-    ens_auc    = auc_roc(ens_probs, labels)
-    ens_acc    = accuracy(ens_probs, labels)
-
-    print(f"\n[ensemble] ensemble AUC: {ens_auc:.4f}")
-    print(f"[ensemble] ensemble Acc: {ens_acc:.4f}")
-
-    # Improvement over best individual model
-    best_ind_auc = max(auc_roc(X[:, i], labels) for i in range(X.shape[1]))
-    print(f"[ensemble] best individual AUC: {best_ind_auc:.4f}")
-    print(f"[ensemble] improvement: {ens_auc - best_ind_auc:+.4f}")
-
-    # Save fit report
-    log_dir = Path("logs/ensemble")
-    log_dir.mkdir(parents=True, exist_ok=True)
+    members, hashes, labels = {}, {}, np.empty(0)
+    for name in SUPPORTED_ARCHITECTURES:
+        members[name], labels, hashes[name] = margins(name, args.manifest, device)
+    x = np.stack(list(members.values()), axis=1)
+    learner = make_pipeline(StandardScaler(), LogisticRegression())
+    folds = StratifiedKFold(5, shuffle=True, random_state=0)
+    scores = {**{n: sigmoid(m) for n, m in members.items()}, "mean of logits": sigmoid(x.mean(axis=1)),
+              "logistic regression": cross_val_predict(learner, x, labels, cv=folds, method="predict_proba")[:, FAKE]}
+    results = {n: compute_metrics(labels, s, resamples=300) for n, s in scores.items()}
+    single = max(members, key=lambda n: results[n]["balanced_accuracy"])
+    combined = max(("mean of logits", "logistic regression"), key=lambda n: results[n]["balanced_accuracy"])
+    difference, low, high = paired_difference(labels, scores[combined], scores[single])
+    kept = low > 0
+    keys = ("balanced_accuracy", "auc", "recall", "false_positive_rate")
     report = {
-        "strategy":          args.strategy,
-        "feature_order":     feature_order,
-        "n_val_samples":     int(len(labels)),
-        "ensemble_auc":      round(ens_auc, 6),
-        "ensemble_acc":      round(ens_acc, 6),
-        "best_individual_auc": round(best_ind_auc, 6),
-        "auc_improvement":   round(ens_auc - best_ind_auc, 6),
-        "individual_metrics": {
-            arch: {
-                "auc": round(auc_roc(X[:, i], labels), 6),
-                "acc": round(accuracy(X[:, i], labels), 6),
-            }
-            for i, arch in enumerate(feature_order)
-        },
+        "dataset": args.manifest.stem, "split": "val, second half, damaged like online pictures", "images": len(labels),
+        "git": git_state(ROOT), "checkpoints": hashes,
+        "results": {n: {k: r[k] for k in keys} for n, r in results.items()},
+        "best_single": single, "best_combination": combined,
+        "difference_in_balanced_accuracy": {"value": round(difference, 6), "confidence_95": [round(low, 6), round(high, 6)]},
+        "kept": bool(kept),
     }
-    if args.strategy == "weighted_average":
-        report["weights"] = scorer.active_weights
-
-    report_path = log_dir / "fit_report.json"
-    with open(report_path, "w") as f:
-        json.dump(report, f, indent=2)
-    print(f"\n[ensemble] fit report -> {report_path}")
-    print(f"\n[ensemble] Ensemble fitted ({args.strategy}) - "
-          f"AUC {ens_auc:.4f}  Acc {ens_acc:.4f}")
+    write_report(ROOT / "reports" / "ensemble" / f"selection_{args.manifest.stem}.json", report)
+    print(json.dumps(report, indent=2))
+    if kept:
+        # The API combines calibrated probabilities, so fit on those
+        EnsembleScorer(strategy="learned").fit_learned(sigmoid(x), labels, list(members), save=True)
 
 
 if __name__ == "__main__":

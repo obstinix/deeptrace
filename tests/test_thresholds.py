@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 from training.calibrate import first_half, outcome_thresholds, outcomes
+from training.fit_ensemble import paired_difference
 
 from deepfake_recognition.labels import FAKE, REAL
 
@@ -39,3 +40,20 @@ def test_a_useless_model_decides_nothing():
 def test_halves_are_stable_and_even():
     halves = [first_half(f"v{i}") for i in range(4000)]
     assert halves == [first_half(f"v{i}") for i in range(4000)] and abs(np.mean(halves) - 0.5) < 0.03
+
+
+def test_ensemble_must_clearly_beat_the_best_model():
+    rng = np.random.default_rng(0)
+    labels = np.repeat([REAL, FAKE], 2000)
+    right = labels.astype(float)
+
+    def flipped(share):
+        out = right.copy()
+        wrong = rng.random(len(out)) < share
+        out[wrong] = 1 - out[wrong]
+        return out
+
+    value, low, _ = paired_difference(labels, flipped(0.02), flipped(0.06))
+    assert low > 0 and value == pytest.approx(0.04, abs=0.015)
+    _, low, high = paired_difference(labels, flipped(0.05), flipped(0.05))
+    assert low < 0 < high
