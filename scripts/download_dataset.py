@@ -6,7 +6,6 @@ Downloads one of these datasets (in order of preference):
   1. 140k Real and Fake Faces (Kaggle, ~2GB, no approval needed)
   2. Real and Fake Face Detection (Kaggle, ~500MB, no approval needed)
   3. DFDC Sample (Kaggle, requires competition join — free)
-  4. Synthetic fallback (generates tiny dataset for smoke-testing, no download)
 
 Usage:
   # Download best available dataset automatically
@@ -17,9 +16,6 @@ Usage:
   python scripts/download_dataset.py kaggle-real-fake --output data/frames
   python scripts/download_dataset.py dfdc --output data/frames
 
-  # Generate tiny synthetic dataset (for smoke testing, no internet needed)
-  python scripts/download_dataset.py synthetic --output data/frames --n-images 200
-
   # Setup Kaggle credentials interactively
   python scripts/download_dataset.py setup-kaggle
 
@@ -29,7 +25,7 @@ Kaggle credentials:
     export KAGGLE_KEY=your_api_key
   Option B: Place kaggle.json at ~/.kaggle/kaggle.json
     {"username":"your_username","key":"your_api_key"}
-  Get your API key: https://www.kaggle.com/settings → API → Create New Token
+  Get your API key: https://www.kaggle.com/settings > API > Create New Token
 """
 
 from __future__ import annotations
@@ -275,64 +271,18 @@ def download_dfdc(output: Path):
     _print_stats(output, copied)
 
 
-def generate_synthetic(output: Path, n_images: int = 200):
-    """
-    Generate a tiny synthetic dataset for smoke-testing the pipeline.
-    No internet connection or Kaggle account needed.
-    Creates n_images/2 real-like and n_images/2 fake-like face images.
-
-    NOT for training real models — only for pipeline testing.
-    Images are random noise patches (enough to verify data loading works).
-    """
-    import random
-    import numpy as np
-
-    real_out = output / "real"
-    fake_out = output / "fake"
-    real_out.mkdir(parents=True, exist_ok=True)
-    fake_out.mkdir(parents=True, exist_ok=True)
-
-    n_each = n_images // 2
-    print(f"Generating {n_each} synthetic real + {n_each} fake images...")
-    print("(These are noise images for pipeline testing ONLY — not for real training)")
-
-    rng = random.Random(42)
-
-    for i in tqdm(range(n_each), desc="Synthetic real"):
-        # Warm-toned noise (simulates skin tones)
-        arr = np.random.randint(100, 220, (224, 224, 3), dtype=np.uint8)
-        arr[:, :, 2] = arr[:, :, 2] * 0.7  # reduce blue
-        img = Image.fromarray(arr)
-        img.save(real_out / f"synthetic_real_{i:04d}.jpg", quality=85)
-
-    for i in tqdm(range(n_each), desc="Synthetic fake"):
-        # Cool-toned noise with slightly different distribution
-        arr = np.random.randint(80, 200, (224, 224, 3), dtype=np.uint8)
-        arr[:, :, 0] = arr[:, :, 0] * 0.8  # reduce red
-        img = Image.fromarray(arr)
-        img.save(fake_out / f"synthetic_fake_{i:04d}.jpg", quality=85)
-
-    print(f"\nSynthetic dataset created at {output}")
-    print("Run: python scripts/download_dataset.py verify --path data/frames")
-    print("Then: python training/train.py --config training/configs/resnet18.yaml"
-          " --data data/frames --max-samples 100")
-
-
 # ─── Auto mode ────────────────────────────────────────────────────────────────
 
 def auto_download(output: Path):
     """
     Try datasets in order until one succeeds.
-    Order: 140k faces → real-fake detection → DFDC → synthetic fallback
+    Order: 140k faces > real-fake detection. Exits with an error if none works,
+    and never substitutes generated data.
     """
     creds = _get_kaggle_creds()
 
     if creds is None:
-        print("No Kaggle credentials found.")
-        print("Falling back to synthetic dataset for smoke-testing.")
-        print("For real training, run: python scripts/download_dataset.py setup-kaggle")
-        generate_synthetic(output, n_images=400)
-        return
+        sys.exit("No Kaggle credentials found. Run: python scripts/download_dataset.py setup-kaggle")
 
     attempts = [
         ("140k Real and Fake Faces", download_140k),
@@ -348,8 +298,7 @@ def auto_download(output: Path):
             print(f"  Failed: {e}")
             print(f"  Trying next option...")
 
-    print("\nAll Kaggle downloads failed. Generating synthetic dataset.")
-    generate_synthetic(output, n_images=400)
+    sys.exit("All Kaggle downloads failed. No complete dataset was written.")
 
 
 # ─── Kaggle setup helper ──────────────────────────────────────────────────────
@@ -504,10 +453,6 @@ def main():
     p_dfdc = sub.add_parser("dfdc", help="DFDC sample (Kaggle — must join competition first)")
     p_dfdc.add_argument("--output", required=True, type=Path)
 
-    p_syn = sub.add_parser("synthetic", help="Generate tiny synthetic dataset (no internet)")
-    p_syn.add_argument("--output", required=True, type=Path)
-    p_syn.add_argument("--n-images", type=int, default=200)
-
     p_setup = sub.add_parser("setup-kaggle", help="Configure Kaggle credentials")
 
     p_verify = sub.add_parser("verify", help="Verify a dataset directory")
@@ -523,8 +468,6 @@ def main():
         download_real_fake(args.output)
     elif args.cmd == "dfdc":
         download_dfdc(args.output)
-    elif args.cmd == "synthetic":
-        generate_synthetic(args.output, args.n_images)
     elif args.cmd == "setup-kaggle":
         setup_kaggle()
     elif args.cmd == "verify":
