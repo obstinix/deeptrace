@@ -1,15 +1,13 @@
 ---
-// Placeholder until the light table is built. It only starts the engine.
+import Table, { type Reliability } from "../components/Table";
+import Base from "../layouts/Base.astro";
+import summary from "../../../reports/summary.json";
+
+// Every number about reliability comes from the evaluation reports
+const model = (summary.models as Record<string, any>).efficientnet_b0;
+const shares = (r: any) => (r ? { caught: r.recall, wronglyFlagged: r.false_positive_rate } : null);
+const reliability: Reliability = { trainedOn: shares(model?.test), neverSeen: shares(model?.unseen) };
 ---
-<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>DeepTrace</title></head>
-  <body>
-    <h1>DeepTrace</h1>
-    <script>
-      import { Engine } from "../lib/engine";
-      // Also a small public API: deeptrace.analyse(file) in the console
-      Object.assign(window, { deeptrace: new Engine() });
-    </script>
-  </body>
-</html>
+<Base title="DeepTrace: look closely at a photo" description="Check a photo for an AI-generated face, in your browser. The photo never leaves your device.">
+  <Table client:load reliability={reliability} />
+</Base>

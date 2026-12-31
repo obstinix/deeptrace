@@ -1,0 +1,70 @@
+@import "@fontsource-variable/schibsted-grotesk/index.css";
+@import "@fontsource-variable/martian-mono/index.css";
+
+/* The light table. Colours are named after the things on it. */
+:root {
+  color-scheme: light;
+  --table: #f1f5f4;
+  --table-edge: #d9e1df;
+  --film: #121413;
+  --ink: #121413;
+  --faint: #59625f;
+  --pencil: #f5c400;
+  --pencil-ink: #121413;
+  --safelight: #c42a17;
+  --frame-text: #b9c2bf;
+  --frame-number: #f5c400;
+  --glow: 0 0 0 1px rgb(18 20 19 / 0.08), 0 0 60px 10px #fff;
+  --text: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --edge-print: "Martian Mono Variable", ui-monospace, monospace;
+  --page: clamp(1rem, 4vw, 4.5rem);
+}
+
+/* The darkroom. The table is off, a safelight is on, and the film is the bright thing. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --table: #150c0a;
+    --table-edge: #3a211b;
+    --film: #e9e4dc;
+    --ink: #f3e9e2;
+    --faint: #b89c92;
+    --pencil: #f5c400;
+    --safelight: #ff7a62;
+    --frame-text: #4c4540;
+    --frame-number: #6b4e00;
+    --glow: 0 0 0 1px rgb(255 122 98 / 0.22), 0 0 90px 0 rgb(214 51 31 / 0.2);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --table: #150c0a;
+  --table-edge: #3a211b;
+  --film: #e9e4dc;
+  --ink: #f3e9e2;
+  --faint: #b89c92;
+  --safelight: #ff7a62;
+  --frame-text: #4c4540;
+  --frame-number: #6b4e00;
+  --glow: 0 0 0 1px rgb(255 122 98 / 0.22), 0 0 90px 0 rgb(214 51 31 / 0.2);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--table); color: var(--ink); font: 400 1.0625rem/1.5 var(--text); -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2, h3 { font-weight: 640; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+ul, ol { list-style: none; }
+img, canvas { display: block; max-width: 100%; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 3px; text-decoration-color: var(--pencil); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ink); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.edge-print { font: 400 0.6875rem/1.3 var(--edge-print); letter-spacing: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
