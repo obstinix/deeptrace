@@ -1,0 +1,28 @@
+{
+  "dataset": "deepfakeface",
+  "description": "DeepFakeFace: IMDB-WIKI photos and three kinds of fakes made from them. Never used for training.",
+  "manifest_sha256": "7230ed5e7ff525d9e9258b900912c3ca773c70c5d1832e1e0d5d38928ac20c3c",
+  "outcome": {
+    "wiki": {
+      "no face of at least 100 px": 5621,
+      "kept": 6000,
+      "face too close to the edge": 304
+    },
+    "insight": {
+      "kept": 2000,
+      "no face of at least 100 px": 1379,
+      "face too close to the edge": 124
+    },
+    "inpainting": {
+      "no face of at least 100 px": 1319,
+      "kept": 2000,
+      "face too close to the edge": 172
+    },
+    "text2img": {
+      "kept": 2000,
+      "face too close to the edge": 1293,
+      "no face of at least 100 px": 689
+    }
+  },
+  "evening_out": "faces of at least 100 px in both classes; every crop saved once at JPEG quality 75"
+}
