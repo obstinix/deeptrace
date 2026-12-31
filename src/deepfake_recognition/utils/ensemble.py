@@ -36,13 +36,11 @@ except ImportError:
 # Default weights
 # ---------------------------------------------------------------------------
 
-# These reflect the typical relative accuracy on Celeb-DF v2:
-# ViT-B/16 ≈ 92%, EfficientNet-B0 ≈ 91%, ResNet-18 ≈ 90%
-# Weights are proportional to expected AUC improvement over random.
+# Equal weights until training/fit_ensemble.py has fitted real ones.
 DEFAULT_WEIGHTS: Dict[str, float] = {
-    "resnet18":        0.20,
-    "efficientnet_b0": 0.30,
-    "vit_b16":         0.50,
+    "resnet18":        1 / 3,
+    "efficientnet_b0": 1 / 3,
+    "vit_b16":         1 / 3,
 }
 
 WEIGHTS_PATH = "checkpoints/ensemble/weights.json"
