@@ -405,7 +405,14 @@ Admins can then issue scoped keys via `POST /api/keys`.
 
 ## Model Performance
 
-Previous results were withdrawn because they were measured on synthetic test data. Retraining is in progress.
+Earlier results were withdrawn because they were measured on synthetic test data. The table below is written by `scripts/summarise_reports.py` from the files in `reports/`.
+
+<!-- results:start -->
+Scope: AI-generated faces only; not trained on face swaps.
+
+| Model | Test | Balanced accuracy (95% interval) | AUC | Fakes caught | Real photos wrongly flagged |
+|---|---|---|---|---|---|
+<!-- results:end -->
 
 ## Training Your Own Models
 

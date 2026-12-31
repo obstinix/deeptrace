@@ -15,6 +15,8 @@ Writes models/onnx/<model>-<version>.onnx and reports/<model>/onnx.json.
 from __future__ import annotations
 
 import argparse
+import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -108,11 +110,34 @@ def pick(dataset: ManifestDataset, count: int, seed: int) -> list[int]:
     return sorted(int(i) for t in (REAL, FAKE) for i in rng.choice(np.flatnonzero(targets == t), count // 2, replace=False))
 
 
+def ship(source: Path, version: dict, checkpoint: Path, name: str, size: int) -> None:
+    """Copy the file into the site, with the temperature and thresholds of this exact checkpoint."""
+    sha256 = file_sha256(checkpoint)
+    settings = {}
+    for file in ("temperature", "thresholds"):
+        settings[file] = json.loads((checkpoint.parent / f"{file}.json").read_text(encoding="utf-8"))
+        if settings[file]["checkpoint_sha256"] != sha256:
+            sys.exit(f"{file}.json belongs to another checkpoint. Run training/calibrate.py first.")
+    folder = ROOT / "site" / "public" / "models"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{name}-{version['sha256'][:8]}.onnx"
+    for old in folder.glob(f"{name}-*.onnx"):
+        old.unlink()
+    shutil.copyfile(source, target)
+    (folder / "manifest.json").write_text(json.dumps({
+        "name": name, "file": target.name, "bytes": version["bytes"], "sha256": version["sha256"], "input_size": size,
+        "checkpoint_sha256": sha256, "temperature": settings["temperature"]["temperature"],
+        "thresholds": {k: settings["thresholds"][k] for k in ("real_below", "fake_above")},
+    }, indent=2) + "\n", encoding="utf-8")
+    print(f"shipped {target.name}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--images", type=int, default=4000, help="validation images to compare the versions on")
+    parser.add_argument("--ship", action="store_true", help="put the chosen version into the website")
     parser.add_argument("--out", type=Path, default=ROOT / "models" / "onnx")
     args = parser.parse_args()
 
@@ -158,6 +183,8 @@ def main() -> None:
         "compared_on": {"dataset": validation.dataset_id, "split": "val", "images": len(chosen)},
         "pytorch_balanced_accuracy": base, "allowed_drop": MAX_DROP, "versions": versions, "shipped": shipped,
     })
+    if args.ship:
+        ship(paths[shipped], versions[shipped], args.checkpoint, name, size)
 
 
 if __name__ == "__main__":
