@@ -6,30 +6,13 @@ import torch
 import torch.nn as nn
 import torchvision.models as tv_models
 
+from deepfake_recognition.architectures import IMAGE_SIZES, SUPPORTED_ARCHITECTURES  # noqa: F401 (re-exported)
+
 try:
     import timm
     _TIMM_AVAILABLE = True
 except ImportError:
     _TIMM_AVAILABLE = False
-
-# Registry of supported architectures and their checkpoint sub-dirs
-SUPPORTED_ARCHITECTURES = {
-    "resnet18":        "checkpoints/resnet18/best.pth",
-    "efficientnet_b0": "checkpoints/efficientnet_b0/best.pth",
-    "efficientnet_b3": "checkpoints/efficientnet_b3/best.pth",
-    "vit_b16":         "checkpoints/vit_b16/best.pth",
-    "vit_base":        "checkpoints/vit_base/best.pth",
-}
-
-# Input image sizes required per architecture
-IMAGE_SIZES = {
-    "resnet18":        224,
-    "efficientnet_b0": 224,
-    "efficientnet_b3": 300,
-    "vit_b16":         224,
-    "vit_base":        224,
-}
-
 
 def build_model(
     architecture: str, num_classes: int = 2, dropout: float = 0.5, pretrained: bool = False

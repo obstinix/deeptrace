@@ -13,7 +13,7 @@ class TrainingConfig(BaseModel):
     """Training hyperparameters loaded from YAML config files."""
 
     # Model
-    model_name: str = "resnet18"
+    model_name: str = "efficientnet_b0"
     pretrained: bool = True
     num_classes: int = 2
     dropout: float = 0.3

@@ -1,6 +1,6 @@
 ensemble:
   models:
-    - checkpoint: checkpoints/resnet18/best.pth
+    - checkpoint: checkpoints/efficientnet_b0/best.pth
       weight: 0.40
     - checkpoint: checkpoints/efficientnet_b3/best.pth
       weight: 0.60

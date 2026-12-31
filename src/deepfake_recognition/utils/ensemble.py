@@ -23,6 +23,8 @@ from typing import Dict, List, Literal, Optional, Tuple
 
 import numpy as np
 
+from deepfake_recognition.architectures import SUPPORTED_ARCHITECTURES
+
 try:
     from sklearn.linear_model import LogisticRegression
     from sklearn.calibration import CalibratedClassifierCV
@@ -37,11 +39,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 # Equal weights until training/fit_ensemble.py has fitted real ones.
-DEFAULT_WEIGHTS: Dict[str, float] = {
-    "resnet18":        1 / 3,
-    "efficientnet_b0": 1 / 3,
-    "vit_b16":         1 / 3,
-}
+DEFAULT_WEIGHTS: Dict[str, float] = {arch: 1 / len(SUPPORTED_ARCHITECTURES) for arch in SUPPORTED_ARCHITECTURES}
 
 WEIGHTS_PATH = "checkpoints/ensemble/weights.json"
 

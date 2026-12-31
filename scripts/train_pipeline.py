@@ -37,7 +37,6 @@ def run_command(cmd, log_file):
 def main():
     configs = [
         ("efficientnet_b3", "training/configs/efficientnet_b3.yaml"),
-        ("vit_base", "training/configs/vit_base.yaml"),
         ("efficientnet_b0", "training/configs/efficientnet_b0.yaml"),
         ("vit_b16", "training/configs/vit_b16.yaml"),
     ]
