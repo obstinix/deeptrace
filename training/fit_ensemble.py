@@ -4,7 +4,7 @@ training/fit_ensemble.py
 Fit the DeepTrace ensemble meta-classifier on the validation set.
 
 For each trained model, extract its calibrated P(fake) on every image in
-data/frames/val. Then fit a logistic regression that takes the three
+the validation split. Then fit a logistic regression that takes the three
 per-model probabilities as input and predicts the ground truth label.
 
 This learns per-architecture weights that are empirically optimal for
@@ -26,18 +26,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torchvision.transforms as T
-import yaml
-from torch.utils.data import DataLoader
-from torchvision.datasets import ImageFolder
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+from deepfake_recognition.labels import p_fake_from_logits
+from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
+from deepfake_recognition.utils.calibration import TemperatureScaler
+from deepfake_recognition.utils.ensemble import EnsembleScorer
 
-from src.deepfake_recognition.utils.model_factory import (
-    build_model, SUPPORTED_ARCHITECTURES,
-)
-from src.deepfake_recognition.utils.calibration import TemperatureScaler
-from src.deepfake_recognition.utils.ensemble import EnsembleScorer, DEFAULT_WEIGHTS
+from calibrate import DEFAULT_MANIFEST, extract_logits
 
 
 # ---------------------------------------------------------------------------
@@ -45,53 +41,13 @@ from src.deepfake_recognition.utils.ensemble import EnsembleScorer, DEFAULT_WEIG
 # ---------------------------------------------------------------------------
 
 def extract_member_probs(
-    arch:       str,
-    val_dir:    str,
-    ckpt_path:  str,
-    temp_path:  str,
-    device:     torch.device,
-    batch_size: int = 64,
+    arch: str, manifest: str, ckpt_path: str, temp_path: str, device: torch.device,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Run model on the full val set and return calibrated P(fake) + labels.
-    Returns (probs, labels) — both shape (N,).
-    """
-    val_tf = T.Compose([
-        T.Resize(256), T.CenterCrop(224), T.ToTensor(),
-        T.Normalize(mean=[0.485, 0.456, 0.406],
-                    std=[0.229, 0.224, 0.225]),
-    ])
-    dataset = ImageFolder(val_dir, transform=val_tf)
-    loader  = DataLoader(dataset, batch_size=batch_size, shuffle=False,
-                         num_workers=0, pin_memory=False)  # macOS compatibility
-    class_to_idx = dataset.class_to_idx
-    fake_idx     = class_to_idx.get("fake", 0)
-
-    model = build_model(arch, num_classes=2, dropout=0.0)
-    state = torch.load(ckpt_path, map_location=device)
-    if isinstance(state, dict) and "model_state_dict" in state:
-        state = state["model_state_dict"]
-    model.load_state_dict(state, strict=False)
-    model.to(device).eval()
-
-    # Load calibrator if present
-    calibrator = None
+    """Calibrated p_fake and labels of the validation split. Both shaped (N,)."""
+    logits, labels = extract_logits(arch, manifest, ckpt_path, device)
     if Path(temp_path).exists():
-        calibrator = TemperatureScaler.load(temp_path)
-
-    all_probs, all_labels = [], []
-    with torch.no_grad():
-        for imgs, lbls in loader:
-            imgs = imgs.to(device)
-            logits = model(imgs)
-            if calibrator is not None:
-                probs = calibrator.calibrate(logits)
-            else:
-                probs = torch.softmax(logits, dim=1)
-            all_probs.append(probs[:, fake_idx].cpu().numpy())
-            all_labels.append(lbls.numpy())
-
-    return np.concatenate(all_probs), np.concatenate(all_labels)
+        logits = logits / TemperatureScaler.load(temp_path).temperature
+    return p_fake_from_logits(logits), labels
 
 
 # ---------------------------------------------------------------------------
@@ -118,8 +74,8 @@ def parse_args():
     p.add_argument("--strategy", default="learned",
                    choices=["weighted_average", "learned"],
                    help="Ensemble strategy to fit (default: learned)")
-    p.add_argument("--val-dir",  default=None,
-                   help="Override val directory")
+    p.add_argument("--manifest", default=DEFAULT_MANIFEST,
+                   help="Dataset manifest; the val split is used")
     p.add_argument("--device",   default="cuda")
     p.add_argument("--save",     action="store_true", default=True)
     return p.parse_args()
@@ -133,18 +89,9 @@ def main():
     print(f"[ensemble] device: {device}")
     print(f"[ensemble] strategy: {args.strategy}")
 
-    # Resolve val dir
-    val_dir = args.val_dir
-    if val_dir is None:
-        for candidate in ("data/frames_face/val", "data/frames/val"):
-            if Path(candidate).exists():
-                val_dir = candidate
-                break
-    if val_dir is None or not Path(val_dir).exists():
-        print("[ensemble] ERROR: val directory not found. "
-              "Pass --val-dir explicitly.")
-        sys.exit(1)
-    print(f"[ensemble] val_dir: {val_dir}")
+    if not Path(args.manifest).exists():
+        sys.exit(f"[ensemble] ERROR: manifest not found: {args.manifest}")
+    print(f"[ensemble] manifest: {args.manifest}")
 
     # Extract per-model calibrated probabilities
     member_cols   = []   # each element: (N,) float array of P(fake)
@@ -159,7 +106,7 @@ def main():
 
         print(f"\n[ensemble] extracting probs: {arch} ...")
         probs, labels = extract_member_probs(
-            arch, val_dir, ckpt, temp_path, device
+            arch, args.manifest, ckpt, temp_path, device
         )
 
         if labels_ref is None:
@@ -199,13 +146,7 @@ def main():
         print(f"\n[ensemble] derived weights: {scorer.active_weights}")
 
     elif args.strategy == "learned":
-        # Labels: 1 = fake, 0 = real
-        # ImageFolder: fake_idx might be 0 — align to convention here
-        fake_idx   = 0   # must match class_to_idx["fake"] from ImageFolder
-        # If fake_idx == 0, then labels==0 means fake, labels==1 means real
-        # Logistic regression needs fake=1
-        bin_labels = (labels == fake_idx).astype(int)
-        scorer.fit_learned(X, bin_labels, feature_order, save=args.save)
+        scorer.fit_learned(X, labels, feature_order, save=args.save)
 
     # Evaluate ensemble on the same val set
     ens_probs = np.array([
@@ -214,15 +155,14 @@ def main():
         for i in range(len(labels))
     ])
 
-    ens_labels = (labels == 0).astype(int)   # fake_idx=0 → fake=1
-    ens_auc    = auc_roc(ens_probs, ens_labels)
-    ens_acc    = accuracy(ens_probs, ens_labels)
+    ens_auc    = auc_roc(ens_probs, labels)
+    ens_acc    = accuracy(ens_probs, labels)
 
     print(f"\n[ensemble] ensemble AUC: {ens_auc:.4f}")
     print(f"[ensemble] ensemble Acc: {ens_acc:.4f}")
 
     # Improvement over best individual model
-    best_ind_auc = max(auc_roc(X[:, i], ens_labels) for i in range(X.shape[1]))
+    best_ind_auc = max(auc_roc(X[:, i], labels) for i in range(X.shape[1]))
     print(f"[ensemble] best individual AUC: {best_ind_auc:.4f}")
     print(f"[ensemble] improvement: {ens_auc - best_ind_auc:+.4f}")
 
@@ -239,8 +179,8 @@ def main():
         "auc_improvement":   round(ens_auc - best_ind_auc, 6),
         "individual_metrics": {
             arch: {
-                "auc": round(auc_roc(X[:, i], ens_labels), 6),
-                "acc": round(accuracy(X[:, i], ens_labels), 6),
+                "auc": round(auc_roc(X[:, i], labels), 6),
+                "acc": round(accuracy(X[:, i], labels), 6),
             }
             for i, arch in enumerate(feature_order)
         },

@@ -9,10 +9,10 @@ Usage:
     python training/calibrate.py --all
 
     # Calibrate a specific architecture
-    python training/calibrate.py --arch resnet18 --config training/configs/resnet18.yaml
+    python training/calibrate.py --arch resnet18
 
     # Calibrate with a custom validation set
-    python training/calibrate.py --arch vit_b16 --val-dir data/frames_face/val
+    python training/calibrate.py --arch vit_b16 --manifest data/manifests/celebdf.csv
 
 Output per model:
     checkpoints/{arch}/temperature.json
@@ -27,75 +27,32 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import torch
-import torchvision.transforms as T
-from torch.utils.data import DataLoader
-from torchvision.datasets import ImageFolder
-
 # Make src importable
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from src.deepfake_recognition.utils.model_factory import (
-    build_model,
-    SUPPORTED_ARCHITECTURES,
-)
-from src.deepfake_recognition.utils.calibration import (
+from deepfake_recognition.checkpoint import load_model
+from deepfake_recognition.data.manifest import ManifestDataset
+from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
+from deepfake_recognition.utils.calibration import (
     TemperatureScaler,
-    expected_calibration_error,
 )
+
+from evaluate import predict_logits
+
+DEFAULT_MANIFEST = "data/manifests/gan140k.csv"
 
 
 # ---------------------------------------------------------------------------
 # Logit extraction
 # ---------------------------------------------------------------------------
 
-def extract_logits(
-    arch:       str,
-    val_dir:    str,
-    ckpt:       str,
-    device:     torch.device,
-    batch_size: int = 64,
-):
-    """
-    Run the model on the full validation set and return raw logits + labels.
-
-    Returns:
-        (logits, labels, class_to_idx)
-        logits:  (N, 2) float32 numpy array — raw pre-softmax
-        labels:  (N,)   int numpy array
-        class_to_idx: {"fake": 0, "real": 1} or reverse
-    """
-    val_tf = T.Compose([
-        T.Resize(256), T.CenterCrop(224), T.ToTensor(),
-        T.Normalize(mean=[0.485, 0.456, 0.406],
-                    std=[0.229, 0.224, 0.225]),
-    ])
-    dataset      = ImageFolder(val_dir, transform=val_tf)
-    loader       = DataLoader(dataset, batch_size=batch_size,
-                              shuffle=False, num_workers=0, pin_memory=False)
-    class_to_idx = dataset.class_to_idx
-    print(f"[calibrate] {arch}: {len(dataset)} val samples | "
-          f"class_to_idx={class_to_idx}")
-
-    model = build_model(arch, num_classes=2, dropout=0.0)   # dropout=0 at eval
-    state = torch.load(ckpt, map_location=device)
-    if isinstance(state, dict) and "model_state_dict" in state:
-        state = state["model_state_dict"]
-    model.load_state_dict(state, strict=False)
-    model.to(device).eval()
-
-    all_logits, all_labels = [], []
-    with torch.no_grad():
-        for imgs, lbls in loader:
-            imgs = imgs.to(device)
-            out  = model(imgs)
-            all_logits.append(out.cpu().numpy())
-            all_labels.append(lbls.numpy())
-
-    logits = np.vstack(all_logits)   # (N, 2)
-    labels = np.concatenate(all_labels)
-    return logits, labels, class_to_idx
+def extract_logits(arch: str, manifest: str, ckpt: str, device: torch.device, split: str = "val"):
+    """Raw logits (N, 2) and labels (N,) of one split, in manifest order."""
+    model, meta = load_model(ckpt, device, architecture=arch)
+    dataset = ManifestDataset(manifest, split, meta["preprocess"]["input_size"])
+    print(f"[calibrate] {arch}: {len(dataset)} {split} samples")
+    return predict_logits(model, dataset, str(device)), dataset.targets()
 
 
 # ---------------------------------------------------------------------------
@@ -161,29 +118,28 @@ def save_reliability_diagram(
 
 def calibrate_arch(
     arch:    str,
-    val_dir: str,
+    manifest: str,
     ckpt:    str,
     device:  torch.device,
 ) -> None:
     print(f"\n{'-'*60}")
     print(f"[calibrate] architecture: {arch}")
     print(f"[calibrate] checkpoint:   {ckpt}")
-    print(f"[calibrate] val_dir:      {val_dir}")
+    print(f"[calibrate] manifest:     {manifest}")
 
     if not Path(ckpt).exists():
         print(f"[calibrate] SKIP — checkpoint not found: {ckpt}")
         return
-    if not Path(val_dir).exists():
-        print(f"[calibrate] SKIP — val_dir not found: {val_dir}")
+    if not Path(manifest).exists():
+        print(f"[calibrate] SKIP — manifest not found: {manifest}")
         return
 
     # Extract raw logits from validation set
-    logits, labels, class_to_idx = extract_logits(arch, val_dir, ckpt, device)
-    fake_idx = class_to_idx.get("fake", 0)
+    logits, labels = extract_logits(arch, manifest, ckpt, device)
 
     # Fit temperature
     scaler = TemperatureScaler()
-    scaler.fit(logits, labels, fake_class_idx=fake_idx, verbose=True)
+    scaler.fit(logits, labels, verbose=True)
 
     # Save temperature file
     temp_path = Path(ckpt).parent / "temperature.json"
@@ -230,10 +186,8 @@ def parse_args():
     p = argparse.ArgumentParser(description="DeepTrace temperature calibration")
     p.add_argument("--arch",    default=None,
                    help="Single architecture to calibrate")
-    p.add_argument("--config",  default=None,
-                   help="Training config YAML (used to find val_dir)")
-    p.add_argument("--val-dir", default=None,
-                   help="Override val directory path")
+    p.add_argument("--manifest", default=DEFAULT_MANIFEST,
+                   help="Dataset manifest; the val split is used")
     p.add_argument("--all",     action="store_true",
                    help="Calibrate all architectures in SUPPORTED_ARCHITECTURES")
     p.add_argument("--device",  default="cuda",
@@ -248,54 +202,20 @@ def main():
     print(f"[calibrate] device: {device}")
 
     if args.all:
-        # Default val_dir — update if your face-crop dataset path differs
-        default_val = "data/frames/val"
-        if not Path(default_val).exists():
-            default_val = "data/frames_face/val"   # face-crop variant
-
         for arch, ckpt in SUPPORTED_ARCHITECTURES.items():
-            # Try to find a config with a val_dir
-            config_path = Path(f"training/configs/{arch.replace('_', '')}.yaml")
-            if not config_path.exists():
-                config_path = Path(f"training/configs/{arch}.yaml")
-            val_dir = default_val
-            if config_path.exists():
-                try:
-                    import yaml
-                    with open(config_path) as f:
-                        cfg = yaml.safe_load(f)
-                    val_dir = cfg.get("data", {}).get("val_dir", default_val)
-                except ImportError:
-                    pass
-
-            calibrate_arch(arch, val_dir, ckpt, device)
+            calibrate_arch(arch, args.manifest, ckpt, device)
         return
 
     if not args.arch:
         print("[calibrate] ERROR: provide --arch or --all")
         sys.exit(1)
 
-    # Resolve val_dir
-    val_dir = args.val_dir
-    if val_dir is None and args.config:
-        try:
-            import yaml
-            with open(args.config) as f:
-                cfg = yaml.safe_load(f)
-            val_dir = cfg.get("data", {}).get("val_dir", "data/frames/val")
-        except ImportError:
-            val_dir = "data/frames/val"
-    if val_dir is None:
-        val_dir = "data/frames/val"
-        if not Path(val_dir).exists():
-            val_dir = "data/frames_face/val"
-
     ckpt = SUPPORTED_ARCHITECTURES.get(args.arch.lower())
     if not ckpt:
         print(f"[calibrate] ERROR: unknown architecture '{args.arch}'")
         sys.exit(1)
 
-    calibrate_arch(args.arch.lower(), val_dir, ckpt, device)
+    calibrate_arch(args.arch.lower(), args.manifest, ckpt, device)
 
 
 if __name__ == "__main__":

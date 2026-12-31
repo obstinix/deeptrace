@@ -1,10 +1,9 @@
 """
 training/train.py
-DeepTrace — ResNet-18 fine-tune on binary deepfake classification
+Train one model on a manifest. Test results come from training/evaluate.py, never from here.
 """
 import argparse
 import json
-import os
 import time
 import sys
 from pathlib import Path
@@ -15,27 +14,18 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import torch
 import torch.nn as nn
-import torchvision.transforms as T
 import yaml
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    confusion_matrix,
-    roc_auc_score,
-    roc_curve,
-)
 from torch.cuda.amp import GradScaler, autocast
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
 from torch.utils.data import DataLoader, WeightedRandomSampler
-from torchvision.datasets import ImageFolder
 
-# Import the custom model to ensure state_dict compatibility with Predictor
-from deepfake_recognition.models.resnet import DeepfakeResNet18
+from deepfake_recognition.checkpoint import save_checkpoint
+from deepfake_recognition.data import ManifestDataset, get_train_transforms
 from deepfake_recognition.utils.model_factory import (
+    IMAGE_SIZES,
     build_model as factory_build,
     count_parameters,
 )
@@ -47,7 +37,7 @@ from deepfake_recognition.utils.model_factory import (
 def parse_args():
     p = argparse.ArgumentParser(description="DeepTrace ResNet-18 training")
     p.add_argument("--config", default="training/configs/resnet18.yaml")
-    p.add_argument("--data",   default=None, help="Override data root")
+    p.add_argument("--manifest", default=None, help="Override the dataset manifest")
     p.add_argument(
         "--arch",
         default=None,
@@ -66,80 +56,19 @@ def load_config(path):
 
 
 # ──────────────────────────────────────────────────────────────
-# Transforms
+# Data: the split and the labels come from the manifest
 # ──────────────────────────────────────────────────────────────
-def build_transforms(cfg, split="train"):
-    size = cfg["data"]["image_size"]
-    norm = T.Normalize(
-        mean=cfg["augmentation"]["normalize"]["mean"],
-        std=cfg["augmentation"]["normalize"]["std"],
-    )
-    if split == "train":
-        aug = cfg["augmentation"]
-        ops = [T.Resize(int(size * 1.14)), T.RandomCrop(size)]
-        if aug.get("horizontal_flip"):
-            ops.append(T.RandomHorizontalFlip())
-        cj = aug.get("color_jitter", {})
-        if cj:
-            ops.append(T.ColorJitter(**{k: v for k, v in cj.items()}))
-        ops += [T.ToTensor(), norm]
-        p_erase = aug.get("random_erasing", 0)
-        if p_erase:
-            ops.append(T.RandomErasing(p=p_erase))
-        return T.Compose(ops)
-    else:
-        return T.Compose([T.Resize(int(size * 1.14)), T.CenterCrop(size),
-                          T.ToTensor(), norm])
-
-
-# ──────────────────────────────────────────────────────────────
-# Dataset + balanced sampler
-# ──────────────────────────────────────────────────────────────
-def build_loaders(cfg):
-    train_tf = build_transforms(cfg, "train")
-    val_tf   = build_transforms(cfg, "val")
-
-    train_ds = ImageFolder(cfg["data"]["train_dir"], transform=train_tf)
-    val_ds   = ImageFolder(cfg["data"]["val_dir"],   transform=val_tf)
-    test_ds  = ImageFolder(cfg["data"]["test_dir"],  transform=val_tf)
-
-    # Balanced sampler — handles class imbalance without manual weighting
-    counts  = np.bincount([s[1] for s in train_ds.samples])
-    weights = 1.0 / counts[[s[1] for s in train_ds.samples]]
-    sampler = WeightedRandomSampler(weights, len(weights), replacement=True)
+def build_loaders(cfg, arch):
+    manifest = cfg["data"]["manifest"]
+    train_ds = ManifestDataset(manifest, "train", IMAGE_SIZES[arch], augment=get_train_transforms())
+    val_ds   = ManifestDataset(manifest, "val", IMAGE_SIZES[arch])
+    sampler  = WeightedRandomSampler(torch.from_numpy(train_ds.sample_weights()), len(train_ds), replacement=True)
 
     nw = cfg["data"]["num_workers"]
-    bs = cfg["training"]["batch_size"]
-
-    kwargs = {}
-    if nw > 0:
-        kwargs["persistent_workers"] = True
-        kwargs["prefetch_factor"] = 4
-
-    train_loader = DataLoader(train_ds, batch_size=bs, sampler=sampler,
-                              num_workers=nw, pin_memory=True, **kwargs)
-    val_loader   = DataLoader(val_ds,   batch_size=bs, shuffle=False,
-                              num_workers=nw, pin_memory=True, **kwargs)
-    test_loader  = DataLoader(test_ds,  batch_size=bs, shuffle=False,
-                              num_workers=nw, pin_memory=True, **kwargs)
-
-    print(f"[data] train={len(train_ds)} | val={len(val_ds)} | test={len(test_ds)}")
-    print(f"[data] class map: {train_ds.class_to_idx}")  # {'fake': 0, 'real': 1} or flipped
-    return train_loader, val_loader, test_loader, train_ds.class_to_idx
-
-
-# ──────────────────────────────────────────────────────────────
-# Model
-# ──────────────────────────────────────────────────────────────
-def build_model(cfg, device):
-    dropout  = cfg["model"].get("dropout", 0.5)
-    # Instantiate custom DeepfakeResNet18 instead of standard resnet18
-    model = DeepfakeResNet18(
-        pretrained=cfg["model"]["pretrained"],
-        dropout=dropout,
-        freeze_backbone=False
-    )
-    return model.to(device)
+    kwargs = {"persistent_workers": True, "prefetch_factor": 4} if nw > 0 else {}
+    kwargs.update(batch_size=cfg["training"]["batch_size"], num_workers=nw, pin_memory=True)
+    print(f"[data] {manifest}: train={len(train_ds)} | val={len(val_ds)}")
+    return DataLoader(train_ds, sampler=sampler, **kwargs), DataLoader(val_ds, shuffle=False, **kwargs)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -168,7 +97,7 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device,
         optimizer.zero_grad()
 
     with ctx():
-        for step, (imgs, labels) in enumerate(loader):
+        for step, (imgs, labels, _) in enumerate(loader):
             imgs, labels = imgs.to(device), labels.to(device)
             with autocast(enabled=use_autocast):
                 logits = model(imgs)
@@ -211,74 +140,8 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device,
 
 
 # ──────────────────────────────────────────────────────────────
-# Final evaluation on test set
-# ──────────────────────────────────────────────────────────────
-def evaluate(model, loader, device, class_to_idx):
-    model.eval()
-    all_labels, all_preds, all_probs = [], [], []
-
-    # Determine which index is "fake" (for ROC — positive class)
-    fake_idx = class_to_idx.get("fake", 0)
-
-    with torch.no_grad():
-        for imgs, labels in loader:
-            imgs = imgs.to(device)
-            logits = model(imgs)
-            probs  = torch.softmax(logits, dim=1)
-            preds  = logits.argmax(dim=1)
-            all_labels.extend(labels.cpu().numpy())
-            all_preds.extend(preds.cpu().numpy())
-            all_probs.extend(probs[:, fake_idx].cpu().numpy())
-
-    acc     = accuracy_score(all_labels, all_preds)
-    
-    # Map positive class (fake) to 1 and negative class (real) to 0 for AUC calculation
-    y_true_binary = [1 if l == fake_idx else 0 for l in all_labels]
-    auc     = roc_auc_score(y_true_binary, all_probs)
-    
-    # Resolve target names dynamically from class_to_idx to match correct label mapping
-    target_names = [k for k, v in sorted(class_to_idx.items(), key=lambda item: item[1])]
-    report  = classification_report(all_labels, all_preds,
-                                    target_names=target_names, output_dict=True)
-    cm      = confusion_matrix(all_labels, all_preds)
-    fpr, tpr, _ = roc_curve(y_true_binary, all_probs)
-    return acc, auc, report, cm, fpr, tpr
-
-
-# ──────────────────────────────────────────────────────────────
 # Plot helpers
 # ──────────────────────────────────────────────────────────────
-def save_confusion_matrix(cm, path):
-    fig, ax = plt.subplots(figsize=(5, 4))
-    im = ax.imshow(cm, cmap="Blues")
-    ax.set_xticks([0, 1]); ax.set_yticks([0, 1])
-    ax.set_xticklabels(["real", "fake"]); ax.set_yticklabels(["real", "fake"])
-    ax.set_xlabel("Predicted"); ax.set_ylabel("True")
-    ax.set_title("Confusion matrix - test set")
-    for i in range(2):
-        for j in range(2):
-            ax.text(j, i, str(cm[i, j]), ha="center", va="center",
-                    color="white" if cm[i, j] > cm.max() / 2 else "black")
-    fig.colorbar(im)
-    fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
-    print(f"[eval] confusion matrix -> {path}")
-
-
-def save_roc_curve(fpr, tpr, auc, path):
-    fig, ax = plt.subplots(figsize=(5, 4))
-    ax.plot(fpr, tpr, label=f"AUC = {auc:.4f}", lw=2)
-    ax.plot([0, 1], [0, 1], "k--", lw=1)
-    ax.set_xlabel("FPR"); ax.set_ylabel("TPR")
-    ax.set_title("ROC curve - test set")
-    ax.legend(loc="lower right")
-    fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
-    print(f"[eval] ROC curve -> {path}")
-
-
 def save_loss_curves(history, arch):
     out_dir = Path("training/logs") / arch
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -350,18 +213,7 @@ def normalize_config(cfg, arch):
         if "architecture" not in cfg["model"] and "name" in cfg["model"]:
             cfg["model"]["architecture"] = cfg["model"]["name"]
     
-    # Data directories
     if "data" in cfg:
-        if "train_dir" not in cfg["data"] and "root_dir" in cfg["data"]:
-            root = cfg["data"]["root_dir"]
-            cfg["data"]["train_dir"] = str(Path(root) / "train")
-            cfg["data"]["val_dir"]   = str(Path(root) / "val")
-            cfg["data"]["test_dir"]  = str(Path(root) / "test")
-        
-        # Image size
-        if "image_size" not in cfg["data"] and "img_size" in cfg["data"]:
-            cfg["data"]["image_size"] = cfg["data"]["img_size"]
-            
         # num_workers
         if "num_workers" not in cfg["data"]:
             cfg["data"]["num_workers"] = 0
@@ -381,34 +233,6 @@ def normalize_config(cfg, arch):
         cfg["logging"] = {}
     if "log_dir" not in cfg["logging"]:
         cfg["logging"]["log_dir"] = f"logs/{arch}"
-    if "eval_report" not in cfg["logging"]:
-        cfg["logging"]["eval_report"] = f"logs/{arch}/eval_report.json"
-    if "confusion_matrix" not in cfg["logging"]:
-        cfg["logging"]["confusion_matrix"] = f"logs/{arch}/confusion_matrix.png"
-    if "roc_curve" not in cfg["logging"]:
-        cfg["logging"]["roc_curve"] = f"logs/{arch}/roc_curve.png"
-
-    # Augmentation parameters default if missing
-    if "augmentation" not in cfg:
-        cfg["augmentation"] = {}
-    if "horizontal_flip" not in cfg["augmentation"]:
-        cfg["augmentation"]["horizontal_flip"] = True
-    if "random_crop" not in cfg["augmentation"]:
-        cfg["augmentation"]["random_crop"] = True
-    if "color_jitter" not in cfg["augmentation"]:
-        cfg["augmentation"]["color_jitter"] = {
-            "brightness": 0.3,
-            "contrast": 0.3,
-            "saturation": 0.2,
-            "hue": 0.05
-        }
-    if "random_erasing" not in cfg["augmentation"]:
-        cfg["augmentation"]["random_erasing"] = 0.3
-    if "normalize" not in cfg["augmentation"]:
-        cfg["augmentation"]["normalize"] = {
-            "mean": [0.485, 0.456, 0.406],
-            "std": [0.229, 0.224, 0.225]
-        }
 
 
 def set_backbone_frozen(model, arch, freeze=True):
@@ -458,38 +282,20 @@ def main():
     normalize_config(cfg, arch)
     
     cfg["model"]["architecture"] = arch   # normalise for logging
+    if args.manifest:
+        cfg["data"]["manifest"] = args.manifest
 
-    # Enable MPS for acceleration on Apple Silicon/Mac GPU (fallback to CPU for ViT to avoid MPS freezes)
-    if arch == "vit_b16":
-        device = torch.device("cpu")
-    else:
-        device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     print(f"[init] device={device}")
 
     Path(cfg["logging"]["checkpoint_dir"]).mkdir(parents=True, exist_ok=True)
     Path(cfg["logging"]["log_dir"]).mkdir(parents=True, exist_ok=True)
 
-    train_loader, val_loader, test_loader, class_to_idx = build_loaders(cfg)
+    train_loader, val_loader = build_loaders(cfg, arch)
 
-    # Build model using custom get_model registry if available, falling back to factory_build
-    try:
-        from deepfake_recognition.models import get_model, MODEL_REGISTRY
-        if arch in MODEL_REGISTRY:
-            cfg["model"]["name"] = arch
-            model = get_model(cfg["model"])
-        else:
-            model = factory_build(
-                architecture=arch,
-                num_classes=cfg["model"]["num_classes"],
-                dropout=cfg["model"].get("dropout", 0.5),
-            )
-    except Exception as e:
-        print(f"[init] Fallback to model factory due to: {e}")
-        model = factory_build(
-            architecture=arch,
-            num_classes=cfg["model"]["num_classes"],
-            dropout=cfg["model"].get("dropout", 0.5),
-        )
+    model = factory_build(
+        arch, dropout=cfg["model"].get("dropout", 0.5), pretrained=cfg["model"].get("pretrained", True),
+    )
     model = model.to(device)
 
     if hasattr(model, "set_grad_checkpointing"):
@@ -584,13 +390,8 @@ def main():
         if vl_acc > best_val_acc:
             best_val_acc  = vl_acc
             patience_left = cfg["training"]["early_stopping_patience"]
-            # Save dict with model_state_dict to match Predictor.from_checkpoint
-            state_dict = model.state_dict()
-
-            torch.save({
-                "epoch": epoch,
-                "model_state_dict": state_dict,
-            }, ckpt_path)
+            save_checkpoint(ckpt_path, model, arch, epoch=epoch, val_accuracy=vl_acc,
+                            manifest=Path(cfg["data"]["manifest"]).stem)
             print(f"           * new best ({best_val_acc:.4f}) -> saved to {ckpt_path}")
         else:
             patience_left -= 1
@@ -618,61 +419,11 @@ def main():
         json.dump(history, f, indent=2)
     print(f"[train] history -> {hist_path}")
 
-    # ── Final test set evaluation ──────────────────────────────
-    print("\n[eval] loading best checkpoint for test evaluation ...")
-    ckpt = torch.load(ckpt_path, map_location=device)
-    if isinstance(ckpt, dict) and "model_state_dict" in ckpt:
-        model.load_state_dict(ckpt["model_state_dict"], strict=False)
-    else:
-        model.load_state_dict(ckpt, strict=False)
-        
-    acc, auc, report, cm, fpr, tpr = evaluate(model, test_loader, device, class_to_idx)
-
-    print(f"\n[eval] test accuracy : {acc:.4f}")
-    print(f"[eval] AUC-ROC       : {auc:.4f}")
-    print(f"[eval] f1-fake       : {report['fake']['f1-score']:.4f}")
-    print(f"[eval] f1-real       : {report['real']['f1-score']:.4f}")
-
-    eval_report = {
-        "architecture": cfg["model"]["architecture"],
-        "dataset": "Celeb-DF v2",
-        "test_accuracy": round(acc, 6),
-        "auc_roc": round(auc, 6),
-        "precision_fake": round(report["fake"]["precision"], 6),
-        "recall_fake": round(report["fake"]["recall"], 6),
-        "f1_fake": round(report["fake"]["f1-score"], 6),
-        "precision_real": round(report["real"]["precision"], 6),
-        "recall_real": round(report["real"]["recall"], 6),
-        "f1_real": round(report["real"]["f1-score"], 6),
-        "best_val_acc": round(best_val_acc, 6),
-        "epochs_trained": len(history),
-        "checkpoint": str(ckpt_path),
-    }
-    with open(cfg["logging"]["eval_report"], "w") as f:
-        json.dump(eval_report, f, indent=2)
-    print(f"[eval] report -> {cfg['logging']['eval_report']}")
-
-    save_confusion_matrix(cm, cfg["logging"]["confusion_matrix"])
-    save_roc_curve(fpr, tpr, auc, cfg["logging"]["roc_curve"])
     save_loss_curves(history, arch)
     check_overfitting_warning(history)
-
-    # ── Post-Training Temperature Calibration ──────────────────────────────
-    print("\n[calibration] starting post-training temperature calibration ...")
-    try:
-        sys.path.insert(0, str(Path(__file__).parent))
-        from calibrate import calibrate_arch
-        val_dir = cfg.get("data", {}).get("val_dir", "data/frames/val")
-        if not os.path.exists(val_dir):
-            val_dir = "data/frames_face/val"
-        arch = cfg["model"]["architecture"]
-        calibrate_arch(arch, val_dir, str(ckpt_path), device)
-    except Exception as e:
-        print(f"[calibration] auto-calibration failed: {e}")
-
-    print(f"\n[train] Training complete - best val acc: {best_val_acc:.4f} | test acc: {acc:.4f} | AUC: {auc:.4f}")
-    if acc < 0.90:
-        print("[warn] test accuracy below 90% target - consider more epochs or data cleaning")
+    print(f"\n[train] done. best validation accuracy {best_val_acc:.4f}")
+    print(f"[train] next: python training/evaluate.py --checkpoint {ckpt_path} "
+          f"--manifest {cfg['data']['manifest']} --protocol standard")
 
 
 if __name__ == "__main__":

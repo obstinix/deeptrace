@@ -12,7 +12,7 @@ import os
 import numpy as np
 import pytest
 
-from src.deepfake_recognition.utils.ensemble import EnsembleScorer, _normalise_weights
+from deepfake_recognition.utils.ensemble import EnsembleScorer, _normalise_weights
 
 
 def test_weight_normalisation():

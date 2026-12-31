@@ -6,12 +6,10 @@ model:
   freeze_backbone_epochs: 3
 
 data:
-  root_dir: data/frames
+  manifest: data/manifests/gan140k.csv
   img_size: 224
   batch_size: 16
   num_workers: 8
-  val_ratio: 0.15
-  test_ratio: 0.10
   seed: 42
 
 training:

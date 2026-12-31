@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import torch
 
-from src.deepfake_recognition.utils.calibration import (
+from deepfake_recognition.utils.calibration import (
     TemperatureScaler,
     expected_calibration_error,
 )
@@ -41,12 +41,11 @@ def test_ece_worst_calibration():
 
 def test_temperature_scaler_fit_and_apply():
     """Verify TemperatureScaler fits on logits and applies T correctly."""
-    # Class 0: fake, Class 1: real
     # Overconfident wrong predictions:
-    # True label is 0 (fake), but logits suggest 1 with high confidence [ -5.0,  5.0 ]
+    # True label is 0 (real), but logits suggest 1 with high confidence [ -5.0,  5.0 ]
     logits = np.array([
-        [-2.0,  2.0],  # Model predicts 1 (real)
-        [ 3.0, -3.0],  # Model predicts 0 (fake)
+        [-2.0,  2.0],  # Model predicts 1 (fake)
+        [ 3.0, -3.0],  # Model predicts 0 (real)
         [-4.0,  4.0],
         [ 5.0, -5.0],
         [-1.0,  1.0],
@@ -55,7 +54,7 @@ def test_temperature_scaler_fit_and_apply():
     labels = np.array([0, 0, 1, 1, 0, 1])  # 50% accuracy
 
     scaler = TemperatureScaler()
-    scaler.fit(logits, labels, fake_class_idx=0, verbose=False)
+    scaler.fit(logits, labels, verbose=False)
 
     # T should be positive and generally > 1.0 for overconfident mispredictions
     assert scaler.temperature > 0.0

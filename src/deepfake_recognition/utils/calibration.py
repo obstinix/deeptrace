@@ -35,6 +35,8 @@ from typing import Optional, Tuple
 import numpy as np
 import torch
 import torch.nn.functional as F
+
+from deepfake_recognition.labels import FAKE
 from scipy.optimize import minimize
 
 
@@ -119,7 +121,7 @@ class TemperatureScaler:
         self,
         logits: np.ndarray,   # (N, 2) raw logits from the model, on CPU
         labels: np.ndarray,   # (N,)   integer ground truth {0, 1}
-        fake_class_idx: int = 0,
+        fake_class_idx: int = FAKE,
         verbose: bool = True,
     ) -> "TemperatureScaler":
         """
@@ -128,9 +130,8 @@ class TemperatureScaler:
         Args:
             logits:         Raw pre-softmax logits. Shape (N, 2).
                             Must NOT be post-softmax probabilities.
-            labels:         Ground-truth class indices. 0=fake, 1=real (or vice
-                            versa — consistent with your ImageFolder ordering).
-            fake_class_idx: Index of the fake class in logits (default 0).
+            labels:         Ground-truth class indices, in the order of labels.py.
+            fake_class_idx: Index of the fake class in logits (default FAKE).
             verbose:        Print fitting progress.
 
         Returns:
