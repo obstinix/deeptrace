@@ -31,3 +31,6 @@ stitch_veritas_ai_detection_platform/
 # OS
 .DS_Store
 Thumbs.db
+
+# Working notes
+PROGRESS.md
