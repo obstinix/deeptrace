@@ -1,0 +1,13 @@
+# Not a real model. Trains on shuffled labels to prove that nothing leaks: validation AUC must stay near 0.5
+model:
+  architecture: efficientnet_b0
+  dropout: 0.2
+
+data:
+  manifest: data/smoke/gan140k_shuffled.csv
+  threads: 8
+
+training:
+  epochs: 3
+  samples_per_epoch: 32000
+  batch_size: 64
