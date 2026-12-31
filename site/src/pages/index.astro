@@ -1,0 +1,15 @@
+---
+// Placeholder until the light table is built. It only starts the engine.
+---
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>DeepTrace</title></head>
+  <body>
+    <h1>DeepTrace</h1>
+    <script>
+      import { Engine } from "../lib/engine";
+      // Also a small public API: deeptrace.analyse(file) in the console
+      Object.assign(window, { deeptrace: new Engine() });
+    </script>
+  </body>
+</html>

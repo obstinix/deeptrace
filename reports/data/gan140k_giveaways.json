@@ -1,0 +1,34 @@
+{
+  "dataset": "gan140k",
+  "images": {
+    "train": 12819,
+    "val": 13340
+  },
+  "note": "Validation AUC of a gradient-boosted classifier that never sees the face. 0.5 is chance.",
+  "auc": {
+    "file details": 0.5335,
+    "borders": 0.6033,
+    "same lines 40 px inside": 0.6006,
+    "colour": 0.6815
+  },
+  "file_details_identical_in_every_image": "12 of 13",
+  "copies_between_splits": {
+    "limits": {
+      "hash_distance": 16,
+      "correlation": 0.92
+    },
+    "train and test": {
+      "same way round": 0,
+      "mirrored": 124
+    },
+    "val and test": {
+      "same way round": 0,
+      "mirrored": 47
+    },
+    "train and val": {
+      "same way round": 0,
+      "mirrored": 46
+    },
+    "note": "The mirrored pairs are chance look-alikes: 24 of them were viewed on 2026-12-31 and all show different people."
+  }
+}
