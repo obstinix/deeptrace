@@ -1,0 +1,58 @@
+{
+  "dataset": "gan140k",
+  "description": "140k Real and Fake Faces: FFHQ photographs and StyleGAN images, 256 x 256",
+  "manifest_sha256": "a007715b14bcb181d8c29b61b7cb938ecda71b16b091f8f5714320e8e4a7bd88",
+  "preprocess_version": 1,
+  "images_read": 140000,
+  "no_face_found": {
+    "train/real": 2,
+    "train/fake": 0,
+    "val/real": 0,
+    "val/fake": 0,
+    "test/real": 0,
+    "test/fake": 0
+  },
+  "kept": {
+    "train/real": 49943,
+    "train/fake": 41603,
+    "val/real": 9990,
+    "val/fake": 9106,
+    "test/real": 10000,
+    "test/fake": 10000
+  },
+  "dropped_duplicates": {
+    "exact": {
+      "train also in test": 0,
+      "val also in test": 0,
+      "train also in val": 0
+    },
+    "near": {
+      "train also in test": 4574,
+      "val also in test": 904,
+      "train also in val": 4608
+    },
+    "total_images_dropped": 9356,
+    "near_duplicate_rule": "hash distance <= 16 of 64 and thumbnail correlation >= 0.92"
+  },
+  "near_duplicate_pairs_inside_a_split": {
+    "train": 13076,
+    "val": 596,
+    "test": 535
+  },
+  "image_ids_in_more_than_one_split": 0,
+  "giveaway_checks": {
+    "note": "AUC of each measurement used alone to tell fake from real. 0.5 gives nothing away.",
+    "crop_outside_photo": 0.485,
+    "face_detector_score": 0.6775,
+    "source_file_bytes": 0.4555,
+    "crop_file_bytes": 0.4747,
+    "source_sizes": [
+      "256x256"
+    ],
+    "mean_share_of_crop_outside_photo": {
+      "real": 0.00037,
+      "fake": 9e-05
+    }
+  },
+  "identities": "The dataset does not say who is shown, so overlap of people between splits cannot be checked."
+}

@@ -116,6 +116,10 @@ def extract_frames_from_video(video_path: Path, dest_dir: Path, target_fps: floa
 
 
 def main():
+    raise SystemExit(
+        "This script is disabled. It splits by video but ignores who is shown, so the same person "
+        "would be in train and test. A Celeb-DF v2 version that writes a manifest will replace it."
+    )
     args = parse_args()
     
     real_subdirs = [d.strip() for d in args.real_dirs.split(",") if d.strip()]
