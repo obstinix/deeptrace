@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # Ensure src is importable in worker process
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from celery import Task
@@ -44,22 +45,16 @@ def _get_model(arch: str):
     global _worker_models
     if arch not in _worker_models:
         import torch
-        from src.deepfake_recognition.utils.model_factory import (
-            build_model, SUPPORTED_ARCHITECTURES,
-        )
-        from src.deepfake_recognition.utils.calibration import TemperatureScaler
+        from deepfake_recognition.checkpoint import load_model
+        from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
+        from deepfake_recognition.utils.calibration import TemperatureScaler
 
         ckpt_path = SUPPORTED_ARCHITECTURES.get(arch)
-        if not ckpt_path or not Path(ckpt_path).exists():
-            raise RuntimeError(f"Checkpoint not found for '{arch}': {ckpt_path}")
+        if not ckpt_path:
+            raise RuntimeError(f"Unknown model '{arch}'")
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        model  = build_model(arch, num_classes=2, dropout=0.0)
-        state  = torch.load(ckpt_path, map_location=device)
-        if isinstance(state, dict) and "model_state_dict" in state:
-            state = state["model_state_dict"]
-        model.load_state_dict(state)
-        model.to(device).eval()
+        model, meta = load_model(ckpt_path, device, architecture=arch)
 
         temp_path = Path(ckpt_path).parent / "temperature.json"
         calibrator = (TemperatureScaler.load(str(temp_path))
@@ -69,6 +64,7 @@ def _get_model(arch: str):
             "model":      model,
             "calibrator": calibrator,
             "device":     device,
+            "input_size": meta["preprocess"]["input_size"],
         }
     return _worker_models[arch]
 
@@ -76,7 +72,7 @@ def _get_model(arch: str):
 def _get_audio_pipeline():
     global _worker_audio_pipeline
     if _worker_audio_pipeline is None:
-        from src.deepfake_recognition.audio.audio_pipeline import AudioPipeline
+        from deepfake_recognition.audio.audio_pipeline import AudioPipeline
         p = AudioPipeline(
             checkpoint_path="checkpoints/aasist/best.pth",
             device=__import__("torch").device("cpu"),
@@ -89,7 +85,7 @@ def _get_audio_pipeline():
 def _get_ensemble():
     global _worker_ensemble_scorer
     if _worker_ensemble_scorer is None:
-        from src.deepfake_recognition.utils.ensemble import EnsembleScorer
+        from deepfake_recognition.utils.ensemble import EnsembleScorer
         _worker_ensemble_scorer = EnsembleScorer(
             weights_path="checkpoints/ensemble/weights.json"
         )
@@ -154,58 +150,77 @@ def _extract_frames(
 # Visual inference
 # ---------------------------------------------------------------------------
 
+class NoFaceFound(RuntimeError):
+    """None of the sampled frames shows a face. Trying again would not help."""
+
+
+def _crop_faces(frames: List[Any], reporter: ProgressReporter) -> List[Any]:
+    """The largest face of every frame that has one, as aligned crops."""
+    from deepfake_recognition.utils.face_pipeline import FacePipeline
+
+    pipeline = FacePipeline()
+    crops = []
+    try:
+        for frame in frames:
+            faces = pipeline.detect(frame)
+            if faces:
+                crops.append(pipeline.crop(frame, max(faces, key=lambda f: f.area)))
+    finally:
+        pipeline.close()
+    reporter.update(
+        "finding_faces", pct=20,
+        message=f"Found a face in {len(crops)}/{len(frames)} frames",
+        data={"frames_with_face": len(crops)},
+    )
+    if not crops:
+        raise NoFaceFound("No face found in the sampled frames, so the video was not scored.")
+    return crops
+
+
 def _run_visual_inference(
-    frames:   List[Any],
+    crops:    List[Any],
     arch:     str,
     reporter: ProgressReporter,
-    fake_class_idx: int = 0,
 ) -> Dict[str, Any]:
-    """Run batched visual inference on extracted frames."""
+    """Score aligned face crops and average their logits into one video score."""
     import torch
-    import torchvision.transforms as T
+    from deepfake_recognition.labels import p_fake
+    from deepfake_recognition.preprocess import to_tensor
 
     entry  = _get_model(arch)
     model  = entry["model"]
     cal    = entry["calibrator"]
     device = entry["device"]
 
-    tf = T.Compose([
-        T.Resize(256), T.CenterCrop(224), T.ToTensor(),
-        T.Normalize(mean=[0.485, 0.456, 0.406],
-                    std=[0.229, 0.224, 0.225]),
-    ])
+    def score(logits):
+        return p_fake(cal.calibrate(logits) if cal is not None else torch.softmax(logits, dim=1))
 
     batch_size  = 16
-    all_fake_p  = []
-    n_frames    = len(frames)
+    all_logits  = []
+    n_frames    = len(crops)
 
     for i in range(0, n_frames, batch_size):
-        batch_imgs = frames[i : i + batch_size]
-        tensors    = torch.stack([tf(f.convert("RGB")) for f in batch_imgs]).to(device)
-
+        tensors = torch.stack([to_tensor(c, entry["input_size"]) for c in crops[i : i + batch_size]])
         with torch.no_grad():
-            logits = model(tensors)
-            if cal is not None:
-                probs = cal.calibrate(logits)
-            else:
-                probs = torch.softmax(logits, dim=1)
+            all_logits.append(model(tensors.to(device)))
 
-        all_fake_p.extend(probs[:, fake_class_idx].cpu().tolist())
-
-        pct = 15 + int((i / n_frames) * 45)
+        pct = 20 + int((i / n_frames) * 40)
         reporter.update(
             "visual_inference", pct=pct,
             message=f"Visual inference: {min(i + batch_size, n_frames)}/{n_frames} frames",
         )
 
-    mean_fake = sum(all_fake_p) / len(all_fake_p) if all_fake_p else 0.5
+    logits = torch.cat(all_logits)
+    all_fake_p = score(logits).cpu().tolist()
+    # Same rule as evaluation: average the frame logits, then convert to a probability.
+    mean_fake = float(score(logits.mean(dim=0, keepdim=True))[0])
     fake_frames = sum(1 for p in all_fake_p if p > 0.5)
     real_frames = n_frames - fake_frames
 
     reporter.update(
         "visual_inference", pct=60,
         message=f"Visual: {fake_frames}/{n_frames} frames fake "
-                f"(mean P={mean_fake:.3f})",
+                f"(P={mean_fake:.3f})",
         data={
             "frames_analysed": n_frames,
             "fake_frames": fake_frames,
@@ -257,7 +272,6 @@ def analyse_video(
     max_frames:         int    = 120,
     fusion_strategy:    str    = "weighted",
     run_ensemble:       bool   = True,
-    fake_class_idx:     int    = 0,
 ) -> Dict[str, Any]:
     """
     Celery task: full multimodal video analysis.
@@ -270,7 +284,6 @@ def analyse_video(
         max_frames:         Hard cap on frames to analyse
         fusion_strategy:    Audio/visual fusion strategy
         run_ensemble:       Whether to run all models + ensemble scoring
-        fake_class_idx:     Index of the fake class in model output
 
     Returns:
         Result dict (also stored in Redis via set_result)
@@ -292,14 +305,15 @@ def analyse_video(
             raise RuntimeError("No frames could be extracted from video")
 
         # ── Visual inference ──────────────────────────────────────────────
-        visual = _run_visual_inference(frames, model, reporter, fake_class_idx)
+        crops  = _crop_faces(frames, reporter)
+        visual = _run_visual_inference(crops, model, reporter)
 
         # ── Ensemble: run all other loaded models ─────────────────────────
         member_probs: Dict[str, float] = {model: visual["fake_prob"]}
         ensemble_result: Dict = {}
 
         if run_ensemble:
-            from src.deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
+            from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
             other_archs = [a for a in SUPPORTED_ARCHITECTURES if a != model]
 
             for i, arch in enumerate(other_archs):
@@ -308,9 +322,7 @@ def analyse_video(
                         "ensemble_inference", pct=60 + i * 5,
                         message=f"Ensemble: running {arch}…",
                     )
-                    other_visual = _run_visual_inference(
-                        frames, arch, reporter, fake_class_idx
-                    )
+                    other_visual = _run_visual_inference(crops, arch, reporter)
                     member_probs[arch] = other_visual["fake_prob"]
                 except Exception as e:
                     print(f"[task] ensemble member {arch} failed: {e}")
@@ -355,7 +367,7 @@ def analyse_video(
 
         # ── Fusion ───────────────────────────────────────────────────────
         reporter.update("fusion", pct=90, message="Fusing visual + audio…")
-        from src.deepfake_recognition.audio.audio_fusion import fuse_verdicts
+        from deepfake_recognition.audio.audio_fusion import fuse_verdicts
 
         visual_fake_prob = (
             ensemble_result.get("ensemble_fake_prob", visual["fake_prob"])
@@ -397,9 +409,18 @@ def analyse_video(
         return result
 
     except SoftTimeLimitExceeded:
-        msg = f"Job exceeded 10-minute time limit"
+        msg = "Job exceeded 10-minute time limit"
         reporter.update("error", pct=0, message=msg)
         set_error(job_id, msg)
+        try:
+            os.unlink(video_path)
+        except OSError:
+            pass
+        raise
+
+    except NoFaceFound as exc:
+        reporter.update("error", pct=0, message=str(exc))
+        set_error(job_id, str(exc))
         try:
             os.unlink(video_path)
         except OSError:

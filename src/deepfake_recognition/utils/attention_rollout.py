@@ -193,11 +193,7 @@ class AttentionRollout:
             PIL Image with the heatmap blended in
         """
         import matplotlib
-        if hasattr(matplotlib, "colormaps"):
-            cmap = matplotlib.colormaps[colormap]
-        else:
-            import matplotlib.cm as cm
-            cmap = cm.get_cmap(colormap)
+        cmap = matplotlib.colormaps[colormap]
 
         # Upsample mask to image size
         mask_img = Image.fromarray((mask * 255).astype(np.uint8)).resize(

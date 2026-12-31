@@ -23,6 +23,8 @@ from typing import Callable, Tuple, Optional
 import numpy as np
 from PIL import Image
 
+from deepfake_recognition.labels import FAKE
+
 try:
     from lime import lime_image
     from lime.wrappers.scikit_image import SegmentationAlgorithm
@@ -91,14 +93,7 @@ class LimeExplainer:
 
         Args:
             model_fn: Callable that accepts a (B, H, W, C) uint8 numpy array
-                      and returns (B, 2) float probability array [bonafide, fake]
-                      OR [fake, bonafide] — see note on class ordering below.
-
-        Note on class ordering:
-            LIME expects predict_fn to return a probability array where the
-            *target class* is at a known index. DeepTrace uses ImageFolder
-            which sorts classes alphabetically: fake=0, real=1.
-            The model_fn wrapper must return probs in that order.
+                      and returns (B, 2) probabilities in the order of labels.py.
         """
         batch_size = self.batch_size
 
@@ -117,15 +112,15 @@ class LimeExplainer:
         self,
         image:      Image.Image,
         model_fn:   Callable[[np.ndarray], np.ndarray],
-        fake_class_idx: int = 0,
+        fake_class_idx: int = FAKE,
     ) -> Tuple[Image.Image, dict]:
         """
         Run LIME on a single PIL image.
 
         Args:
-            image:          PIL Image (will be resized to 224×224 if not already)
+            image:          aligned face crop
             model_fn:       See _build_predict_fn docstring
-            fake_class_idx: Index of the "fake" class in the model output (default 0)
+            fake_class_idx: Index of the "fake" class in the model output (default FAKE)
 
         Returns:
             (overlay_image, metadata)
@@ -134,8 +129,8 @@ class LimeExplainer:
         """
         t0 = time.perf_counter()
 
-        # Ensure 224×224 RGB numpy array
-        img_rgb = np.array(image.convert("RGB").resize((224, 224)))
+        # The model function resizes, so perturb the crop at its own size
+        img_rgb = np.array(image.convert("RGB"))
 
         predict_fn = self._build_predict_fn(model_fn)
 
@@ -175,10 +170,6 @@ class LimeExplainer:
             overlay = Image.fromarray((bounded * 255).astype(np.uint8))
         else:
             overlay = Image.fromarray(temp_img.astype(np.uint8))
-
-        # Resize overlay back to original image size if needed
-        if image.size != (224, 224):
-            overlay = overlay.resize(image.size, Image.BILINEAR)
 
         # Extract feature weights for the fake class
         local_exp      = explanation.local_exp.get(fake_class_idx, [])

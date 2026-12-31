@@ -1,95 +1,93 @@
-"""Inference wrapper — loads checkpoint, predicts images and videos."""
+"""Score faces with one trained checkpoint."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import cv2
+import numpy as np
 import torch
-import torch.nn.functional as F
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
-from deepfake_recognition.data.transforms import get_tta_transforms, get_val_transforms
+from deepfake_recognition.checkpoint import load_model
+from deepfake_recognition.data.transforms import get_tta_transforms
+from deepfake_recognition.labels import p_fake_from_logits
+from deepfake_recognition.preprocess import load_image, to_tensor
+from deepfake_recognition.utils.face_pipeline import FacePipeline
 from deepfake_recognition.utils.gradcam import generate_gradcam_base64
+
+NO_FACE = {"label": "no_face", "confidence": None, "prob_real": None, "prob_fake": None}
 
 
 class Predictor:
-    def __init__(self, model, device: str, img_size: int = 224):
+    """Finds the largest face and scores it. Reports label "no_face" if there is none."""
+
+    def __init__(self, model: torch.nn.Module, device: str, img_size: int = 224):
         self.model = model.to(device).eval()
         self.device = device
-        self.val_tf = get_val_transforms(img_size)
-        self.tta_tfs = get_tta_transforms(img_size)
+        self.img_size = img_size
+        self.faces = FacePipeline()
 
     @classmethod
-    def from_checkpoint(cls, checkpoint_path: str | Path,
-                         device: str = "auto") -> Predictor:
+    def from_checkpoint(cls, checkpoint_path: str | Path, device: str = "auto") -> Predictor:
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else \
                      "mps" if torch.backends.mps.is_available() else "cpu"
-        ckpt = torch.load(checkpoint_path, map_location=device)
-        path_str = str(checkpoint_path).lower()
-        if "efficientnet" in path_str:
-            from deepfake_recognition.models.efficientnet import DeepfakeEfficientNet
-            model = DeepfakeEfficientNet(pretrained=False, freeze_backbone=False)
-            img_size = 300
-        elif "vit" in path_str:
-            from deepfake_recognition.models.vit import DeepfakeViT
-            model = DeepfakeViT(pretrained=False, freeze_backbone=False)
-            img_size = 224
-        else:
-            from deepfake_recognition.models.resnet import DeepfakeResNet18
-            model = DeepfakeResNet18(pretrained=False, freeze_backbone=False)
-            img_size = 224
-        model.load_state_dict(ckpt["model_state_dict"])
-        print(f"Loaded checkpoint: epoch={ckpt.get('epoch','?')}")
-        return cls(model, device, img_size)
+        model, meta = load_model(checkpoint_path, device)
+        return cls(model, device, meta["preprocess"]["input_size"])
+
+    def crop_largest_face(self, image: Image.Image) -> Image.Image | None:
+        found = self.faces.detect(image)
+        return self.faces.crop(image, max(found, key=lambda f: f.area)) if found else None
 
     @torch.no_grad()
+    def crop_logits(self, crop: Image.Image, use_tta: bool = False) -> np.ndarray:
+        """Logits for one aligned crop, averaged over the fixed views if use_tta is set."""
+        views = [view(crop) for view in get_tta_transforms(self.img_size)] if use_tta \
+            else [to_tensor(crop, self.img_size)]
+        return self.model(torch.stack(views).to(self.device)).float().mean(0).cpu().numpy()
+
+    def predict_crop(self, crop: Image.Image, use_tta: bool = False) -> float:
+        """p_fake for one aligned crop."""
+        return float(p_fake_from_logits(self.crop_logits(crop, use_tta)))
+
     def predict_pil(self, img: Image.Image, use_tta: bool = False) -> dict:
-        input_tensor = self.val_tf(img).unsqueeze(0).to(self.device)
-        if use_tta:
-            logits = torch.stack([self.model(tf(img).unsqueeze(0).to(self.device))
-                                   for tf in self.tta_tfs]).mean(0)
-        else:
-            logits = self.model(input_tensor)
-        probs = F.softmax(logits, dim=1)[0]
-        prob_fake, prob_real = probs[1].item(), probs[0].item()
-
-        # Generate Grad-CAM (using gradients necessitates requires_grad setup if model is frozen, but we will temporarily enable grad)
-        gradcam_b64 = None
+        image = load_image(img)
+        crop = self.crop_largest_face(image)
+        if crop is None:
+            return {**NO_FACE, "gradcam_image": None}
+        score = self.predict_crop(crop, use_tta)
+        heatmap = None
         try:
-            with torch.enable_grad():
-                input_tensor_grad = input_tensor.clone().requires_grad_(True)
-                gradcam_b64 = generate_gradcam_base64(self.model, input_tensor_grad, img)
+            tensor = to_tensor(crop, self.img_size).unsqueeze(0).to(self.device).requires_grad_(True)
+            heatmap = generate_gradcam_base64(self.model, tensor, crop)
         except Exception as e:
-            print(f"WARNING: GradCAM generation failed: {e}")
+            print(f"WARNING: Grad-CAM failed: {e}")
+        return {**_verdict(score), "gradcam_image": heatmap}
 
-        return {"label": "fake" if prob_fake > 0.5 else "real",
-                "confidence": max(prob_real, prob_fake),
-                "prob_real": prob_real, "prob_fake": prob_fake,
-                "gradcam_image": gradcam_b64}
-
-    @torch.no_grad()
     def predict_video(self, video_path: str, n_frames: int = 16) -> dict:
+        """Average the logits of the largest face in evenly spaced frames."""
         cap = cv2.VideoCapture(video_path)
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-        preds = []
+        logits, frames = [], []
         for i in range(n_frames):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i * total / n_frames))
-            ret, frame = cap.read()
-            if not ret: continue
-            img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-            p = self.predict_pil(img)
-            preds.append({"frame_idx": int(i * total / n_frames),
-                           "label": p["label"], "prob_fake": round(p["prob_fake"], 4)})
+            index = int(i * total / n_frames)
+            cap.set(cv2.CAP_PROP_POS_FRAMES, index)
+            ok, frame = cap.read()
+            if not ok:
+                continue
+            crop = self.crop_largest_face(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
+            if crop is None:
+                continue
+            logits.append(self.crop_logits(crop))
+            score = float(p_fake_from_logits(logits[-1]))
+            frames.append({"frame_idx": index, "label": _verdict(score)["label"], "prob_fake": round(score, 4)})
         cap.release()
-        if not preds:
-            return {"label": "unknown", "confidence": 0.0, "frames_analyzed": 0}
-        # Confidence-weighted aggregation
-        weights = [p["prob_fake"] if p["prob_fake"] > 0.5 else (1 - p["prob_fake"]) for p in preds]
-        total_w = sum(weights) or 1.0
-        avg_fake = sum(p["prob_fake"] * w for p, w in zip(preds, weights)) / total_w
-        return {"label": "fake" if avg_fake > 0.5 else "real",
-                "confidence": round(max(avg_fake, 1 - avg_fake), 4),
-                "frames_analyzed": len(preds), "frame_predictions": preds}
+        if not logits:
+            return {**NO_FACE, "frames_analyzed": 0, "frame_predictions": []}
+        score = float(p_fake_from_logits(np.mean(logits, axis=0)))
+        return {**_verdict(score), "frames_analyzed": len(frames), "frame_predictions": frames}
+
+
+def _verdict(score: float) -> dict:
+    return {"label": "fake" if score >= 0.5 else "real", "confidence": max(score, 1 - score),
+            "prob_real": 1 - score, "prob_fake": score}

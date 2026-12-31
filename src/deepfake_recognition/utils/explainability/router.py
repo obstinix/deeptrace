@@ -23,7 +23,8 @@ import torch
 import torch.nn as nn
 from PIL import Image
 
-from src.deepfake_recognition.utils.model_factory import (
+from deepfake_recognition.preprocess import to_tensor
+from deepfake_recognition.utils.model_factory import (
     supports_gradcam,
     get_gradcam_target_layer,
 )
@@ -50,13 +51,10 @@ def _encode(img: Image.Image) -> str:
 # (LIME passes uint8 numpy arrays; we need to normalise and batch them)
 # ---------------------------------------------------------------------------
 
-_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-_STD  = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-
-
 def _build_numpy_model_fn(
     model:  nn.Module,
     device: torch.device,
+    image_size: int,
 ):
     """
     Return a function that LIME can call:
@@ -64,13 +62,7 @@ def _build_numpy_model_fn(
     """
     def fn(images: np.ndarray) -> np.ndarray:
         model.eval()
-        batch_list = []
-        for img_arr in images:
-            arr  = img_arr.astype(np.float32) / 255.0
-            arr  = (arr - _MEAN) / _STD
-            t    = torch.tensor(arr.transpose(2, 0, 1), dtype=torch.float32)
-            batch_list.append(t)
-        batch  = torch.stack(batch_list).to(device)
+        batch = torch.stack([to_tensor(image, image_size) for image in images]).to(device)
         with torch.no_grad():
             logits = model(batch)
             probs  = torch.softmax(logits, dim=1).cpu().numpy()
@@ -89,16 +81,19 @@ def _run_gradcam(
     input_tensor: torch.Tensor,
     original:     Image.Image,
 ) -> Tuple[Image.Image, dict]:
-    from src.deepfake_recognition.utils.gradcam import GradCAM
+    from deepfake_recognition.utils.gradcam import GradCAM
     target_layer = get_gradcam_target_layer(model, arch)
     cam          = GradCAM(model, target_layer=target_layer)
 
     # GradCAM returns a (H, W) numpy heatmap in [0,1]
-    heatmap = cam.generate(input_tensor)
+    try:
+        heatmap = cam.generate(input_tensor)
+    finally:
+        cam.remove()
 
     # Render overlay using existing colourmap logic
-    import matplotlib.cm as cm
-    cmap    = cm.get_cmap("jet")
+    import matplotlib
+    cmap    = matplotlib.colormaps["jet"]
     colored = (cmap(heatmap)[:, :, :3] * 255).astype(np.uint8)
     heat_img = Image.fromarray(colored).resize(original.size, Image.BILINEAR)
     overlay  = Image.blend(original.convert("RGB"), heat_img, alpha=0.5)
@@ -117,7 +112,7 @@ def _run_attention_rollout(
     input_tensor: torch.Tensor,
     original:     Image.Image,
 ) -> Tuple[Image.Image, dict]:
-    from src.deepfake_recognition.utils.attention_rollout import AttentionRollout
+    from deepfake_recognition.utils.attention_rollout import AttentionRollout
     rollout = AttentionRollout(model, head_fusion="mean", discard_ratio=0.9)
     mask    = rollout(input_tensor)
     overlay = AttentionRollout.overlay(original, mask, alpha=0.5, colormap="viridis")
@@ -193,20 +188,20 @@ def get_explanation(
 
     # ── LIME ─────────────────────────────────────────────────────────────────
     if method == "lime":
-        from src.deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
+        from deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
         explainer = LimeExplainer(
             num_samples=lime_num_samples,
             num_superpixels=lime_num_superpixels,
             top_k_features=lime_top_k,
             positive_only=lime_positive_only,
         )
-        model_fn = _build_numpy_model_fn(model, dev)
-        overlay, meta = explainer.explain(original, model_fn, fake_class_idx=0)
+        model_fn = _build_numpy_model_fn(model, dev, input_tensor.shape[-1])
+        overlay, meta = explainer.explain(original, model_fn)
         return _encode(overlay), meta
 
     # ── SHAP ─────────────────────────────────────────────────────────────────
     if method == "shap":
-        from src.deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
+        from deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
         if shap_explainer_instance is not None:
             explainer = shap_explainer_instance
         else:
@@ -215,7 +210,7 @@ def get_explanation(
                 n_evals=shap_n_evals,
                 device=dev,
             )
-        overlay, meta = explainer.explain(original, model, device=dev)
+        overlay, meta = explainer.explain(original, model, device=dev, image_size=input_tensor.shape[-1])
         return _encode(overlay), meta
 
     raise ValueError(f"Unknown explainability method: '{method}'. "

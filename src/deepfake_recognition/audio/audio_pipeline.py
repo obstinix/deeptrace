@@ -40,7 +40,7 @@ try:
 except ImportError:
     _SF_AVAILABLE = False
 
-from src.deepfake_recognition.audio.audio_model import AASIST
+from deepfake_recognition.audio.audio_model import AASIST
 
 
 # ---------------------------------------------------------------------------

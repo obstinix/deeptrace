@@ -11,10 +11,10 @@ import numpy as np
 import torch
 from PIL import Image
 
-from src.deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
-from src.deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
-from src.deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
-from src.deepfake_recognition.utils.explainability.router import get_explanation, supports_gradcam
+from deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
+from deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
+from deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
+from deepfake_recognition.utils.explainability.router import get_explanation, supports_gradcam
 
 
 def test_explain_cache_success():

@@ -25,35 +25,14 @@ import torch
 import torch.nn as nn
 from PIL import Image
 
+from deepfake_recognition.labels import FAKE
+from deepfake_recognition.preprocess import to_tensor
+
 try:
     import shap
     _SHAP_AVAILABLE = True
 except ImportError:
     _SHAP_AVAILABLE = False
-
-
-# Standard ImageNet normalisation — must match training
-_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-_STD  = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-
-
-def _pil_to_normalised_tensor(
-    img: Image.Image,
-    device: torch.device,
-) -> torch.Tensor:
-    """Convert PIL Image → normalised (1, 3, 224, 224) tensor."""
-    arr  = np.array(img.convert("RGB").resize((224, 224)), dtype=np.float32) / 255.0
-    arr  = (arr - _MEAN) / _STD
-    return torch.tensor(arr.transpose(2, 0, 1), dtype=torch.float32) \
-               .unsqueeze(0).to(device)
-
-
-def _tensor_to_display(tensor: torch.Tensor) -> np.ndarray:
-    """Convert a normalised (1, 3, 224, 224) tensor → uint8 (224, 224, 3) array."""
-    arr  = tensor.squeeze(0).cpu().numpy().transpose(1, 2, 0)
-    arr  = arr * _STD + _MEAN
-    arr  = np.clip(arr * 255, 0, 255).astype(np.uint8)
-    return arr
 
 
 class ShapExplainer:
@@ -65,7 +44,7 @@ class ShapExplainer:
                         More = more accurate; 50–100 is typical.
         n_evals:        Number of SHAP evaluations (forward + backward passes).
                         50 is a good default; higher is more accurate but slower.
-        fake_class_idx: Index of the fake class in the model output (default 0).
+        fake_class_idx: Index of the fake class in the model output (default FAKE).
         device:         torch device. Should match the model's device.
     """
 
@@ -73,7 +52,7 @@ class ShapExplainer:
         self,
         n_background:   int           = 50,
         n_evals:        int           = 50,
-        fake_class_idx: int           = 0,
+        fake_class_idx: int           = FAKE,
         device:         Optional[torch.device] = None,
     ):
         if not _SHAP_AVAILABLE:
@@ -86,21 +65,17 @@ class ShapExplainer:
 
         # Background dataset — populated lazily from the first few
         # images seen at runtime, or from a provided sample set
-        self._background: Optional[torch.Tensor] = None
+        self._background: List[Image.Image] = []
 
     def set_background(self, images: List[Image.Image]) -> None:
         """
         Provide a background dataset. Should be a representative sample
         of real images from the training distribution (not deepfakes).
         Call this once after server startup with a fixed sample set
-        from data/frames/val/real/.
+        from the validation split.
         """
-        tensors = [
-            _pil_to_normalised_tensor(img, self.device)
-            for img in images[:self.n_background]
-        ]
-        self._background = torch.cat(tensors, dim=0)  # (N, 3, 224, 224)
-        print(f"[shap] background set: {self._background.shape}")
+        self._background = [img.convert("RGB") for img in images[:self.n_background]]
+        print(f"[shap] background set: {len(self._background)} images")
 
     def _get_or_build_background(
         self,
@@ -114,14 +89,16 @@ class ShapExplainer:
         values represent absolute feature importance rather than
         importance relative to a specific reference image.
         """
-        if self._background is not None:
-            return self._background
+        if self._background:
+            return torch.stack(
+                [to_tensor(img, query_tensor.shape[-1]) for img in self._background]
+            ).to(query_tensor.device)
 
         # Synthetic background: Gaussian noise in normalised space
         bg = torch.randn(
             self.n_background,
             *query_tensor.shape[1:],
-            device=self.device,
+            device=query_tensor.device,
         ) * 0.1   # small std to stay near the normalised image manifold
         return bg
 
@@ -130,6 +107,7 @@ class ShapExplainer:
         image:  Image.Image,
         model:  nn.Module,
         device: Optional[torch.device] = None,
+        image_size: int = 224,
     ) -> Tuple[Image.Image, dict]:
         """
         Run SHAP GradientExplainer on a single PIL image.
@@ -149,7 +127,7 @@ class ShapExplainer:
 
         model.eval()
 
-        query_tensor = _pil_to_normalised_tensor(image, dev)   # (1, 3, 224, 224)
+        query_tensor = to_tensor(image, image_size).unsqueeze(0).to(dev)
         background   = self._get_or_build_background(query_tensor)
 
         # GradientExplainer — uses expected gradients

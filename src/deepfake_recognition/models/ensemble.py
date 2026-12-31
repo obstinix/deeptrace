@@ -44,14 +44,14 @@ class EnsemblePredictor:
         self.weights = [w / total for w in self.weights]
 
     def predict_pil(self, img, use_tta: bool = False) -> dict:
-        all_probs = []
-        for predictor, weight in zip(self.predictors, self.weights):
+        scores = []
+        for predictor in self.predictors:
             r = predictor.predict_pil(img, use_tta=use_tta)
-            all_probs.append(
-                torch.tensor([r["prob_real"], r["prob_fake"]]) * weight
-            )
-        avg = torch.stack(all_probs).sum(0)
-        prob_real, prob_fake = avg[0].item(), avg[1].item()
+            if r["prob_fake"] is None:
+                return r
+            scores.append(r["prob_fake"])
+        prob_fake = sum(p * w for p, w in zip(scores, self.weights))
+        prob_real = 1 - prob_fake
         return {
             "label": "fake" if prob_fake > 0.5 else "real",
             "confidence": round(max(prob_real, prob_fake), 4),

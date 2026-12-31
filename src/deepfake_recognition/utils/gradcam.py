@@ -22,8 +22,15 @@ class GradCAM:
         self.activations = None
 
         # Hook the target layer
-        self.target_layer.register_forward_hook(self.save_activation)
-        self.target_layer.register_full_backward_hook(self.save_gradient)
+        self._hooks = [
+            self.target_layer.register_forward_hook(self.save_activation),
+            self.target_layer.register_full_backward_hook(self.save_gradient),
+        ]
+
+    def remove(self):
+        """Detach from the model. Without this, every request would add two more hooks."""
+        for hook in self._hooks:
+            hook.remove()
 
     def save_activation(self, module, input, output):
         self.activations = output
@@ -95,7 +102,10 @@ def generate_gradcam_base64(model, input_tensor, original_image, target_layer=No
         return None
 
     gradcam = GradCAM(model, target_layer)
-    cam = gradcam.generate(input_tensor)
+    try:
+        cam = gradcam.generate(input_tensor)
+    finally:
+        gradcam.remove()
 
     # Apply colormap
     heatmap = cv2.applyColorMap(np.uint8(255 * cam), cv2.COLORMAP_JET)

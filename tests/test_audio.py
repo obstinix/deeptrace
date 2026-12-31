@@ -12,9 +12,9 @@ import numpy as np
 import torch
 import pytest
 
-from src.deepfake_recognition.audio.audio_model import AASIST
-from src.deepfake_recognition.audio.audio_pipeline import AudioPipeline, SegmentResult
-from src.deepfake_recognition.audio.audio_fusion import fuse_verdicts
+from deepfake_recognition.audio.audio_model import AASIST
+from deepfake_recognition.audio.audio_pipeline import AudioPipeline, SegmentResult
+from deepfake_recognition.audio.audio_fusion import fuse_verdicts
 
 
 def test_aasist_architecture():
