@@ -59,6 +59,10 @@ def build_model(
                 num_classes=num_classes,
                 drop_rate=dropout,
             )
+            # timm starts this layer with weights near 0.4, so an untrained head is confidently
+            # wrong and training first has to undo it. Start close to "no opinion" instead.
+            nn.init.normal_(model.classifier.weight, std=0.01)
+            nn.init.zeros_(model.classifier.bias)
             return model
         else:
             # Fallback: torchvision EfficientNet-B0 (available since 0.13)

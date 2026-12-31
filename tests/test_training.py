@@ -183,6 +183,15 @@ def test_learning_rates_grow_with_depth_on_the_real_model():
     assert decay["classifier.bias"] == decay["bn1.weight"] == 0 and decay["conv_stem.weight"] == 0.02
 
 
+@pytest.mark.parametrize("architecture", ["efficientnet_b0", "efficientnet_b3"])
+def test_untrained_models_start_without_an_opinion(architecture):
+    model = model_factory.build_model(architecture).eval()
+    size = model_factory.IMAGE_SIZES[architecture]
+    with torch.no_grad():
+        logits = model(torch.randn(4, 3, size, size))
+    assert (logits[:, 1] - logits[:, 0]).abs().max() < 1
+
+
 def test_ema_averages_weights_and_buffers():
     model, average = nn.BatchNorm1d(1), nn.BatchNorm1d(1)
     with torch.no_grad():

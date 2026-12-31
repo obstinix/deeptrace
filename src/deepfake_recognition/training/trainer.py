@@ -322,7 +322,8 @@ class Trainer:
             print(f"[epoch {self.epoch}/{epochs}] loss {record['train_loss']:.4f} val AUC {record['val_auc']:.5f} "
                   f"balanced accuracy {record['val_balanced_accuracy']:.4f} {record['seconds']:.0f} s "
                   f"{record['gpu_memory_gb']} GB{'  best' if better else ''}", flush=True)
-            if self.epoch == done_before + 1:
+            # The first epoch of a process includes a minute or two of GPU warm-up, so skip it
+            if self.epoch == done_before + 2:
                 print(f"[estimate] about {record['seconds'] * (epochs - self.epoch) / 60:.0f} minutes left "
                       f"if all {epochs} epochs run", flush=True)
         print(f"[done] best validation AUC {self.best['auc']:.5f} at epoch {self.best['epoch']}", flush=True)
