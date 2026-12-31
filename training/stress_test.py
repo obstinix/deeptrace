@@ -54,6 +54,15 @@ def crop(share: float) -> Damage:
     return apply
 
 
+def hide_border(share: float) -> Damage:
+    def apply(x, rng):
+        n = round(x.shape[0] * share)
+        out = np.full_like(x, 128)
+        out[n:-n, n:-n] = x[n:-n, n:-n]
+        return out
+    return apply
+
+
 def _clip(x: np.ndarray) -> np.ndarray:
     return np.clip(x + 0.5, 0, 255).astype(np.uint8)
 
@@ -70,6 +79,9 @@ CONDITIONS: dict[str, Damage] = {
     "noise_sigma_15": lambda x, rng: _clip(x + rng.normal(0, 15, x.shape)),
     "darker_40pct": lambda x, rng: _clip(x * 0.6),
     "brighter_40pct": lambda x, rng: _clip(x * 1.4),
+    # Not damage, but a check on what the model relies on
+    "greyscale": lambda x, rng: cv2.cvtColor(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB),
+    "border_hidden_8pct": hide_border(0.08),
     "crop_85pct": crop(0.85),
     "crop_70pct": crop(0.70),
 }

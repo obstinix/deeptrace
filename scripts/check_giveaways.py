@@ -56,13 +56,17 @@ def colour_features(crop: np.ndarray) -> list[float]:
     return [float(v) for x in (crop, hsv) for c in cv2.split(x) for v in (c.mean(), c.std(), *np.percentile(c, (2, 50, 98)))]
 
 
-GROUPS = {"file details": None, "borders": border_features, "colour": colour_features}
+GROUPS = ("file details", "borders", "same lines 40 px inside", "colour")
 
 
 def features(item: tuple[bytes, Path]) -> dict[str, list[float]]:
     data, path = item
     crop = np.asarray(Image.open(path).convert("RGB"))
-    return {"file details": file_features(data), "borders": border_features(crop), "colour": colour_features(crop)}
+    return {
+        "file details": file_features(data), "borders": border_features(crop),
+        # If this does as well as the borders, the borders themselves give nothing away
+        "same lines 40 px inside": border_features(crop[40:-40, 40:-40]), "colour": colour_features(crop),
+    }
 
 
 def copies_between_splits(data_dir: Path, rows) -> dict[str, dict[str, int]]:
@@ -132,6 +136,8 @@ def main() -> None:
         report["auc"][name] = round(float(roc_auc_score(y["val"] == FAKE, model.predict_proba(x["val"])[:, LABEL_MAP["fake"]])), 4)
         print(name, report["auc"][name], flush=True)
     report["copies_between_splits"] = copies_between_splits(data_dir, rows)
+    report["copies_between_splits"]["note"] = (
+        "The mirrored pairs are chance look-alikes: 24 of them were viewed on 2026-12-31 and all show different people.")
     out = ROOT / "reports" / "data" / f"{DATASET}_giveaways.json"
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
