@@ -409,7 +409,7 @@ Previous results were withdrawn because they were measured on synthetic test dat
 
 ## Training Your Own Models
 
-Configs live in `training/configs/`: `resnet18.yaml`, `efficientnet_b0.yaml`, `efficientnet_b3.yaml`, `vit_b16.yaml`, `vit_base.yaml`, `ensemble.yaml`.
+Configs live in `training/configs/`: `efficientnet_b0.yaml`, `efficientnet_b3.yaml`, `vit_b16.yaml`, `vit_base.yaml`, `ensemble.yaml`.
 
 Labels are the same everywhere: real is 0, fake is 1. Every split comes from a manifest in `data/manifests/`, and loading one fails if a video or a named person is in two splits.
 
@@ -420,8 +420,9 @@ python scripts/prepare_gan140k.py --parquet-dir path/to/parquet
 # 2. Look for bad crops before training
 python scripts/contact_sheet.py --manifest data/manifests/gan140k.csv
 
-# 3. Train an architecture
+# 3. Train an architecture. After an interruption, run it again with --resume
 python training/train.py --config training/configs/efficientnet_b0.yaml
+python training/train.py --config training/configs/efficientnet_b0.yaml --publish
 
 # 4. Evaluate on the test split. Writes reports/<model>/gan140k_standard.json
 python training/evaluate.py --checkpoint checkpoints/efficientnet_b0/best.pth \

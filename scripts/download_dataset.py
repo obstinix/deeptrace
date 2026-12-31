@@ -420,7 +420,7 @@ def verify_dataset(path: Path):
 
     print()
     print("Ready to train:")
-    print(f"  python training/train.py --config training/configs/resnet18.yaml "
+    print(f"  python training/train.py --config training/configs/efficientnet_b0.yaml "
           f"--data {path}")
 
 

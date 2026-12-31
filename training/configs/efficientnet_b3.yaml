@@ -1,33 +1,14 @@
+# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
+# and src/deepfake_recognition/data/augment.py
 model:
-  name: efficientnet_b3
-  pretrained: true
-  num_classes: 2
-  dropout: 0.35
-  freeze_backbone_epochs: 3
+  architecture: efficientnet_b3
+  dropout: 0.3
 
 data:
   manifest: data/manifests/gan140k.csv
-  img_size: 300
-  batch_size: 16
-  num_workers: 8
-  seed: 42
+  threads: 8
 
 training:
-  epochs: 50
-  optimizer: adamw
-  lr: 1.5e-4
-  weight_decay: 1.0e-4
-  scheduler: cosine
-  warmup_epochs: 3
-  early_stopping_patience: 8
-  gradient_clip: 1.0
-  mixed_precision: true
-  label_smoothing: 0.05
-  use_class_weights: true
-  gradient_accumulation_steps: 2
-
-logging:
-  use_wandb: false
-  project: deepfake-recognition
-  save_top_k: 3
-  checkpoint_dir: checkpoints/efficientnet_b3/
+  epochs: 15
+  batch_size: 32  # images per optimiser step
+  accumulate: 2  # parts each batch is split into; doubles by itself if memory runs out

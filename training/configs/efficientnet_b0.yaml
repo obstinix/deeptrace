@@ -1,37 +1,14 @@
-# training/configs/efficientnet_b0.yaml
+# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
+# and src/deepfake_recognition/data/augment.py
 model:
   architecture: efficientnet_b0
-  pretrained: true
-  num_classes: 2
-  dropout: 0.4            # EfficientNet already has internal dropout; keep lower
+  dropout: 0.2
 
 data:
   manifest: data/manifests/gan140k.csv
-  image_size: 224
-  num_workers: 8
+  threads: 8
 
 training:
-  epochs: 30
-  batch_size: 64          # EfficientNet-B0 is smaller than ResNet-18; fits fine
-  learning_rate: 5.0e-5   # lower LR — EfficientNet is more sensitive
-  weight_decay: 1.0e-4
-  scheduler: cosine
-  warmup_epochs: 1
-  early_stopping_patience: 3
-  class_weights: auto
-  mixed_precision: true
-  label_smoothing: 0.05
-
-augmentation:
-  horizontal_flip: true
-  color_jitter:
-    brightness: 0.3
-    contrast:   0.3
-    saturation: 0.2
-    hue:        0.05
-  random_erasing: 0.25
-
-logging:
-  checkpoint_dir: checkpoints/efficientnet_b0
-  log_dir:        logs/efficientnet_b0
-  save_best_only: true
+  epochs: 15
+  batch_size: 64  # images per optimiser step
+  accumulate: 1  # parts each batch is split into; doubles by itself if memory runs out

@@ -1,41 +1,17 @@
-# training/configs/vit_b16.yaml
+# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
+# and src/deepfake_recognition/data/augment.py
 model:
   architecture: vit_b16
-  pretrained: true
-  num_classes: 2
-  dropout: 0.1        # ViT internal MLP dropout — low; model already regularised
-  freeze_backbone_epochs: 3
+  dropout: 0.1
 
 data:
   manifest: data/manifests/gan140k.csv
-  image_size: 224     # patch16 expects 224×224 (14×14 grid of 16×16 patches)
-  num_workers: 8
+  threads: 8
 
 training:
-  epochs: 30          # Run 30 epochs for training
-  batch_size: 16      # ViT-B/16 is 86M params; 16 is safe at 8–10 GB VRAM
-  gradient_accumulation_steps: 2   # effective batch = 32
-  learning_rate: 2.0e-5  # ViT pretrained weights are sensitive — very low LR
-  weight_decay: 0.05     # standard for ViT fine-tuning
-  scheduler: cosine
-  warmup_epochs: 5       # longer warmup critical for ViT stability
-  early_stopping_patience: 7
-  class_weights: auto
-  mixed_precision: true
-  gradient_clip: 1.0     # clip grad norm
-  label_smoothing: 0.05
-
-augmentation:
-  # ViT benefits from stronger augmentation than CNNs
-  horizontal_flip: true
-  color_jitter:
-    brightness: 0.4
-    contrast:   0.4
-    saturation: 0.3
-    hue:        0.1
-  random_erasing: 0.4     # ViT is more robust to occluded patches
-
-logging:
-  checkpoint_dir: checkpoints/vit_b16
-  log_dir:        logs/vit_b16
-  save_best_only: true
+  epochs: 15
+  batch_size: 32  # images per optimiser step
+  accumulate: 2  # parts each batch is split into; doubles by itself if memory runs out
+  lr_backbone: 2.0e-5
+  lr_backbone_first: 2.0e-6
+  weight_decay: 0.05

@@ -14,7 +14,7 @@ def run_command(cmd, log_file):
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONPATH"] = "src"
     
-    with open(log_file, "w", encoding="utf-8") as f:
+    with open(log_file, "a", encoding="utf-8") as f:
         # Run process
         process = subprocess.Popen(
             cmd,
@@ -36,7 +36,6 @@ def run_command(cmd, log_file):
 
 def main():
     configs = [
-        ("resnet18", "training/configs/resnet18.yaml"),
         ("efficientnet_b3", "training/configs/efficientnet_b3.yaml"),
         ("vit_base", "training/configs/vit_base.yaml"),
         ("efficientnet_b0", "training/configs/efficientnet_b0.yaml"),
@@ -48,14 +47,10 @@ def main():
         print(f"STARTING TRAINING FOR {arch}")
         print(f"=========================================\n")
         
-        # We always pass --resume in case it was interrupted
-        cmd = [
-            sys.executable,
-            "training/train.py",
-            "--config", config_path,
-            "--resume"
-        ]
-        log_file = Path("logs") / arch / "train.log"
+        cmd = [sys.executable, "training/train.py", "--config", config_path]
+        if (Path("runs") / f"{arch}-gan140k" / "last.pth").exists():
+            cmd.append("--resume")
+        log_file = Path("runs") / f"{arch}-gan140k" / "train.log"
         
         ret = run_command(cmd, log_file)
         if ret != 0:
