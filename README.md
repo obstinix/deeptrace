@@ -412,6 +412,8 @@ Scope: AI-generated faces only; not trained on face swaps.
 
 | Model | Test | Balanced accuracy (95% interval) | AUC | Fakes caught | Real photos wrongly flagged |
 |---|---|---|---|---|---|
+| EfficientNet-B0 | StyleGAN faces, test | not measured yet | | | |
+| EfficientNet-B0 | DeepFakeFace, never trained on | not measured yet | | | |
 <!-- results:end -->
 
 ## Training Your Own Models

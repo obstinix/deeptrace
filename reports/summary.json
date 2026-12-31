@@ -1,4 +1,61 @@
 {
   "scope": "AI-generated faces only; not trained on face swaps",
-  "models": {}
+  "models": {
+    "efficientnet_b0": {
+      "title": "EfficientNet-B0",
+      "validation": {
+        "label": "StyleGAN faces, validation",
+        "report": "reports/efficientnet_b0/validation_gan140k.json",
+        "dataset": "gan140k",
+        "split": "val",
+        "counts": {
+          "real": 9990,
+          "fake": 9106
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "8b365a4eb0b663fdc5f68c458641c2e5fec2ca74de52f4c7e1b726056d01beea",
+        "balanced_accuracy": 0.996772,
+        "auc": 0.999842,
+        "recall": 0.996047,
+        "false_positive_rate": 0.002503,
+        "equal_error_rate": 0.003404,
+        "precision": 0.997251,
+        "f1": 0.996649,
+        "calibration_error": 0.026331,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.99595,
+            0.997515
+          ],
+          "auc": [
+            0.999667,
+            0.999951
+          ],
+          "recall": [
+            0.994635,
+            0.997234
+          ],
+          "false_positive_rate": [
+            0.001595,
+            0.003577
+          ],
+          "equal_error_rate": [
+            0.002623,
+            0.00455
+          ],
+          "precision": [
+            0.996066,
+            0.998252
+          ],
+          "f1": [
+            0.99581,
+            0.997412
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "test": null,
+      "unseen": null
+    }
+  }
 }
