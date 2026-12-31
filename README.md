@@ -411,30 +411,30 @@ Previous results were withdrawn because they were measured on synthetic test dat
 
 Configs live in `training/configs/`: `resnet18.yaml`, `efficientnet_b0.yaml`, `efficientnet_b3.yaml`, `vit_b16.yaml`, `vit_base.yaml`, `ensemble.yaml`.
 
+Labels are the same everywhere: real is 0, fake is 1. Every split comes from a manifest in `data/manifests/`, and loading one fails if a video or a named person is in two splits.
+
 ```bash
-# 1. Extract frames from raw Celeb-DF v2 video folders
-python scripts/prepare_dataset.py \
-  --input data/raw --output data/frames \
-  --fps 1.0 --max-frames 30 \
-  --real-dirs "Celeb-real,YouTube-real" --fake-dirs "Celeb-synthesis"
+# 1. Crop the faces of the 140k Real and Fake Faces download (parquet files) and write the manifest
+python scripts/prepare_gan140k.py --parquet-dir path/to/parquet
 
-# 2. Train an architecture
-python training/train.py --config training/configs/resnet18.yaml
+# 2. Look for bad crops before training
+python scripts/contact_sheet.py --manifest data/manifests/gan140k.csv
 
-# 3. Evaluate on the held-out split
-python training/evaluate.py \
-  --checkpoint checkpoints/resnet18/best.pth \
-  --config training/configs/resnet18.yaml \
-  --data data/frames --split test
+# 3. Train an architecture
+python training/train.py --config training/configs/efficientnet_b0.yaml
 
-# 4. Fit temperature scaling (one model, or --all)
-python training/calibrate.py --all --device cuda
+# 4. Evaluate on the test split. Writes reports/<model>/gan140k_standard.json
+python training/evaluate.py --checkpoint checkpoints/efficientnet_b0/best.pth \
+  --manifest data/manifests/gan140k.csv --protocol standard
 
-# 5. Fit the ensemble meta-classifier
-python training/fit_ensemble.py --strategy learned --device cuda
+# 5. Fit temperature scaling, then the ensemble
+python training/calibrate.py --all
+python training/fit_ensemble.py --strategy learned
 ```
 
-Step 5 writes `checkpoints/ensemble/weights.json` and `logs/ensemble/fit_report.json` — the same files the API reads at startup.
+The checkpoints now in this repository are refused when loaded, because they do not record their label order or preprocessing. The API answers 503 until new ones are trained.
+
+The last step writes `checkpoints/ensemble/weights.json` and `logs/ensemble/fit_report.json` — the same files the API reads at startup.
 
 ## Async Video Pipeline & Docker
 
@@ -491,7 +491,8 @@ deeptrace/
 │   ├── efficientnet_b0/best.pth
 │   └── vit_b16/best.pth
 ├── scripts/
-│   ├── prepare_dataset.py
+│   ├── prepare_gan140k.py
+│   ├── contact_sheet.py
 │   ├── create_admin_key.py
 │   ├── verify_auth.py
 │   └── upload_model_hub.py
