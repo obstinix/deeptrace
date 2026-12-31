@@ -57,7 +57,7 @@ def _get_model(arch: str):
         model, meta = load_model(ckpt_path, device, architecture=arch)
 
         temp_path = Path(ckpt_path).parent / "temperature.json"
-        calibrator = (TemperatureScaler.load(str(temp_path))
+        calibrator = (TemperatureScaler.load(str(temp_path), checkpoint=ckpt_path)
                       if temp_path.exists() else None)
 
         _worker_models[arch] = {
@@ -267,7 +267,7 @@ def analyse_video(
     self,
     job_id:             str,
     video_path:         str,
-    model:              str    = "resnet18",
+    model:              str    = "efficientnet_b0",
     sample_every_n_sec: float  = 5.0,
     max_frames:         int    = 120,
     fusion_strategy:    str    = "weighted",

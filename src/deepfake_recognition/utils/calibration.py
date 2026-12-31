@@ -19,10 +19,10 @@ Usage:
     # Fit
     calibrator = TemperatureScaler()
     calibrator.fit(logits_val, labels_val)   # numpy arrays
-    calibrator.save("checkpoints/resnet18/temperature.json")
+    calibrator.save("checkpoints/efficientnet_b0/temperature.json")
 
     # Apply at inference
-    calibrator = TemperatureScaler.load("checkpoints/resnet18/temperature.json")
+    calibrator = TemperatureScaler.load("checkpoints/efficientnet_b0/temperature.json")
     calibrated_probs = calibrator.calibrate(logits)   # torch tensor in, tensor out
 """
 from __future__ import annotations
@@ -249,10 +249,14 @@ class TemperatureScaler:
         print(f"[calibration] saved to {path}  (T={self.temperature:.4f})")
 
     @classmethod
-    def load(cls, path: str) -> "TemperatureScaler":
-        """Load a saved TemperatureScaler from JSON."""
+    def load(cls, path: str, checkpoint: Optional[str] = None) -> "TemperatureScaler":
+        """Load from JSON. With a checkpoint, refuse a temperature that was fitted on another one."""
         with open(path) as f:
             data = json.load(f)
+        if checkpoint is not None:
+            from deepfake_recognition.checkpoint import file_sha256
+            if data.get("checkpoint_sha256") != file_sha256(checkpoint):
+                raise ValueError(f"{path} was not fitted on {checkpoint}. Run training/calibrate.py again.")
         scaler = cls(temperature=data["temperature"])
         scaler._fit_meta = data.get("fit_meta", {})
         return scaler

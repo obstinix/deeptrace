@@ -1,5 +1,6 @@
 """The API gives the same score as training code and the library, with the right label."""
 import io
+import json
 
 import api.main as main
 import numpy as np
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from training.evaluate import predict_logits
 
-from deepfake_recognition.checkpoint import load_model, save_checkpoint
+from deepfake_recognition.checkpoint import file_sha256, load_model, save_checkpoint
 from deepfake_recognition.data.manifest import ManifestDataset, Row, write_manifest
 from deepfake_recognition.inference.predictor import Predictor
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
@@ -38,7 +39,7 @@ def client(monkeypatch, tiny_factory):
     monkeypatch.setattr(main.app.state, "predictor", True)
     for arch in main.MODEL_REGISTRY:
         monkeypatch.setitem(main.MODEL_REGISTRY, arch, {
-            "model": None, "loaded": False, "checkpoint": "", "params": 0, "error": None})
+            "model": None, "loaded": False, "checkpoint": "", "params": 0, "error": None, "sha256": None, "thresholds": None})
         monkeypatch.setitem(main.SUPPORTED_ARCHITECTURES, arch, "missing.pth")
         monkeypatch.setitem(main.CALIBRATION_REGISTRY, arch, None)
     return TestClient(main.app)
@@ -171,3 +172,59 @@ def test_heatmap_with_the_real_architecture(tmp_path, faces):
     _, (crop,) = faces.process(drawn_photo(0, False))
     image, meta = get_explanation(net, ARCH, to_tensor(crop, 224).unsqueeze(0), crop)
     assert image.startswith("data:image/png;base64,") and meta["method"] == "grad_cam"
+
+
+def test_three_outcomes_only_with_thresholds_for_this_checkpoint(client, trained, use_checkpoint, tmp_path):
+    source, photos = trained
+    path = tmp_path / "best.pth"
+    path.write_bytes(source.read_bytes())
+    use_checkpoint(path)
+    limits = {"real_below": 0.3, "fake_above": 0.7}
+
+    def outcomes(thresholds):
+        (tmp_path / "thresholds.json").write_text(json.dumps(thresholds))
+        main.MODEL_REGISTRY[ARCH]["loaded"] = False
+        return [post(client, "/api/predict/image", photos[i][0]).json() for i in (0, 1)]
+
+    good = outcomes({**limits, "checkpoint_sha256": file_sha256(path)})
+    assert [b["outcome"] for b in good] == ["likely_real", "likely_fake"]
+    assert good[0]["model"] == {"architecture": ARCH, "sha256": file_sha256(path), "thresholds": limits}
+    assert [b["outcome"] for b in outcomes({**limits, "checkpoint_sha256": "other"})] == [None, None]
+    assert [main._outcome(p, limits) for p in (0.29, 0.3, 0.69, 0.7)] == [
+        "likely_real", "inconclusive", "inconclusive", "likely_fake"]
+
+
+def test_a_temperature_from_another_checkpoint_is_not_used(client, trained, use_checkpoint, tmp_path):
+    path = tmp_path / "best.pth"
+    path.write_bytes(trained[0].read_bytes())
+    use_checkpoint(path)
+    for sha, used in (("other", False), (file_sha256(path), True)):
+        (tmp_path / "temperature.json").write_text(json.dumps({"temperature": 2.0, "checkpoint_sha256": sha}))
+        main.MODEL_REGISTRY[ARCH]["loaded"] = False
+        body = post(client, "/api/predict/image", trained[1][0][0]).json()
+        assert body["calibration"]["calibrated"] is used
+
+
+def test_model_and_metric_routes_need_a_key(monkeypatch):
+    monkeypatch.setattr(main.app, "dependency_overrides", {})
+    client = TestClient(main.app)
+    assert client.get("/api/models").status_code == 401
+    assert client.get("/api/metrics").status_code == 401
+    assert client.post("/api/model/load", json={"architecture": ARCH}).status_code == 401
+    assert "key_db_path" not in client.get("/api/health").json()
+    preflight = client.options("/api/keys/x", headers={"Origin": "http://localhost:8000", "Access-Control-Request-Method": "DELETE"})
+    assert preflight.status_code == 200 and "DELETE" in preflight.headers["access-control-allow-methods"]
+
+
+def test_loading_a_model_is_for_admins(client, monkeypatch):
+    async def free():
+        return AuthContext(key_id="t", name="t", tier=get_tier("free"), rate_limit_state={})
+
+    monkeypatch.setitem(main.app.dependency_overrides, require_auth, free)
+    assert client.post("/api/model/load", json={"architecture": ARCH}).status_code == 403
+    assert client.get("/api/models").status_code == 200
+
+
+def test_audio_says_it_is_not_available(client):
+    response = client.post("/api/predict/audio", files={"file": ("a.wav", b"RIFF", "audio/wav")})
+    assert response.status_code == 503 and "no trained audio model" in response.json()["detail"]

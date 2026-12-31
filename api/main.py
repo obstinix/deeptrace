@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import io
+import json
 import uuid
 import shutil
 from contextlib import asynccontextmanager
@@ -41,21 +42,7 @@ from celery.result import AsyncResult
 
 DEVICE = "cpu"
 
-SUPPORTED_ARCHITECTURES = {
-    "resnet18":        "checkpoints/resnet18/best.pth",
-    "efficientnet_b0": "checkpoints/efficientnet_b0/best.pth",
-    "efficientnet_b3": "checkpoints/efficientnet_b3/best.pth",
-    "vit_b16":         "checkpoints/vit_b16/best.pth",
-    "vit_base":        "checkpoints/vit_base/best.pth",
-}
-
-IMAGE_SIZES = {
-    "resnet18":        224,
-    "efficientnet_b0": 224,
-    "efficientnet_b3": 300,
-    "vit_b16":         224,
-    "vit_base":        224,
-}
+from deepfake_recognition.architectures import DEFAULT_ARCHITECTURE as DEFAULT_MODEL, IMAGE_SIZES, SUPPORTED_ARCHITECTURES
 
 # ── Lazy Proxy Implementation ────────────────────────────────────────────────
 class LazyProxy:
@@ -137,7 +124,8 @@ VIDEO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # Registry of supported architectures and their active states
 MODEL_REGISTRY: dict = {
-    arch: {"model": None, "loaded": False, "checkpoint": ckpt, "params": 0, "error": None}
+    arch: {"model": None, "loaded": False, "checkpoint": ckpt, "params": 0, "error": None,
+           "sha256": None, "thresholds": None}
     for arch, ckpt in SUPPORTED_ARCHITECTURES.items()
 }
 
@@ -158,7 +146,7 @@ def _load_calibration(arch: str) -> bool:
         CALIBRATION_REGISTRY[arch] = None
         return False
     try:
-        scaler = TemperatureScaler.load(str(temp_path))
+        scaler = TemperatureScaler.load(str(temp_path), checkpoint=ckpt)
         CALIBRATION_REGISTRY[arch] = scaler
         print(f"[calibration] {arch}: loaded T={scaler.temperature:.4f} from {temp_path}")
         return True
@@ -191,14 +179,39 @@ def _collect_member_probs(crop: Any) -> Dict[str, float]:
             print(f"[ensemble] {arch} inference failed: {e}")
     return results
 
-DEFAULT_MODEL = "resnet18"
 
 
+
+
+def _load_thresholds(checkpoint: str, sha256: str) -> Optional[dict]:
+    """The three-outcome thresholds, if they were chosen for exactly this checkpoint."""
+    path = Path(checkpoint).parent / "thresholds.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("checkpoint_sha256") != sha256:
+        print(f"[thresholds] {path} belongs to another checkpoint and is ignored")
+        return None
+    return {"real_below": data["real_below"], "fake_above": data["fake_above"]}
+
+
+def _outcome(p_fake: float, thresholds: Optional[dict]) -> Optional[str]:
+    """likely_real, inconclusive or likely_fake. None if this model has no thresholds yet."""
+    if thresholds is None:
+        return None
+    if p_fake >= thresholds["fake_above"]:
+        return "likely_fake"
+    return "likely_real" if p_fake < thresholds["real_below"] else "inconclusive"
+
+
+def _model_info(arch: str) -> dict:
+    entry = MODEL_REGISTRY[arch]
+    return {"architecture": arch, "sha256": entry["sha256"], "thresholds": entry["thresholds"]}
 
 
 def _load_arch(architecture: str, checkpoint_path: Optional[str] = None) -> bool:
     """Load or reload a single architecture into the registry. Returns True on success."""
-    from deepfake_recognition.checkpoint import CheckpointError, load_model
+    from deepfake_recognition.checkpoint import CheckpointError, file_sha256, load_model
     from deepfake_recognition.utils.model_factory import count_parameters
     arch  = architecture.lower()
     ckpt  = checkpoint_path or SUPPORTED_ARCHITECTURES[arch]
@@ -209,7 +222,9 @@ def _load_arch(architecture: str, checkpoint_path: Optional[str] = None) -> bool
         print(f"[registry] {arch}: {e}")
         entry.update(model=None, loaded=False, error=str(e))
         return False
-    entry.update(model=net, loaded=True, checkpoint=ckpt, params=count_parameters(net), error=None)
+    sha256 = file_sha256(ckpt)
+    entry.update(model=net, loaded=True, checkpoint=ckpt, params=count_parameters(net), error=None,
+                 sha256=sha256, thresholds=_load_thresholds(ckpt, sha256))
     print(f"[registry] loaded {arch} from {ckpt}")
     return True
 
@@ -251,9 +266,6 @@ class RateLimitHeadersMiddleware(BaseHTTPMiddleware):
     by the require_auth dependency.
     """
     async def dispatch(self, request, call_next):
-        route = request.scope.get("route")
-        if route:
-            print(f"DEBUG MIDDLEWARE: path={request.url.path} matched route={route.path} endpoint={route.endpoint.__name__}")
         response = await call_next(request)
         # Middleware cannot access FastAPI dependency return values directly.
         # We use request.state to pass headers set in the dependency.
@@ -272,7 +284,7 @@ for k, v in [("predictor", None), ("request_count", 0), ("error_count", 0), ("to
     setattr(app.state, k, v)
 
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 app.middleware("http")(track_metrics)
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -386,6 +398,8 @@ def _run_batched_inference(
             "keypoints":   det.to_dict()["keypoints"],
             "detection_confidence": det.confidence,
             "prediction":  verdict,
+            "outcome":     _outcome(fake_prob, MODEL_REGISTRY[arch]["thresholds"]),
+            "p_fake":      round(fake_prob, 4),
             "confidence":  round(max(fake_prob, real_prob), 4),
             "probabilities": {
                 "fake": round(fake_prob, 4),
@@ -488,6 +502,10 @@ async def predict_image(
         # Top-level aggregate — backward compatible
         "label":       agg_verdict,
         "prediction":  agg_verdict,
+        # The most suspicious face decides, as for "prediction"
+        "outcome":     _outcome(max(r["p_fake"] for r in face_results), entry["thresholds"]),
+        "p_fake":      max(r["p_fake"] for r in face_results),
+        "model":       _model_info(arch),
         "confidence":  agg_conf,
         "architecture": arch,
         "processing_ms": elapsed_ms,
@@ -1058,7 +1076,7 @@ async def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
 # ── Model Registry & Compare Endpoints ───────────────────────────────────────
 
 @app.get("/api/models")
-async def list_models():
+async def list_models(auth: AuthContext = Depends(require_auth)):
     """Return the status of every registered model."""
     from deepfake_recognition.utils.model_factory import supports_gradcam
     result = {}
@@ -1067,6 +1085,8 @@ async def list_models():
         result[arch] = {
             "loaded":     entry["loaded"],
             "error":      entry["error"],
+            "sha256":     entry["sha256"],
+            "thresholds": entry["thresholds"],
             "checkpoint": entry["checkpoint"],
             "params":     entry["params"],
             "explainability_method": "grad_cam" if supports_gradcam(arch) else "attention_rollout",
@@ -1077,7 +1097,7 @@ async def list_models():
 
 
 @app.post("/api/model/load")
-async def load_model(body: dict):
+async def load_model(body: dict, auth: AuthContext = Depends(require_admin)):
     arch = body.get("architecture", "").lower()
     if arch not in SUPPORTED_ARCHITECTURES:
         raise HTTPException(status_code=400, detail=f"Unknown architecture: '{arch}'")
@@ -1130,7 +1150,7 @@ async def reload_calibration(request: Request, auth: AuthContext = Depends(requi
     Hot-reload temperature calibration for one or all architectures.
 
     Body (JSON):
-        {"architecture": "resnet18"}       — reload one
+        {"architecture": "efficientnet_b0"} — reload one
         {} or {"architecture": "all"}      — reload all
 
     Returns the updated calibration state.
@@ -1276,8 +1296,7 @@ async def predict_audio(
     if not AUDIO_PIPELINE.loaded:
         raise HTTPException(
             status_code=503,
-            detail="Audio model (AASIST-L) not loaded. "
-                   f"Check checkpoint: {AUDIO_PIPELINE.checkpoint_path}",
+            detail="Audio analysis is not available: this project has no trained audio model yet.",
         )
 
     ext = Path(file.filename or "upload.wav").suffix.lower()
@@ -1477,14 +1496,13 @@ async def health(model: str = Query(default=DEFAULT_MODEL)):
         "redis_connected":    redis_connected,
         "video_queue_depth":  video_queue_len,
         "auth_enabled":       True,
-        "key_db_path":        os.environ.get("DEEPTRACE_DB_PATH", "data/deeptrace.db"),
         "version": "0.1.0",
         "uptime_seconds": int(time.time() - app.state.start_time),
     }
 
 
 @app.get("/api/metrics")
-async def metrics():
+async def metrics(auth: AuthContext = Depends(require_auth)):
     m = get_all()
     n = int(m.get("total_requests", 0))
     errors = int(m.get("error_requests", 0))
