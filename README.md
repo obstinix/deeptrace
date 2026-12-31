@@ -67,13 +67,13 @@ A single request to DeepTrace can trigger any of the following, depending on the
 | Feature | Status |
 |---|---|
 | Visual ensemble (ResNet-18 + EfficientNet-B0 + ViT-B/16) | ✅ |
-| Learned meta-classifier ensemble fusion | ✅ |
+| Learned meta-classifier ensemble fusion | Needs refitting; equal weights until then |
 | Per-model temperature-scaled calibration | ✅ |
 | Grad-CAM / Attention Rollout explainability (sync) | ✅ |
 | LIME / SHAP explainability (async job queue) | ✅ |
 | Group photo / multi-face detection (MediaPipe) | ✅ |
-| AASIST-L audio deepfake / voice-spoof detection | ✅ |
-| Audio-visual verdict fusion | ✅ |
+| AASIST-L audio deepfake / voice-spoof detection | Not working: no trained checkpoint in the repo |
+| Audio-visual verdict fusion | Not working: needs the audio checkpoint |
 | Async video analysis (Celery + Redis) | ✅ |
 | Job monitoring dashboard (Flower) | ✅ |
 | Tiered API key auth (free / pro / admin) | ✅ |
@@ -349,51 +349,6 @@ Brings up Redis, the Celery worker, Flower, and the API together. You'll still n
 | `GET` | `/api/keys/{key_id}/usage` | Admin | Usage stats for any key |
 | `GET` | `/api/metrics` | Key | Aggregate request/error/latency counters |
 
-### Example — health check
-
-```bash
-curl http://localhost:8000/api/health
-```
-
-```json
-{
-  "status": "ok",
-  "model_loaded": true,
-  "audio_model_loaded": true,
-  "audio_checkpoint": "checkpoints/audio/aasist_l.pth",
-  "explain_queue_pending": 0,
-  "ensemble_strategy": "learned",
-  "ensemble_fitted": true,
-  "redis_connected": true,
-  "video_queue_depth": 0,
-  "auth_enabled": true,
-  "version": "0.1.0",
-  "uptime_seconds": 4213
-}
-```
-
-### Example — ensemble verdict
-
-```bash
-curl -X POST http://localhost:8000/api/predict/ensemble \
-  -H "X-API-Key: $DEEPTRACE_KEY" \
-  -F "file=@sample.jpg"
-```
-
-```json
-{
-  "prediction": "fake",
-  "confidence": 0.91,
-  "mode": "ensemble",
-  "calibration_applied": true,
-  "per_model": {
-    "resnet18": { "prediction": "fake", "confidence": 0.55 },
-    "efficientnet_b0": { "prediction": "fake", "confidence": 0.97 },
-    "vit_b16": { "prediction": "fake", "confidence": 0.88 }
-  }
-}
-```
-
 ### Example — Python client
 
 ```python
@@ -428,7 +383,7 @@ curl http://localhost:8000/api/explain/exp_8f2a1c \
   -H "X-API-Key: $DEEPTRACE_KEY"
 ```
 
-Response shapes above are abbreviated for readability — full interactive docs are at `/docs` (Swagger) and `/redoc` once the server is running.
+Full interactive docs are at `/docs` (Swagger) and `/redoc` once the server is running.
 
 ## Authentication & Rate Limits
 
@@ -534,9 +489,7 @@ deeptrace/
 ├── checkpoints/                    # Git-LFS tracked (.pth)
 │   ├── resnet18/best.pth
 │   ├── efficientnet_b0/best.pth
-│   ├── vit_b16/best.pth
-│   └── ensemble/weights.json
-├── logs/                            # Eval reports, confusion matrices, ROC curves
+│   └── vit_b16/best.pth
 ├── scripts/
 │   ├── prepare_dataset.py
 │   ├── create_admin_key.py

@@ -1314,71 +1314,14 @@
 </div>
 </div>
 </section>
-<!-- The Intelligence Stack (Bento) -->
+<!-- Model results -->
 <section id="section-models" class="mb-xl scroll-mt-24">
-<h2 class="font-label-caps text-label-caps text-on-surface-variant mb-lg tracking-[0.3em] uppercase border-b border-outline-variant/10 pb-2">Intelligence Stack Architecture</h2>
-<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
-<!-- Main Bento Tile -->
-<div class="md:col-span-8 elevated bg-surface-container-low p-lg rounded-xl flex flex-col min-h-[500px]">
-<div class="mb-lg">
-<h3 class="font-headline-md text-headline-md text-primary mb-sm">Facial Landmark Detection</h3>
-<p class="font-body-md text-body-md text-on-surface-variant max-w-xl">Scanning 68 unique biometric nodes with sub-pixel precision to identify non-human muscle movement patterns and unnatural micro-expressions.</p>
-</div>
-<div class="recessed p-lg rounded-lg flex-grow border border-outline-variant/10 relative overflow-hidden bg-surface-container-lowest/30">
-<div class="grid grid-cols-4 sm:grid-cols-8 gap-md opacity-40 h-full w-full" id="facial-grid">
-<!-- JS injected nodes -->
-</div>
-</div>
-</div>
-<!-- Side Bento Stack -->
-<div class="md:col-span-4 flex flex-col gap-gutter">
-<div class="elevated bg-surface-container-low p-lg rounded-xl flex flex-col items-center justify-center text-center flex-grow">
-<span class="font-label-caps text-label-caps text-on-surface-variant mb-md">System Capacity</span>
-<div class="relative w-44 h-44 flex items-center justify-center">
-<svg class="w-full h-full transform -rotate-90">
-<circle class="text-surface-container-highest" cx="88" cy="88" fill="transparent" r="76" stroke="currentColor" stroke-width="10"></circle>
-<circle class="text-primary transition-all duration-1000" cx="88" cy="88" fill="transparent" r="76" stroke="currentColor" stroke-dasharray="477" stroke-dashoffset="28" stroke-linecap="round" stroke-width="10"></circle>
-</svg>
-<div class="absolute inset-0 flex flex-col items-center justify-center">
-<span class="font-data-lg text-[40px] text-primary font-bold">94%</span>
-<span class="font-label-caps text-[10px] text-on-surface-variant tracking-widest">OPTIMIZED</span>
-</div>
-</div>
-<p class="mt-lg font-data-sm text-data-sm text-on-surface-variant px-4">Currently processing 1.2M queries/sec with zero latency degradation.</p>
-</div>
-<div class="elevated bg-surface-container-low p-lg rounded-xl">
-<div class="flex items-center gap-md mb-md">
-<span class="material-symbols-outlined text-primary text-[32px]">fingerprint</span>
-<h3 class="font-label-caps text-label-caps text-primary uppercase font-bold tracking-widest">Metadata Forensics</h3>
-</div>
-<div class="space-y-md">
-<div class="flex justify-between font-data-sm text-on-surface-variant border-b border-outline-variant/10 pb-1"><span>EXIF Header</span><span class="text-primary font-bold">OK</span></div>
-<div class="flex justify-between font-data-sm text-on-surface-variant border-b border-outline-variant/10 pb-1"><span>Quantization</span><span class="text-primary font-bold">VALID</span></div>
-<div class="flex justify-between font-data-sm text-on-surface-variant border-b border-outline-variant/10 pb-1"><span>Compression</span><span class="text-primary font-bold">CONSISTENT</span></div>
-<div class="flex justify-between font-data-sm text-on-surface-variant pb-1"><span>Geospatial</span><span class="text-primary font-bold">MATCH</span></div>
-</div>
-</div>
-</div>
-<!-- Bottom Bento Row -->
-<div class="md:col-span-12 elevated bg-surface-container-low p-lg rounded-xl flex flex-col md:flex-row items-center gap-xl">
-<div class="recessed w-full md:w-1/3 aspect-video md:aspect-[16/9] rounded-lg flex items-center justify-center bg-surface-container-lowest/50">
-<span class="material-symbols-outlined text-[80px] text-outline/20 animate-pulse">graphic_eq</span>
-</div>
-<div class="w-full md:w-2/3 space-y-md">
-<div>
-<h3 class="font-headline-md text-headline-md text-primary mb-sm">Voice Synthesis Analysis</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Identifying subtle 'breath gaps', phonetic inconsistencies, and prosody anomalies unique to AI-generated vocal tracks using deep spectral analysis.</p>
-</div>
-<div class="flex flex-wrap gap-md">
-<span class="px-md py-1.5 border border-outline-variant font-data-sm text-data-sm rounded-sm bg-surface-container hover:bg-surface-container-highest transition-colors cursor-default text-primary">Phonetic Scan</span>
-<span class="px-md py-1.5 border border-outline-variant font-data-sm text-data-sm rounded-sm bg-surface-container hover:bg-surface-container-highest transition-colors cursor-default text-primary">Timbre Trace</span>
-<span class="px-md py-1.5 border border-outline-variant font-data-sm text-data-sm rounded-sm bg-surface-container hover:bg-surface-container-highest transition-colors cursor-default text-primary">Spectral Flux</span>
-</div>
-</div>
-</div>
+<h2 class="font-label-caps text-label-caps text-on-surface-variant mb-lg tracking-[0.3em] uppercase border-b border-outline-variant/10 pb-2">Models</h2>
+<div id="section-performance" class="elevated bg-surface-container-low p-lg rounded-xl scroll-mt-24">
+<h3 class="font-headline-md text-headline-md text-primary mb-sm">Accuracy: not measured yet</h3>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-xl">Previous results were withdrawn because they were measured on synthetic test data. Retraining is in progress. Until it is done, do not rely on the scores this page shows.</p>
 </div>
 </section>
-<div id="section-performance" class="scroll-mt-24"></div>
 <!-- Integration Section -->
 <section class="elevated bg-surface-container-high p-xl rounded-xl text-center relative overflow-hidden">
 <div class="absolute inset-0 opacity-[0.03] pointer-events-none" style="background-image: radial-gradient(circle at 2px 2px, var(--primary) 1px, transparent 0); background-size: 24px 24px;"></div>
@@ -1584,26 +1527,6 @@
         button.addEventListener('mouseup', reset);
         button.addEventListener('mouseleave', reset);
     });
-
-    // Simulated Grid Nodes (Landmark Detection)
-    const grid = document.getElementById('facial-grid');
-    if (grid) {
-        // Create 32 nodes
-        grid.innerHTML = Array(32).fill('<div class="aspect-square bg-surface-container-highest border border-outline-variant/30 rounded-sm transition-all duration-700"></div>').join('');
-        
-        setInterval(() => {
-            const nodes = grid.querySelectorAll('div');
-            const randomIndices = Array.from({length: 4}, () => Math.floor(Math.random() * nodes.length));
-            
-            randomIndices.forEach(idx => {
-                const node = nodes[idx];
-                node.classList.add('bg-primary', 'opacity-80', 'scale-105', 'border-primary/50', 'shadow-[0_0_15px_rgba(var(--primary-rgb),0.3)]');
-                setTimeout(() => {
-                    node.classList.remove('bg-primary', 'opacity-80', 'scale-105', 'border-primary/50', 'shadow-[0_0_15px_rgba(var(--primary-rgb),0.3)]');
-                }, 1200);
-            });
-        }, 800);
-    }
 
     // Scroll-based nav active state
     const sections = [
