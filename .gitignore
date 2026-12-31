@@ -37,3 +37,6 @@ PROGRESS.md
 
 # Training runs
 /runs/
+
+# Exported models before they are chosen for the site
+/models/

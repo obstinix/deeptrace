@@ -29,3 +29,6 @@ shap==0.46.0
 mediapipe==1.5.0
 # Reads the dataset download. Newer releases need numpy 2
 pyarrow==19.0.1
+# Browser export and its checks
+onnx==1.22.0
+onnxruntime==1.32.0
