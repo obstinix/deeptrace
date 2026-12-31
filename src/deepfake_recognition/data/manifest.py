@@ -5,7 +5,9 @@ All code reads the split from here. Nothing splits data at runtime.
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable, Iterable, Sequence
+from collections import deque
+from collections.abc import Iterable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,7 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
+from deepfake_recognition.data.augment import augment
 from deepfake_recognition.labels import FAKE, LABEL_MAP, REAL
 from deepfake_recognition.preprocess import to_tensor
 
@@ -103,7 +106,6 @@ class ManifestDataset(Dataset):
         manifest: str | Path,
         split: str,
         input_size: int,
-        augment: Callable[[Image.Image], Image.Image] | None = None,
         allow_identity_overlap: bool = False,
     ):
         if split not in SPLITS:
@@ -112,7 +114,6 @@ class ManifestDataset(Dataset):
         self.dataset_id = self.manifest.stem
         self.data_dir = self.manifest.resolve().parent.parent
         self.input_size = input_size
-        self.augment = augment
         self.rows = [r for r in read_manifest(manifest, allow_identity_overlap) if r.split == split]
         if not self.rows:
             raise ValueError(f"{manifest} has no {split} rows")
@@ -121,13 +122,12 @@ class ManifestDataset(Dataset):
         return len(self.rows)
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int, int]:
-        row = self.rows[index]
-        # A file that cannot be read is an error. Never replace it with a blank image.
-        with Image.open(self.data_dir / row.path) as image:
-            crop = image.convert("RGB")
-        if self.augment is not None:
-            crop = self.augment(crop)
-        return to_tensor(crop, self.input_size), row.target, index
+        return to_tensor(self.crop(index), self.input_size), self.rows[index].target, index
+
+    def crop(self, index: int) -> np.ndarray:
+        """The stored crop. A file that cannot be read is an error, never a blank image."""
+        with Image.open(self.data_dir / self.rows[index].path) as image:
+            return np.asarray(image.convert("RGB"))
 
     def targets(self) -> np.ndarray:
         return np.array([r.target for r in self.rows], dtype=np.int64)
@@ -140,3 +140,47 @@ class ManifestDataset(Dataset):
             counts[key] = counts.get(key, 0) + 1
         sources = {t: sum(1 for k in counts if k[0] == t) for t in (REAL, FAKE)}
         return np.array([1.0 / (counts[k] * sources[k[0]]) for k in keys])
+
+
+class CropLoader:
+    """Batches of uint8 crops, read and augmented by threads.
+
+    Threads instead of DataLoader processes: on Windows every process that imports PyTorch takes
+    over 2 GB and seconds to start, and nearly all the work here happens outside Python's lock.
+    Batches come in the order of keys, and no global random state is used.
+    """
+
+    def __init__(self, dataset: ManifestDataset, batch_size: int, threads: int = 8, drop_last: bool = False,
+                 augmentation: dict[str, dict[str, Any]] | None = None, seed: int = 0):
+        self.dataset, self.batch_size, self.threads = dataset, batch_size, threads
+        self.drop_last, self.augmentation, self.seed = drop_last, augmentation, seed
+
+    def crop(self, epoch: int, index: int) -> np.ndarray:
+        """With augmentation, the same (epoch, index) always gives the same picture."""
+        crop = self.dataset.crop(index)
+        if self.augmentation is None:
+            return crop
+        return augment(crop, np.random.default_rng((self.seed, epoch, index)), self.augmentation)
+
+    def _batch(self, epoch: int, indices: Sequence[int]) -> tuple[torch.Tensor, torch.Tensor]:
+        crops = np.stack([self.crop(epoch, i) for i in indices])
+        targets = [self.dataset.rows[i].target for i in indices]
+        return torch.from_numpy(crops), torch.tensor(targets, dtype=torch.int64)
+
+    def batches(self, indices: Sequence[int], epoch: int = 0) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+        parts = [indices[i:i + self.batch_size] for i in range(0, len(indices), self.batch_size)]
+        if self.drop_last and parts and len(parts[-1]) < self.batch_size:
+            parts.pop()
+        if not self.threads:
+            yield from (self._batch(epoch, part) for part in parts)
+            return
+        pool, queue = ThreadPoolExecutor(self.threads), deque()
+        try:
+            for part in parts:
+                queue.append(pool.submit(self._batch, epoch, part))
+                if len(queue) > self.threads + 2:
+                    yield queue.popleft().result()
+            while queue:
+                yield queue.popleft().result()
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)

@@ -146,6 +146,22 @@ def to_input(crop: np.ndarray | Image.Image, size: int) -> np.ndarray:
     return np.ascontiguousarray(((values / 255 - _MEAN) / _STD).transpose(2, 0, 1), dtype=np.float32)
 
 
+def to_input_batch(crops, size: int):
+    """to_input for a uint8 tensor shaped (N, H, W, 3), on whatever device it is on. Used in training."""
+    import torch
+
+    def matrix(source: int):
+        index, weights = _resize_taps(source, size)
+        full = np.zeros((size, source), dtype=np.float32)
+        np.add.at(full, (np.arange(size)[:, None], index), weights)
+        return torch.from_numpy(full).to(crops.device)
+
+    values = crops.permute(0, 3, 1, 2).float()
+    values = matrix(crops.shape[1]) @ values @ matrix(crops.shape[2]).T
+    mean, std = (torch.from_numpy(v).to(crops.device)[:, None, None] for v in (_MEAN, _STD))
+    return (values / 255 - mean) / std
+
+
 def to_tensor(crop: np.ndarray | Image.Image, size: int):
     """to_input as a torch tensor."""
     import torch
