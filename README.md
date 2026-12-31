@@ -450,14 +450,7 @@ Admins can then issue scoped keys via `POST /api/keys`.
 
 ## Model Performance
 
-Evaluated on a held-out Celeb-DF v2 test split via `training/evaluate.py`. The ensemble score reflects a logistic-regression meta-classifier fit on top of all three models' calibrated outputs via `training/fit_ensemble.py`.
-
-| Model | Test Accuracy | AUC-ROC | Params | Explainability | Epochs Trained |
-|---|---|---|---|---|---|
-| ResNet-18 | 100.0% | 1.000 | 11.3M | Grad-CAM | 10 |
-| EfficientNet-B0 | 96.3% | 0.994 | 4.0M | Grad-CAM | 3 |
-| ViT-B/16 | 90.2% | 0.952 | 85.8M | Attention Rollout | 2 |
-| **Ensemble (learned)** | **96.7%** | **0.998** | — | Per-model breakdown | — |
+Previous results were withdrawn because they were measured on synthetic test data. Retraining is in progress.
 
 ## Training Your Own Models
 
