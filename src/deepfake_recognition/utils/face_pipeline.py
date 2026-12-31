@@ -1,34 +1,30 @@
-"""
-src/deepfake_recognition/utils/face_pipeline.py
+"""Face detection and aligned crops.
 
-Face detection, landmark alignment, and crop extraction for DeepTrace.
-Uses MediaPipe FaceDetection (bounding box + 6 key-points) for detection
-and a similarity transform (rotation + scale only, no shear) for alignment.
+Uses the MediaPipe Tasks face detector with the same model file as the browser.
+All settings come from preprocess.json; the geometry lives in preprocess.py.
 
-Pipeline:
-    image → detect_faces() → list[FaceDetection]
-                           → align_and_crop()  → list[PIL.Image]  (224×224)
+    photo -> detect() -> list[FaceDetection] -> crop() -> 320 x 320 aligned face
+
+If no face is found the lists are empty. Callers must report that, and must not
+score the whole photo instead.
 """
 from __future__ import annotations
 
+import hashlib
 import math
+import threading
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
 from PIL import Image
 
-# ---------------------------------------------------------------------------
-# MediaPipe is an optional dependency; raise a clear error if missing
-# ---------------------------------------------------------------------------
-try:
-    import mediapipe as mp
-    _MP_FACE_DETECTION   = mp.solutions.face_detection
-    _MP_DRAWING          = mp.solutions.drawing_utils
-    _MEDIAPIPE_AVAILABLE = True
-except ImportError:
-    _MEDIAPIPE_AVAILABLE = False
+from deepfake_recognition.preprocess import CROP_SIZE, PARAMS, align_matrix, outside_fraction, warp
+
+_DETECTOR = PARAMS["detector"]
 
 
 # ---------------------------------------------------------------------------
@@ -37,8 +33,8 @@ except ImportError:
 
 @dataclass
 class Keypoints:
-    """5-point facial landmarks returned by MediaPipe."""
-    right_eye:     Tuple[float, float] = (0.0, 0.0)   # normalised (x, y)
+    """Facial landmarks returned by MediaPipe, in pixels."""
+    right_eye:     Tuple[float, float] = (0.0, 0.0)
     left_eye:      Tuple[float, float] = (0.0, 0.0)
     nose_tip:      Tuple[float, float] = (0.0, 0.0)
     mouth_right:   Tuple[float, float] = (0.0, 0.0)
@@ -136,8 +132,7 @@ def nms(
         keep.append(best)
         remaining = []
         for d in dets:
-            iou = _iou(best, d)
-            if iou < iou_threshold:
+            if _iou(best, d) < iou_threshold and _overlap(best, d) < _DETECTOR["nms_contained"]:
                 remaining.append(d)
         dets = remaining
 
@@ -146,6 +141,15 @@ def nms(
         f.face_idx = i
 
     return keep
+
+
+def _overlap(a: "FaceDetection", b: "FaceDetection") -> float:
+    """Shared area as a share of the smaller box. High when one box is inside the other."""
+    width = min(a.x2, b.x2) - max(a.x1, b.x1)
+    height = min(a.y2, b.y2) - max(a.y1, b.y1)
+    if width <= 0 or height <= 0:
+        return 0.0
+    return width * height / (min(a.area, b.area) + 1e-6)
 
 
 def _iou(a: "FaceDetection", b: "FaceDetection") -> float:
@@ -202,242 +206,149 @@ def filter_by_size(
 # FacePipeline
 # ---------------------------------------------------------------------------
 
-class FacePipeline:
-    """
-    Stateful face pipeline. Instantiate once per process; reuse across requests.
-    MediaPipe's FaceDetection model is loaded on first use and cached.
+@lru_cache(maxsize=1)
+def _model_bytes() -> bytes:
+    path = Path(__file__).resolve().parents[1] / "assets" / _DETECTOR["model"]
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != _DETECTOR["sha256"]:
+        raise RuntimeError(f"{path} does not match the SHA-256 in preprocess.json")
+    return data
 
-    Args:
-        model_selection:          0 = short-range, 1 = full-range
-        min_detection_confidence: minimum score to keep a detection
-        margin:                   fractional padding around the bounding box
-                                  before cropping. 0.3 = 30% of face size.
-        output_size:              final crop size (square), default 224
-        align:                    whether to apply similarity-transform alignment
-        max_faces:                cap on how many faces to process per image.
-                                  None = no limit.
+
+def _starts(length: int, tile: int, overlap: float) -> List[int]:
+    """Evenly spaced tile positions that cover the whole length."""
+    if tile >= length:
+        return [0]
+    count = math.ceil((length - tile) / (tile * (1 - overlap))) + 1
+    return [round(i * (length - tile) / (count - 1)) for i in range(count)]
+
+
+def detection_windows(width: int, height: int) -> List[Tuple[int, int, int, int]]:
+    """Regions (x1, y1, x2, y2) to search: the whole photo, then tiles if it is large.
+
+    The detector shrinks its input to 128 px, so on its own it misses faces narrower
+    than about a tenth of the photo.
+    """
+    windows = [(0, 0, width, height)]
+    for fraction in _DETECTOR["tile_fractions"]:
+        tile = round(max(width, height) * fraction)
+        if tile < _DETECTOR["min_tile_px"]:
+            continue
+        for y in _starts(height, tile, _DETECTOR["tile_overlap"]):
+            for x in _starts(width, tile, _DETECTOR["tile_overlap"]):
+                windows.append((x, y, min(x + tile, width), min(y + tile, height)))
+    return windows
+
+
+class FacePipeline:
+    """Finds and crops faces. Create one per process and reuse it; it is thread-safe.
+
+    The arguments only filter detections. How a face is cropped is fixed.
     """
 
     def __init__(
         self,
-        model_selection: int = 1,
-        min_detection_confidence: float = 0.5,
-        margin: float = 0.30,
-        output_size: int = 224,
-        align: bool = True,
+        min_detection_confidence: float = _DETECTOR["min_confidence"],
         max_faces: Optional[int] = None,
-        iou_threshold: float = 0.45,
-        min_face_fraction: float = 0.03,
-        min_face_pixels: int = 40,
+        iou_threshold: float = _DETECTOR["nms_iou"],
+        min_face_fraction: float = 0.0,
+        min_face_pixels: int = _DETECTOR["min_face_px"],
     ):
-        if not _MEDIAPIPE_AVAILABLE:
-            raise ImportError(
-                "mediapipe is required for face detection. "
-                "Install with: pip install mediapipe"
-            )
-        self.model_selection          = model_selection
         self.min_detection_confidence = min_detection_confidence
-        self.margin                   = margin
-        self.output_size              = output_size
-        self.align                    = align
         self.max_faces                = max_faces
         self.iou_threshold            = iou_threshold
         self.min_face_fraction        = min_face_fraction
         self.min_face_pixels          = min_face_pixels
+        self.output_size              = CROP_SIZE
         self._detector: Optional[object] = None
-
-    # ------------------------------------------------------------------ init
+        self._lock = threading.Lock()
 
     def _get_detector(self):
-        """Lazy-initialise the MediaPipe detector (thread-unsafe — call once)."""
         if self._detector is None:
-            self._detector = _MP_FACE_DETECTION.FaceDetection(
-                model_selection=self.model_selection,
-                min_detection_confidence=self.min_detection_confidence,
+            from mediapipe.tasks.python import BaseOptions, vision
+            self._detector = vision.FaceDetector.create_from_options(
+                vision.FaceDetectorOptions(
+                    base_options=BaseOptions(model_asset_buffer=_model_bytes()),
+                    min_detection_confidence=self.min_detection_confidence,
+                )
             )
         return self._detector
 
     def close(self):
-        if self._detector is not None:
-            self._detector.close()
-            self._detector = None
+        with self._lock:
+            if self._detector is not None:
+                self._detector.close()
+                self._detector = None
 
     # ---------------------------------------------------------------- detect
 
-    def detect(self, image: Image.Image) -> List[FaceDetection]:
-        """
-        Detect all faces in a PIL image.
+    def _detect_window(self, pixels: np.ndarray, window: Tuple[int, int, int, int]) -> List[FaceDetection]:
+        import mediapipe as mp
 
-        Returns a list of FaceDetection objects sorted by descending area
-        (largest face first). Returns [] if no faces are found.
-        """
-        img_rgb = np.array(image.convert("RGB"))
-        h, w    = img_rgb.shape[:2]
-
-        detector = self._get_detector()
-        results  = detector.process(img_rgb)
-
-        if not results.detections:
-            return []
-
+        height, width = pixels.shape[:2]
+        x1, y1, x2, y2 = window
+        view = np.ascontiguousarray(pixels[y1:y2, x1:x2])
+        found = self._get_detector().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=view))
+        margin = _DETECTOR["tile_edge_margin"] * max(x2 - x1, y2 - y1)
+        is_tile = window != (0, 0, width, height)
         faces = []
-        for idx, det in enumerate(results.detections):
-
-            bb    = det.location_data.relative_bounding_box
-            score = det.score[0] if det.score else 0.0
-
-            # Convert normalised → absolute pixels
-            x1 = max(0.0, bb.xmin * w)
-            y1 = max(0.0, bb.ymin * h)
-            x2 = min(float(w), (bb.xmin + bb.width)  * w)
-            y2 = min(float(h), (bb.ymin + bb.height) * h)
-
-            # Extract 6 key-points (MediaPipe returns 6; we use 5)
-            kp = det.location_data.relative_keypoints
-            def _abs(p):
-                return (p.x * w, p.y * h)
-
-            keypoints = Keypoints(
-                right_eye   = _abs(kp[0]),
-                left_eye    = _abs(kp[1]),
-                nose_tip    = _abs(kp[2]),
-                mouth_right = _abs(kp[3]),
-                mouth_left  = _abs(kp[4]),
-            )
-
+        for det in found.detections:
+            # Searching many tiles gives many chances for a false face, so ask for more certainty.
+            if is_tile and det.categories[0].score < _DETECTOR["tile_min_confidence"]:
+                continue
+            box = det.bounding_box
+            left, top = x1 + box.origin_x, y1 + box.origin_y
+            right, bottom = left + box.width, top + box.height
+            # A face cut off by a tile is found whole in the next tile.
+            if (
+                (x1 > 0 and left < x1 + margin) or (x2 < width and right > x2 - margin)
+                or (y1 > 0 and top < y1 + margin) or (y2 < height and bottom > y2 - margin)
+            ):
+                continue
+            points = [(x1 + k.x * (x2 - x1), y1 + k.y * (y2 - y1)) for k in det.keypoints]
             faces.append(FaceDetection(
-                x1=x1, y1=y1, x2=x2, y2=y2,
-                confidence=float(score),
-                keypoints=keypoints,
-                face_idx=idx,
+                x1=max(0.0, float(left)), y1=max(0.0, float(top)),
+                x2=min(float(width), float(right)), y2=min(float(height), float(bottom)),
+                confidence=float(det.categories[0].score),
+                # MediaPipe gives one mouth point; both mouth fields hold it.
+                keypoints=Keypoints(
+                    right_eye=points[0], left_eye=points[1], nose_tip=points[2],
+                    mouth_right=points[3], mouth_left=points[3],
+                ),
             ))
-
-        # Apply size filter — drop faces too small to carry deepfake signal
-        img_h, img_w = img_rgb.shape[:2]
-        faces = filter_by_size(
-            faces,
-            image_width=img_w,
-            image_height=img_h,
-            min_face_fraction=self.min_face_fraction,
-            min_face_pixels=self.min_face_pixels,
-        )
-
-        # Apply NMS — remove overlapping duplicate detections
-        faces = nms(faces, iou_threshold=self.iou_threshold)
-
-        # Cap to max_faces AFTER NMS (largest faces survive NMS and are sorted by confidence)
-        if self.max_faces is not None:
-            faces = faces[:self.max_faces]
-
-        # Final re-index
-        for i, f in enumerate(faces):
-            f.face_idx = i
-
         return faces
 
-    # ----------------------------------------------------------------- align
-
-    @staticmethod
-    def _get_alignment_transform(
-        keypoints: Keypoints,
-        output_size: int,
-    ) -> np.ndarray:
-        """
-        Compute a 2×3 similarity transform matrix (rotation + scale + translation)
-        that maps the face to a canonical frontal pose.
-
-        Target eye positions are at fixed fractions of the output image,
-        matching the standard used by most deepfake datasets.
-        """
-        # Target eye positions in the output crop
-        # Left eye (from the face's perspective) at ~35% from left, 35% from top
-        # Right eye at ~65% from left, 35% from top
-        target_size = output_size
-        tgt_left_eye  = np.array([target_size * 0.35, target_size * 0.35])
-        tgt_right_eye = np.array([target_size * 0.65, target_size * 0.35])
-
-        # Source eye positions from landmarks
-        # Note: MediaPipe kp[0] = right eye from DETECTOR's perspective = face's left
-        src_left_eye  = np.array(keypoints.right_eye)   # face left
-        src_right_eye = np.array(keypoints.left_eye)    # face right
-
-        # Compute similarity transform: scale + rotation (no shear)
-        src_dir = src_right_eye  - src_left_eye
-        tgt_dir = tgt_right_eye  - tgt_left_eye
-
-        src_angle  = math.atan2(src_dir[1], src_dir[0])
-        tgt_angle  = math.atan2(tgt_dir[1], tgt_dir[0])
-        angle_diff = tgt_angle - src_angle
-
-        src_dist   = float(np.linalg.norm(src_dir))
-        tgt_dist   = float(np.linalg.norm(tgt_dir))
-        scale      = tgt_dist / (src_dist + 1e-6)
-
-        # Build rotation matrix around the midpoint between eyes
-        cos_a, sin_a = math.cos(angle_diff), math.sin(angle_diff)
-        src_mid = (src_left_eye + src_right_eye) / 2.0
-        tgt_mid = (tgt_left_eye + tgt_right_eye) / 2.0
-
-        # M such that: tgt = scale * R * (src - src_mid) + tgt_mid
-        M = np.array([
-            [scale * cos_a, -scale * sin_a,
-             tgt_mid[0] - scale * (cos_a * src_mid[0] - sin_a * src_mid[1])],
-            [scale * sin_a,  scale * cos_a,
-             tgt_mid[1] - scale * (sin_a * src_mid[0] + cos_a * src_mid[1])],
-        ], dtype=np.float32)
-
-        return M
+    def detect(self, image: Image.Image) -> List[FaceDetection]:
+        """All faces in an RGB photo, most confident first. Empty if there are none."""
+        pixels = np.asarray(image.convert("RGB"))
+        height, width = pixels.shape[:2]
+        faces: List[FaceDetection] = []
+        with self._lock:
+            for window in detection_windows(width, height):
+                faces.extend(self._detect_window(pixels, window))
+        faces = filter_by_size(
+            faces, image_width=width, image_height=height,
+            min_face_fraction=self.min_face_fraction, min_face_pixels=self.min_face_pixels,
+        )
+        faces = nms(faces, iou_threshold=self.iou_threshold)
+        if self.max_faces is not None:
+            faces = faces[:self.max_faces]
+        for i, face in enumerate(faces):
+            face.face_idx = i
+        return faces
 
     # ------------------------------------------------------------------ crop
 
-    def crop(
-        self,
-        image: Image.Image,
-        face: FaceDetection,
-    ) -> Image.Image:
-        """
-        Crop and align a single face from a PIL image.
-        Returns a PIL Image of size (output_size × output_size).
-        """
-        img_np = np.array(image.convert("RGB"))
-        h, w   = img_np.shape[:2]
+    @staticmethod
+    def matrix(face: FaceDetection) -> np.ndarray:
+        return align_matrix(face.keypoints.right_eye, face.keypoints.left_eye)
 
-        if self.align and face.keypoints is not None:
-            # Alignment path: warp the full image, then centre-crop the face
-            M = self._get_alignment_transform(face.keypoints, self.output_size)
-            warped = cv2.warpAffine(
-                img_np, M,
-                (self.output_size, self.output_size),
-                flags=cv2.INTER_LINEAR,
-                borderMode=cv2.BORDER_REFLECT_101,
-            )
-            return Image.fromarray(warped)
+    def crop(self, image: Image.Image, face: FaceDetection) -> Image.Image:
+        """The aligned crop of one face."""
+        return Image.fromarray(warp(np.asarray(image.convert("RGB")), self.matrix(face)))
 
-        else:
-            # No alignment: simple bbox crop with margin + resize
-            face_w = face.x2 - face.x1
-            face_h = face.y2 - face.y1
-            pad_x  = face_w * self.margin
-            pad_y  = face_h * self.margin
-
-            cx1 = max(0, int(face.x1 - pad_x))
-            cy1 = max(0, int(face.y1 - pad_y))
-            cx2 = min(w, int(face.x2 + pad_x))
-            cy2 = min(h, int(face.y2 + pad_y))
-
-            cropped = img_np[cy1:cy2, cx1:cx2]
-
-            # Pad to square
-            ch, cw = cropped.shape[:2]
-            side   = max(ch, cw)
-            canvas = np.zeros((side, side, 3), dtype=np.uint8)
-            yo     = (side - ch) // 2
-            xo     = (side - cw) // 2
-            canvas[yo:yo+ch, xo:xo+cw] = cropped
-
-            out = cv2.resize(canvas, (self.output_size, self.output_size),
-                             interpolation=cv2.INTER_LINEAR)
-            return Image.fromarray(out)
+    def outside_fraction(self, image: Image.Image, face: FaceDetection) -> float:
+        return outside_fraction(self.matrix(face), image.width, image.height)
 
     # --------------------------------------------------------------- process
 
@@ -451,7 +362,7 @@ class FacePipeline:
         Returns:
             (detections, crops)
             detections: list of FaceDetection (may be empty)
-            crops:      parallel list of 224×224 PIL images
+            crops:      parallel list of aligned face crops
                         Empty if no faces found.
         """
         detections = self.detect(image)

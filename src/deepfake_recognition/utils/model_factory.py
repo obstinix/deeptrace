@@ -31,53 +31,38 @@ IMAGE_SIZES = {
 }
 
 
-def build_model(architecture: str, num_classes: int = 2, dropout: float = 0.5) -> nn.Module:
+def build_model(
+    architecture: str, num_classes: int = 2, dropout: float = 0.5, pretrained: bool = False
+) -> nn.Module:
     """
-    Build and return an untrained model for the given architecture.
-    Call .load_state_dict() on the result to load a checkpoint.
+    Build the given architecture. Use checkpoint.load_model() to get trained weights.
+    pretrained=True starts from ImageNet weights, which only training needs.
     """
     arch = architecture.lower()
 
-    try:
-        from deepfake_recognition.models import get_model, MODEL_REGISTRY
-        if arch in MODEL_REGISTRY:
-            return get_model({
-                "name": arch,
-                "pretrained": True,
-                "num_classes": num_classes,
-                "dropout": dropout,
-                "freeze_backbone_epochs": 0
-            })
-    except Exception as e:
-        print(f"[model_factory] get_model import failed, fallback to native build: {e}")
-
-    if arch == "resnet18":
-        try:
-            from deepfake_recognition.models.resnet import DeepfakeResNet18
-            return DeepfakeResNet18(pretrained=True, dropout=dropout, freeze_backbone=False)
-        except Exception:
-            weights = tv_models.ResNet18_Weights.DEFAULT
-            model   = tv_models.resnet18(weights=weights)
-            in_feats = model.fc.in_features
-            model.fc = nn.Sequential(
-                nn.Dropout(p=dropout),
-                nn.Linear(in_feats, num_classes),
-            )
-            return model
+    from deepfake_recognition.models import MODEL_REGISTRY, get_model
+    if arch in MODEL_REGISTRY:
+        return get_model({
+            "name": arch,
+            "pretrained": pretrained,
+            "num_classes": num_classes,
+            "dropout": dropout,
+            "freeze_backbone_epochs": 0,
+        })
 
     if arch == "efficientnet_b0":
         if _TIMM_AVAILABLE:
             # timm gives access to pretrained EfficientNet weights
             model = timm.create_model(
                 "efficientnet_b0",
-                pretrained=True,
+                pretrained=pretrained,
                 num_classes=num_classes,
                 drop_rate=dropout,
             )
             return model
         else:
             # Fallback: torchvision EfficientNet-B0 (available since 0.13)
-            weights = tv_models.EfficientNet_B0_Weights.DEFAULT
+            weights = tv_models.EfficientNet_B0_Weights.DEFAULT if pretrained else None
             model   = tv_models.efficientnet_b0(weights=weights)
             in_feats = model.classifier[1].in_features
             model.classifier = nn.Sequential(
@@ -93,7 +78,7 @@ def build_model(architecture: str, num_classes: int = 2, dropout: float = 0.5) -
             )
         model = timm.create_model(
             "vit_base_patch16_224",
-            pretrained=True,
+            pretrained=pretrained,
             num_classes=num_classes,
             # drop_rate applies to the MLP blocks, attn_drop_rate to attention weights
             drop_rate=dropout,

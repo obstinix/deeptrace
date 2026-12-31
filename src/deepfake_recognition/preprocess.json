@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "image": {
+    "apply_exif_orientation": true,
+    "alpha_background": 255,
+    "colour_profile": "ignored"
+  },
+  "detector": {
+    "model": "blaze_face_short_range.tflite",
+    "sha256": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
+    "source": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+    "min_confidence": 0.5,
+    "nms_iou": 0.45,
+    "nms_contained": 0.6,
+    "min_face_px": 40,
+    "tile_fractions": [0.5, 0.25],
+    "tile_overlap": 0.5,
+    "tile_min_confidence": 0.75,
+    "min_tile_px": 320,
+    "tile_edge_margin": 0.02
+  },
+  "crop": {
+    "size": 320,
+    "eye_left_x": 0.35,
+    "eye_right_x": 0.65,
+    "eye_y": 0.44,
+    "downscale": "box average by floor(source px per crop px)",
+    "interpolation": "bilinear",
+    "border": "reflect_101",
+    "jpeg_quality": 95,
+    "jpeg_subsampling": "4:4:4"
+  },
+  "input": {
+    "resize": "separable triangle filter, widened when shrinking, no rounding",
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  }
+}
