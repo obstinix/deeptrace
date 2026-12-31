@@ -11,7 +11,6 @@ Usage:
     overlay = rollout.overlay(original_pil_image, mask)
 """
 import math
-from typing import List
 
 import numpy as np
 import torch
@@ -37,7 +36,7 @@ class AttentionRollout:
         self.model         = model
         self.head_fusion   = head_fusion
         self.discard_ratio = discard_ratio
-        self._attention_weights: List[torch.Tensor] = []
+        self._attention_weights: list[torch.Tensor] = []
 
     def _listen(self, attention: nn.Module):
         """Work out the attention of one layer from its own query, key and value output.

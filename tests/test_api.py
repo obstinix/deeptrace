@@ -6,9 +6,10 @@ from PIL import Image
 sys.path.insert(0, "src")
 
 # Set up dependency overrides for tests so they bypass auth
-from api.main import app
-from api.auth.middleware import require_auth, AuthContext
+from api.auth.middleware import AuthContext, require_auth
 from api.auth.tiers import get_tier
+from api.main import app
+
 
 async def override_require_auth():
     return AuthContext(

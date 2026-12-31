@@ -30,15 +30,13 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Optional, Tuple
 
 import numpy as np
 import torch
 import torch.nn.functional as F
-
-from deepfake_recognition.labels import FAKE
 from scipy.optimize import minimize
 
+from deepfake_recognition.labels import FAKE
 
 # ---------------------------------------------------------------------------
 # ECE (Expected Calibration Error)
@@ -48,7 +46,7 @@ def expected_calibration_error(
     probs:  np.ndarray,   # (N,) predicted probability for the positive class
     labels: np.ndarray,   # (N,) binary ground truth {0, 1}
     n_bins: int = 15,
-) -> Tuple[float, list]:
+) -> tuple[float, list]:
     """
     Compute the Expected Calibration Error and per-bin statistics.
 
@@ -123,7 +121,7 @@ class TemperatureScaler:
         labels: np.ndarray,   # (N,)   integer ground truth {0, 1}
         fake_class_idx: int = FAKE,
         verbose: bool = True,
-    ) -> "TemperatureScaler":
+    ) -> TemperatureScaler:
         """
         Fit T on a held-out validation set by minimising NLL.
 
@@ -155,7 +153,7 @@ class TemperatureScaler:
 
         # Objective: NLL of the validation set under logits/T
         # Optimise log(T) for unconstrained search (T must be positive)
-        def nll_grad(log_t: np.ndarray) -> Tuple[float, np.ndarray]:
+        def nll_grad(log_t: np.ndarray) -> tuple[float, np.ndarray]:
             T_val   = float(np.exp(log_t[0]))
             t_torch = torch.tensor([T_val], requires_grad=True, dtype=torch.float64)
             lg      = torch.tensor(logits, dtype=torch.float64)
@@ -249,7 +247,7 @@ class TemperatureScaler:
         print(f"[calibration] saved to {path}  (T={self.temperature:.4f})")
 
     @classmethod
-    def load(cls, path: str, checkpoint: Optional[str] = None) -> "TemperatureScaler":
+    def load(cls, path: str, checkpoint: str | None = None) -> TemperatureScaler:
         """Load from JSON. With a checkpoint, refuse a temperature that was fitted on another one."""
         with open(path) as f:
             data = json.load(f)
@@ -266,5 +264,5 @@ class TemperatureScaler:
         return bool(self._fit_meta)
 
     @property
-    def ece_improvement(self) -> Optional[float]:
+    def ece_improvement(self) -> float | None:
         return self._fit_meta.get("ece_improvement")

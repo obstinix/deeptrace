@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import base64
 import io
-from typing import Optional, Tuple
 
 import numpy as np
 import torch
@@ -25,8 +24,8 @@ from PIL import Image
 
 from deepfake_recognition.preprocess import to_tensor
 from deepfake_recognition.utils.model_factory import (
-    supports_gradcam,
     get_gradcam_target_layer,
+    supports_gradcam,
 )
 
 ExplainMethod = str   # "auto" | "grad_cam" | "attention_rollout" | "lime" | "shap"
@@ -80,7 +79,7 @@ def _run_gradcam(
     arch:         str,
     input_tensor: torch.Tensor,
     original:     Image.Image,
-) -> Tuple[Image.Image, dict]:
+) -> tuple[Image.Image, dict]:
     from deepfake_recognition.utils.gradcam import GradCAM
     target_layer = get_gradcam_target_layer(model, arch)
     cam          = GradCAM(model, target_layer=target_layer)
@@ -111,7 +110,7 @@ def _run_attention_rollout(
     model:        nn.Module,
     input_tensor: torch.Tensor,
     original:     Image.Image,
-) -> Tuple[Image.Image, dict]:
+) -> tuple[Image.Image, dict]:
     from deepfake_recognition.utils.attention_rollout import AttentionRollout
     rollout = AttentionRollout(model, head_fusion="mean", discard_ratio=0.9)
     mask    = rollout(input_tensor)
@@ -134,7 +133,7 @@ def get_explanation(
     input_tensor: torch.Tensor,
     original:     Image.Image,
     method:       ExplainMethod = "auto",
-    device:       Optional[torch.device] = None,
+    device:       torch.device | None = None,
     # LIME params (used when method="lime")
     lime_num_samples:     int  = 1000,
     lime_num_superpixels: int  = 75,
@@ -144,7 +143,7 @@ def get_explanation(
     shap_n_background:    int  = 50,
     shap_n_evals:         int  = 50,
     shap_explainer_instance = None,   # pass cached ShapExplainer if available
-) -> Tuple[Optional[str], dict]:
+) -> tuple[str | None, dict]:
     """
     Run the requested explainability method and return a base64 PNG + metadata.
 

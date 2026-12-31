@@ -29,10 +29,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.checkpoint import file_sha256  # noqa: E402
-from deepfake_recognition.data.manifest import Row, write_manifest  # noqa: E402
-from deepfake_recognition.preprocess import load_image, save_crop  # noqa: E402
-from deepfake_recognition.utils.face_pipeline import FacePipeline  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256
+from deepfake_recognition.data.manifest import Row, write_manifest
+from deepfake_recognition.preprocess import load_image, save_crop
+from deepfake_recognition.utils.face_pipeline import FacePipeline
 
 DATASET = "deepfakeface"
 KINDS = {"wiki": "real", "insight": "fake", "inpainting": "fake", "text2img": "fake"}

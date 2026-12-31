@@ -21,9 +21,10 @@ import json
 import os
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import redis
+
 
 def _sanitize_redis_url(val: str) -> str:
     raw_val = val
@@ -64,7 +65,7 @@ def create_job(
     filename:  str,
     model:     str,
     file_size: int,
-    options:   Optional[Dict[str, Any]] = None,
+    options:   dict[str, Any] | None = None,
 ) -> str:
     """
     Register a new job in Redis. Returns the job_id.
@@ -114,7 +115,7 @@ def set_status(job_id: str, status: str) -> None:
         r.set(key, json.dumps(meta), ex=JOB_TTL_SECONDS)
 
 
-def push_progress(job_id: str, event: Dict[str, Any]) -> None:
+def push_progress(job_id: str, event: dict[str, Any]) -> None:
     """
     Append a progress event to the job's progress list.
     Events are stored newest-first (LPUSH) for efficient recent-N reads.
@@ -125,7 +126,7 @@ def push_progress(job_id: str, event: Dict[str, Any]) -> None:
     r.expire(key, JOB_TTL_SECONDS)
 
 
-def set_result(job_id: str, result: Dict[str, Any]) -> None:
+def set_result(job_id: str, result: dict[str, Any]) -> None:
     """Store the final result dict and mark the job as done."""
     r   = _r()
     r.set(
@@ -151,7 +152,7 @@ def set_error(job_id: str, error: str) -> None:
 # Job retrieval
 # ---------------------------------------------------------------------------
 
-def get_job(job_id: str) -> Optional[Dict[str, Any]]:
+def get_job(job_id: str) -> dict[str, Any] | None:
     """
     Return the full job state dict for polling.
     Returns None if the job is unknown or expired.
@@ -183,7 +184,7 @@ def get_job(job_id: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def list_jobs(limit: int = 20) -> List[Dict[str, Any]]:
+def list_jobs(limit: int = 20) -> list[dict[str, Any]]:
     """Return the most recently submitted jobs (up to limit)."""
     r       = _r()
     job_ids = r.zrevrange(_KEY_JOBS, 0, limit - 1)
@@ -202,7 +203,7 @@ def list_jobs(limit: int = 20) -> List[Dict[str, Any]]:
     return jobs
 
 
-def get_celery_id(job_id: str) -> Optional[str]:
+def get_celery_id(job_id: str) -> str | None:
     r   = _r()
     raw = r.get(_KEY_META.format(job_id=job_id))
     if raw:

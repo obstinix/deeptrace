@@ -20,11 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "training"))
 
-from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.data.manifest import CropLoader, ManifestDataset  # noqa: E402
-from deepfake_recognition.evaluation import compute_metrics, git_state, write_report  # noqa: E402
-from deepfake_recognition.labels import p_fake_from_logits  # noqa: E402
-from evaluate import predict_logits  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.data.manifest import CropLoader, ManifestDataset
+from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
+from deepfake_recognition.labels import p_fake_from_logits
+from evaluate import predict_logits
 
 Damage = Callable[[np.ndarray, np.random.Generator], np.ndarray]
 

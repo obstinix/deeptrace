@@ -20,10 +20,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits  # noqa: E402
-from deepfake_recognition.preprocess import PARAMS, load_image, to_tensor  # noqa: E402
-from deepfake_recognition.utils.face_pipeline import FacePipeline  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
+from deepfake_recognition.preprocess import PARAMS, load_image, to_tensor
+from deepfake_recognition.utils.face_pipeline import FacePipeline
 
 OUT = ROOT / "site" / "public" / "how"
 

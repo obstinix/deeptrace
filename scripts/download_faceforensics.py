@@ -20,9 +20,10 @@ Usage examples:
 """
 
 import argparse
-import cv2
 import json
 from pathlib import Path
+
+import cv2
 from tqdm import tqdm
 
 

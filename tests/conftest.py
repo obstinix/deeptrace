@@ -11,15 +11,15 @@ _DB_DIR = tempfile.TemporaryDirectory(prefix="deeptrace-tests-", ignore_cleanup_
 os.environ["DEEPTRACE_DB_PATH"] = str(Path(_DB_DIR.name) / "keys.db")
 os.environ["METRICS_DB_PATH"] = str(Path(_DB_DIR.name) / "metrics.db")
 
-import cv2  # noqa: E402
-import numpy as np  # noqa: E402
-import pytest  # noqa: E402
-import torch  # noqa: E402
-import torch.nn as nn  # noqa: E402
-from PIL import Image  # noqa: E402
+import cv2
+import numpy as np
+import pytest
+import torch
+import torch.nn as nn
+from PIL import Image
 
-from deepfake_recognition.utils import model_factory  # noqa: E402
-from deepfake_recognition.utils.face_pipeline import FacePipeline  # noqa: E402
+from deepfake_recognition.utils import model_factory
+from deepfake_recognition.utils.face_pipeline import FacePipeline
 
 ARCH = "efficientnet_b0"
 

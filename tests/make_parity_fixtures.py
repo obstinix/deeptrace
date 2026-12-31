@@ -19,11 +19,11 @@ from PIL import Image, ImageEnhance
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
-from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.labels import p_fake_from_logits  # noqa: E402
-from deepfake_recognition.preprocess import load_image, to_tensor  # noqa: E402
-from deepfake_recognition.utils.face_pipeline import FacePipeline  # noqa: E402
-from tests.conftest import drawn_photo  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.labels import p_fake_from_logits
+from deepfake_recognition.preprocess import load_image, to_tensor
+from deepfake_recognition.utils.face_pipeline import FacePipeline
+from tests.conftest import drawn_photo
 
 FOLDER = ROOT / "site" / "tests" / "fixtures" / "parity"
 

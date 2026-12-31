@@ -7,7 +7,6 @@ matching ASVspoof 2019/2021 pre-trained weights.
 from __future__ import annotations
 
 import random
-from typing import Union
 
 import numpy as np
 import torch
@@ -171,7 +170,7 @@ class HtrgGraphAttentionLayer(nn.Module):
 
 
 class GraphPool(nn.Module):
-    def __init__(self, k: float, in_dim: int, p: Union[float, int]):
+    def __init__(self, k: float, in_dim: int, p: float | int):
         super().__init__()
         self.k = k
         self.sigmoid = nn.Sigmoid()
@@ -218,8 +217,7 @@ class CONV(nn.Module):
                  mask=False):
         super().__init__()
         if in_channels != 1:
-            msg = "SincConv only support one input channel (here, in_channels = {%i})" % (
-                in_channels)
+            msg = f"SincConv supports one input channel, not {in_channels}"
             raise ValueError(msg)
         self.out_channels = out_channels
         self.kernel_size = kernel_size

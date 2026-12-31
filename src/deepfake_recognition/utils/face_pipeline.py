@@ -16,7 +16,6 @@ import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -34,11 +33,11 @@ _DETECTOR = PARAMS["detector"]
 @dataclass
 class Keypoints:
     """Facial landmarks returned by MediaPipe, in pixels."""
-    right_eye:     Tuple[float, float] = (0.0, 0.0)
-    left_eye:      Tuple[float, float] = (0.0, 0.0)
-    nose_tip:      Tuple[float, float] = (0.0, 0.0)
-    mouth_right:   Tuple[float, float] = (0.0, 0.0)
-    mouth_left:    Tuple[float, float] = (0.0, 0.0)
+    right_eye:     tuple[float, float] = (0.0, 0.0)
+    left_eye:      tuple[float, float] = (0.0, 0.0)
+    nose_tip:      tuple[float, float] = (0.0, 0.0)
+    mouth_right:   tuple[float, float] = (0.0, 0.0)
+    mouth_left:    tuple[float, float] = (0.0, 0.0)
 
 
 @dataclass
@@ -106,9 +105,9 @@ class FaceDetection:
 # ---------------------------------------------------------------------------
 
 def nms(
-    detections: List["FaceDetection"],
+    detections: list[FaceDetection],
     iou_threshold: float = 0.45,
-) -> List["FaceDetection"]:
+) -> list[FaceDetection]:
     """
     Non-Maximum Suppression — remove duplicate / heavily-overlapping detections.
     Keeps the highest-confidence box when two boxes overlap above iou_threshold.
@@ -143,7 +142,7 @@ def nms(
     return keep
 
 
-def _overlap(a: "FaceDetection", b: "FaceDetection") -> float:
+def _overlap(a: FaceDetection, b: FaceDetection) -> float:
     """Shared area as a share of the smaller box. High when one box is inside the other."""
     width = min(a.x2, b.x2) - max(a.x1, b.x1)
     height = min(a.y2, b.y2) - max(a.y1, b.y1)
@@ -152,7 +151,7 @@ def _overlap(a: "FaceDetection", b: "FaceDetection") -> float:
     return width * height / (min(a.area, b.area) + 1e-6)
 
 
-def _iou(a: "FaceDetection", b: "FaceDetection") -> float:
+def _iou(a: FaceDetection, b: FaceDetection) -> float:
     """Intersection-over-Union for two FaceDetection bounding boxes."""
     ix1 = max(a.x1, b.x1)
     iy1 = max(a.y1, b.y1)
@@ -171,12 +170,12 @@ def _iou(a: "FaceDetection", b: "FaceDetection") -> float:
 
 
 def filter_by_size(
-    detections: List["FaceDetection"],
+    detections: list[FaceDetection],
     image_width: int,
     image_height: int,
     min_face_fraction: float = 0.03,
     min_face_pixels: int = 40,
-) -> List["FaceDetection"]:
+) -> list[FaceDetection]:
     """
     Remove faces that are too small to carry meaningful deepfake artefacts.
 
@@ -215,7 +214,7 @@ def _model_bytes() -> bytes:
     return data
 
 
-def _starts(length: int, tile: int, overlap: float) -> List[int]:
+def _starts(length: int, tile: int, overlap: float) -> list[int]:
     """Evenly spaced tile positions that cover the whole length."""
     if tile >= length:
         return [0]
@@ -223,7 +222,7 @@ def _starts(length: int, tile: int, overlap: float) -> List[int]:
     return [round(i * (length - tile) / (count - 1)) for i in range(count)]
 
 
-def detection_windows(width: int, height: int) -> List[Tuple[int, int, int, int]]:
+def detection_windows(width: int, height: int) -> list[tuple[int, int, int, int]]:
     """Regions (x1, y1, x2, y2) to search: the whole photo, then tiles if it is large.
 
     The detector shrinks its input to 128 px, so on its own it misses faces narrower
@@ -249,7 +248,7 @@ class FacePipeline:
     def __init__(
         self,
         min_detection_confidence: float = _DETECTOR["min_confidence"],
-        max_faces: Optional[int] = None,
+        max_faces: int | None = None,
         iou_threshold: float = _DETECTOR["nms_iou"],
         min_face_fraction: float = 0.0,
         min_face_pixels: int = _DETECTOR["min_face_px"],
@@ -260,7 +259,7 @@ class FacePipeline:
         self.min_face_fraction        = min_face_fraction
         self.min_face_pixels          = min_face_pixels
         self.output_size              = CROP_SIZE
-        self._detector: Optional[object] = None
+        self._detector: object | None = None
         self._lock = threading.Lock()
 
     def _get_detector(self):
@@ -282,7 +281,7 @@ class FacePipeline:
 
     # ---------------------------------------------------------------- detect
 
-    def _detect_window(self, pixels: np.ndarray, window: Tuple[int, int, int, int]) -> List[FaceDetection]:
+    def _detect_window(self, pixels: np.ndarray, window: tuple[int, int, int, int]) -> list[FaceDetection]:
         import mediapipe as mp
 
         height, width = pixels.shape[:2]
@@ -318,11 +317,11 @@ class FacePipeline:
             ))
         return faces
 
-    def detect(self, image: Image.Image) -> List[FaceDetection]:
+    def detect(self, image: Image.Image) -> list[FaceDetection]:
         """All faces in an RGB photo, most confident first. Empty if there are none."""
         pixels = np.asarray(image.convert("RGB"))
         height, width = pixels.shape[:2]
-        faces: List[FaceDetection] = []
+        faces: list[FaceDetection] = []
         with self._lock:
             for window in detection_windows(width, height):
                 faces.extend(self._detect_window(pixels, window))
@@ -355,7 +354,7 @@ class FacePipeline:
     def process(
         self,
         image: Image.Image,
-    ) -> Tuple[List[FaceDetection], List[Image.Image]]:
+    ) -> tuple[list[FaceDetection], list[Image.Image]]:
         """
         Full pipeline: detect all faces, crop and align each one.
 
@@ -374,11 +373,11 @@ class FacePipeline:
     @staticmethod
     def draw_boxes(
         image: Image.Image,
-        detections: List["FaceDetection"],
-        verdicts: Optional[dict] = None,      # {face_idx: "fake"|"real"}
-        color_fake: Tuple[int,int,int] = (255, 77, 77),    # red
-        color_real: Tuple[int,int,int] = (0, 212, 160),    # teal
-        color_unknown: Tuple[int,int,int] = (0, 212, 255), # cyan (default)
+        detections: list[FaceDetection],
+        verdicts: dict | None = None,      # {face_idx: "fake"|"real"}
+        color_fake: tuple[int,int,int] = (255, 77, 77),    # red
+        color_real: tuple[int,int,int] = (0, 212, 160),    # teal
+        color_unknown: tuple[int,int,int] = (0, 212, 255), # cyan (default)
         thickness: int = 2,
         draw_keypoints: bool = True,
     ) -> Image.Image:

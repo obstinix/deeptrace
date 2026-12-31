@@ -46,16 +46,23 @@ where = ["src"]
 deepfake_recognition = ["preprocess.json", "assets/*.tflite"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 src = ["src", "api", "training", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B"]
-ignore = ["E501", "B008", "B905", "N812", "E701", "E702", "B007"]
+# N8xx: matrices and tensor shapes keep their usual capital names
+ignore = ["E501", "B008", "B905", "N801", "N802", "N803", "N806", "N812", "N814", "N818", "E701", "E702", "B007"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
+# These run as scripts and have to extend sys.path before importing the project
+"api/main.py" = ["E402"]
+"worker/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"training/*.py" = ["E402"]
+"tests/*.py" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -63,7 +70,7 @@ pythonpath = ["src"]
 addopts = "-v --tb=short"
 
 [tool.mypy]
-python_version = "3.10"
-warn_return_any = true
+python_version = "3.11"
+warn_return_any = false
 warn_unused_configs = true
 ignore_missing_imports = true

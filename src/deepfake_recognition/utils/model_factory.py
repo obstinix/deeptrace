@@ -2,7 +2,6 @@
 src/deepfake_recognition/utils/model_factory.py
 Build any supported DeepTrace architecture with a unified interface.
 """
-import torch
 import torch.nn as nn
 import torchvision.models as tv_models
 

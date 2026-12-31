@@ -1,25 +1,24 @@
 """FastAPI inference server for deepfake detection."""
+import io
+import json
 import os
 import sys
 import time
-import io
-import json
 import uuid
-import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-from typing import TYPE_CHECKING, Optional, Dict, List, Literal, Tuple, Any
-from fastapi import FastAPI, HTTPException, File, UploadFile, Query, Request, Depends
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from slowapi import _rate_limit_exceeded_handler, Limiter
+from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from api.db import init_db, get_all
+from api.db import get_all, init_db
 from api.middleware import track_metrics
 
 if TYPE_CHECKING:
@@ -28,21 +27,30 @@ if TYPE_CHECKING:
 limiter = Limiter(key_func=get_remote_address)
 
 # ── API auth imports ─────────────────────────────────────────────────────────
-from api.auth.keys       import init_db as _init_key_db, create_key, list_keys, revoke_key, get_usage
-from api.auth.middleware import require_auth, require_admin, require_feature, AuthContext, PUBLIC_PATHS
-from api.auth.tiers      import TIERS, get_tier
-
 import base64
-from deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
+
+from celery.result import AsyncResult
 
 # ── Celery + async job queue imports ─────────────────────────────────────────
-from celery_app   import celery_app as _celery_app
-from worker       import storage as _job_store
-from celery.result import AsyncResult
+from celery_app import celery_app as _celery_app
+from worker import storage as _job_store
+
+from api.auth.keys import create_key, get_usage, list_keys, revoke_key
+from api.auth.keys import init_db as _init_key_db
+from api.auth.middleware import (
+    AuthContext,
+    require_admin,
+    require_auth,
+    require_feature,
+)
+from api.auth.tiers import TIERS
+from deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
 
 DEVICE = "cpu"
 
-from deepfake_recognition.architectures import DEFAULT_ARCHITECTURE as DEFAULT_MODEL, IMAGE_SIZES, SUPPORTED_ARCHITECTURES
+from deepfake_recognition.architectures import DEFAULT_ARCHITECTURE as DEFAULT_MODEL
+from deepfake_recognition.architectures import IMAGE_SIZES, SUPPORTED_ARCHITECTURES
+
 
 # ── Lazy Proxy Implementation ────────────────────────────────────────────────
 class LazyProxy:
@@ -67,6 +75,7 @@ class LazyProxy:
 # ── Lazy Singletons ──────────────────────────────────────────────────────────
 def _init_audio_pipeline():
     import torch
+
     from deepfake_recognition.audio.audio_pipeline import AudioPipeline
     return AudioPipeline(
         checkpoint_path="checkpoints/aasist/best.pth",
@@ -88,6 +97,7 @@ ENSEMBLE = LazyProxy(_init_ensemble)
 
 def _init_shap_explainer():
     import torch
+
     from deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
     explainer = ShapExplainer(
         n_background=50,
@@ -95,6 +105,7 @@ def _init_shap_explainer():
         device=torch.device("cpu"),
     )
     import glob
+
     from PIL import Image as _PIL
     real_frames = sorted(glob.glob("data/*/val/real/*/*.jpg"))[:50]
     if real_frames:
@@ -163,9 +174,10 @@ def _calibrated_softmax(logits: Any, arch: str) -> Any:
         return scaler.calibrate(logits)
     return torch.softmax(logits, dim=1)
 
-def _collect_member_probs(crop: Any) -> Dict[str, float]:
+def _collect_member_probs(crop: Any) -> dict[str, float]:
     """Calibrated p_fake of one aligned face crop from every loaded model."""
     import torch
+
     from deepfake_recognition.labels import p_fake
     results = {}
     for arch, entry in MODEL_REGISTRY.items():
@@ -183,7 +195,7 @@ def _collect_member_probs(crop: Any) -> Dict[str, float]:
 
 
 
-def _load_thresholds(checkpoint: str, sha256: str) -> Optional[dict]:
+def _load_thresholds(checkpoint: str, sha256: str) -> dict | None:
     """The three-outcome thresholds, if they were chosen for exactly this checkpoint."""
     path = Path(checkpoint).parent / "thresholds.json"
     if not path.exists():
@@ -195,7 +207,7 @@ def _load_thresholds(checkpoint: str, sha256: str) -> Optional[dict]:
     return {"real_below": data["real_below"], "fake_above": data["fake_above"]}
 
 
-def _outcome(p_fake: float, thresholds: Optional[dict]) -> Optional[str]:
+def _outcome(p_fake: float, thresholds: dict | None) -> str | None:
     """likely_real, inconclusive or likely_fake. None if this model has no thresholds yet."""
     if thresholds is None:
         return None
@@ -209,7 +221,7 @@ def _model_info(arch: str) -> dict:
     return {"architecture": arch, "sha256": entry["sha256"], "thresholds": entry["thresholds"]}
 
 
-def _load_arch(architecture: str, checkpoint_path: Optional[str] = None) -> bool:
+def _load_arch(architecture: str, checkpoint_path: str | None = None) -> bool:
     """Load or reload a single architecture into the registry. Returns True on success."""
     from deepfake_recognition.checkpoint import CheckpointError, file_sha256, load_model
     from deepfake_recognition.utils.model_factory import count_parameters
@@ -251,13 +263,13 @@ async def lifespan(app: FastAPI):
         app.state.predictor = True
     else:
         app.state.predictor = None
-        
+
     yield
 
 app = FastAPI(title="Deepfake Recognition API", version="0.1.0", lifespan=lifespan)
 
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response as StarletteResponse
+
 
 class RateLimitHeadersMiddleware(BaseHTTPMiddleware):
     """
@@ -297,6 +309,7 @@ MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 from PIL import Image as PILImage
 
+
 def crop_to_tensor(crop: PILImage.Image, arch: str) -> Any:
     """Shared preprocessing: an aligned crop to a (1, 3, size, size) tensor on DEVICE."""
     from deepfake_recognition.preprocess import to_tensor
@@ -308,13 +321,13 @@ def decode_image(contents: bytes) -> PILImage.Image:
     try:
         return load_image(contents)
     except Exception:
-        raise HTTPException(status_code=400, detail="Could not decode image.")
+        raise HTTPException(status_code=400, detail="Could not decode image.") from None
 
 
 NO_FACE_DETAIL = "No face found. DeepTrace only scores faces, so this file was not scored."
 
 
-def find_faces(image: PILImage.Image, max_faces: int, face_detect: bool = True) -> Tuple[list, list]:
+def find_faces(image: PILImage.Image, max_faces: int, face_detect: bool = True) -> tuple[list, list]:
     """Detections and aligned crops. Raises 422 if there is no face.
 
     face_detect=False means the caller says the image already is an aligned crop.
@@ -352,6 +365,7 @@ def _run_batched_inference(
     Attention Rollout require individual inputs).
     """
     import torch
+
     from deepfake_recognition.labels import p_fake
     from deepfake_recognition.utils.explainability.router import get_explanation
     from deepfake_recognition.utils.model_factory import supports_gradcam
@@ -806,6 +820,7 @@ async def predict_video_sync(
         raise HTTPException(413, f"Video too large. Max {auth.tier.max_video_mb}MB.")
 
     import tempfile
+
     import cv2
     from PIL import Image
 
@@ -818,8 +833,9 @@ async def predict_video_sync(
         cap = cv2.VideoCapture(tmp_path)
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
         preds = []
-        
+
         import torch
+
         from deepfake_recognition.audio.audio_fusion import fuse_verdicts
         from deepfake_recognition.labels import p_fake
 
@@ -857,7 +873,7 @@ async def predict_video_sync(
         avg_label = "fake" if avg_fake > 0.5 else "real"
 
         # ── Audio analysis ─────────────────────────────────────────────────
-        audio_result: Optional["AudioResult"] = None
+        audio_result: AudioResult | None = None
         if AUDIO_PIPELINE.loaded:
             try:
                 audio_result = AUDIO_PIPELINE.analyse_file(tmp_path)
@@ -969,7 +985,7 @@ async def predict_video_async(
                 dst.write(chunk)
     except Exception as e:
         video_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Upload failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Upload failed: {e}") from e
 
     file_size = video_path.stat().st_size
     if file_size > auth.tier.max_video_mb * 1024 * 1024:
@@ -1117,22 +1133,22 @@ async def reload_model(request: Request, auth: AuthContext = Depends(require_adm
         body = await request.json()
     except Exception:
         body = {}
-        
+
     arch = body.get("architecture")
     ckpt = body.get("checkpoint_path")
-    
+
     if not arch:
         if ckpt and "efficientnet" in ckpt.lower():
             arch = "efficientnet_b0"
         else:
             arch = DEFAULT_MODEL
-            
+
     if arch not in SUPPORTED_ARCHITECTURES:
         raise HTTPException(status_code=400, detail=f"Unknown architecture: '{arch}'")
     ok = _load_arch(arch, ckpt)
     if not ok:
         raise HTTPException(status_code=503, detail=f"Model '{arch}' not loaded. {MODEL_REGISTRY[arch]['error']}")
-        
+
     if arch == DEFAULT_MODEL:
         app.state.predictor = True
 
@@ -1195,7 +1211,7 @@ async def compare_models(
 ):
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(415, f"Unsupported type: {file.content_type}")
-        
+
     contents = await file.read()
     if len(contents) > auth.tier.max_image_mb * 1024 * 1024:
         raise HTTPException(413, f"File too large. Max {auth.tier.max_image_mb}MB.")
@@ -1458,7 +1474,7 @@ async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
                         if ENSEMBLE.strategy == "weighted_average" else None,
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Reload failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Reload failed: {e}") from e
 
 
 # ── System / Health / Config Endpoints ────────────────────────────────────────

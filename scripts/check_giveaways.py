@@ -23,8 +23,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.data.manifest import read_manifest  # noqa: E402
-from deepfake_recognition.labels import FAKE, LABEL_MAP  # noqa: E402
+from deepfake_recognition.data.manifest import read_manifest
+from deepfake_recognition.labels import FAKE, LABEL_MAP
 
 DATASET = "gan140k"
 

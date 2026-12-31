@@ -16,9 +16,8 @@ coloured green (supports fake) or red (contradicts fake).
 """
 from __future__ import annotations
 
-import io
 import time
-from typing import Callable, Tuple, Optional
+from collections.abc import Callable
 
 import numpy as np
 from PIL import Image
@@ -113,7 +112,7 @@ class LimeExplainer:
         image:      Image.Image,
         model_fn:   Callable[[np.ndarray], np.ndarray],
         fake_class_idx: int = FAKE,
-    ) -> Tuple[Image.Image, dict]:
+    ) -> tuple[Image.Image, dict]:
         """
         Run LIME on a single PIL image.
 

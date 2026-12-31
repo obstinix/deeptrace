@@ -4,10 +4,12 @@ tests/test_async_jobs.py
 Unit tests for the Redis job storage backend used by the async Celery tasks.
 Mocks redis connection to verify key schemas, serialization, and pipeline calls.
 """
-import pytest
 import json
 from unittest.mock import MagicMock, patch
+
+import pytest
 import worker.storage as storage
+
 
 @pytest.fixture
 def mock_redis():
@@ -34,7 +36,7 @@ def test_create_job(mock_redis):
 
     # Verify Redis pipeline interactions
     mock_redis.pipeline.assert_called_once()
-    
+
     # Check that set and zadd are called on pipeline
     pipe.set.assert_called_once()
     pipe.zadd.assert_called_once()
@@ -44,7 +46,7 @@ def test_create_job(mock_redis):
     set_args, set_kwargs = pipe.set.call_args
     key = set_args[0]
     data = json.loads(set_args[1])
-    
+
     assert key == f"deeptrace:job:{job_id}:meta"
     assert data["filename"] == "test_video.mp4"
     assert data["model"] == "resnet18"
@@ -67,7 +69,7 @@ def test_set_celery_id(mock_redis):
     storage.set_celery_id(job_id, "celery-uuid-123")
 
     mock_redis.get.assert_called_with(f"deeptrace:job:{job_id}:meta")
-    
+
     # Check that metadata is updated with celery task id
     set_args, set_kwargs = mock_redis.set.call_args
     assert set_args[0] == f"deeptrace:job:{job_id}:meta"
@@ -84,7 +86,7 @@ def test_push_progress(mock_redis):
     mock_redis.lpush.assert_called_once()
     lpush_args = mock_redis.lpush.call_args[0]
     assert lpush_args[0] == f"deeptrace:job:{job_id}:progress"
-    
+
     event_data = json.loads(lpush_args[1])
     assert event_data["stage"] == "extracting_frames"
     assert event_data["pct"] == 20
@@ -93,7 +95,7 @@ def test_push_progress(mock_redis):
 def test_set_result(mock_redis):
     job_id = "test-job-id"
     result = {"verdict": "fake", "confidence": 0.95, "processing_ms": 1200}
-    
+
     meta_json = json.dumps({
         "job_id": job_id,
         "status": "pending",

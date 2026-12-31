@@ -21,7 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.training.trainer import Trainer  # noqa: E402
+from deepfake_recognition.training.trainer import Trainer
 
 
 def main() -> None:

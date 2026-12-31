@@ -28,13 +28,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "training"))
 
-from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.data.manifest import ManifestDataset  # noqa: E402
-from deepfake_recognition.evaluation import compute_metrics, git_state, write_report  # noqa: E402
-from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits  # noqa: E402
-from deepfake_recognition.utils.calibration import TemperatureScaler  # noqa: E402
-from evaluate import predict_logits  # noqa: E402
-from stress_test import CONDITIONS, DamagedLoader  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.data.manifest import ManifestDataset
+from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
+from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
+from deepfake_recognition.utils.calibration import TemperatureScaler
+from evaluate import predict_logits
+from stress_test import CONDITIONS, DamagedLoader
 
 DEFAULT_MANIFEST = "data/manifests/gan140k.csv"
 ONLINE = ("clean", "jpeg_70", "jpeg_50", "jpeg_30", "downscale_half", "downscale_quarter", "blur_sigma_1", "noise_sigma_5")

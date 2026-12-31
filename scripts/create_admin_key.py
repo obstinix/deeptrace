@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from api.auth.keys import init_db, create_key, list_keys
+from api.auth.keys import create_key, init_db, list_keys
 
 
 async def main():
@@ -47,7 +47,7 @@ async def main():
     print(f"  Name:   {result['name']}")
     print(f"  Tier:   {result['tier']}")
     print(f"  Key ID: {result['id']}")
-    print(f"\n  [WARNING] RAW KEY (save this now - not stored):")
+    print("\n  [WARNING] RAW KEY (save this now - not stored):")
     print(f"\n  {result['raw_key']}\n")
     print("-" * 60)
     print(f"\nUsage:\n  curl -H 'X-API-Key: {result['raw_key']}' http://localhost:8000/api/health")

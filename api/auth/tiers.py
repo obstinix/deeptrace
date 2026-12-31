@@ -7,8 +7,8 @@ Edit this file to change tier allowances; no code changes needed elsewhere.
 Tier names: "free" | "pro" | "admin"
 """
 from __future__ import annotations
-from dataclasses import dataclass, field
-from typing import Dict
+
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class Tier:
     max_concurrent_jobs: int        # max queued+running Celery jobs per key
 
 
-TIERS: Dict[str, Tier] = {
+TIERS: dict[str, Tier] = {
     "free": Tier(
         name                = "free",
         requests_per_minute = 10,

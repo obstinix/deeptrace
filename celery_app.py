@@ -6,6 +6,8 @@ Imported by both the FastAPI app (to submit tasks) and the worker
 (to execute them). Must be importable from both contexts.
 """
 import os
+
+
 def sanitize_redis_url(val: str) -> str:
     raw_val = val
     val = (val or "").strip()
@@ -37,7 +39,7 @@ for key in ["CELERY_BROKER_URL", "CELERY_RESULT_BACKEND"]:
     if key in os.environ and not os.environ[key].strip():
         del os.environ[key]
 
-from celery import Celery
+from celery import Celery  # noqa: E402
 
 BROKER_URL  = (os.environ.get("CELERY_BROKER_URL") or "").strip() or "redis://localhost:6379/0"
 RESULT_URL  = (os.environ.get("CELERY_RESULT_BACKEND") or "").strip() or "redis://localhost:6379/1"

@@ -15,8 +15,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
-from deepfake_recognition.preprocess import align_matrix, to_input, warp  # noqa: E402
-from deepfake_recognition.utils.face_pipeline import (  # noqa: E402
+from deepfake_recognition.preprocess import align_matrix, to_input, warp
+from deepfake_recognition.utils.face_pipeline import (
     FaceDetection,
     Keypoints,
     detection_windows,

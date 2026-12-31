@@ -13,6 +13,7 @@ Usage (from inside a Celery task):
     reporter.update("done",              pct=100, message="Complete")
 """
 from __future__ import annotations
+
 from worker.storage import push_progress, set_status
 
 

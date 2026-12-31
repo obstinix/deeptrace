@@ -17,7 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.data.manifest import read_manifest, write_manifest  # noqa: E402
+from deepfake_recognition.data.manifest import read_manifest, write_manifest
 
 
 def main() -> None:

@@ -14,7 +14,6 @@ Usage:
 import math
 import random
 from pathlib import Path
-from typing import List, Tuple
 
 import cv2
 import numpy as np
@@ -25,7 +24,7 @@ def _draw_simple_face(
     canvas: np.ndarray,
     cx: int, cy: int,
     radius: int,
-    skin_color: Tuple[int, int, int] = (210, 170, 130),
+    skin_color: tuple[int, int, int] = (210, 170, 130),
 ) -> None:
     """Draw a very simple face oval (enough to trigger MediaPipe) on canvas."""
     # Head

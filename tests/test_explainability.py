@@ -6,15 +6,16 @@ Unit tests for LIME & SHAP explainability modules, router, and job cache.
 from __future__ import annotations
 
 import time
-import pytest
+
 import numpy as np
+import pytest
 import torch
 from PIL import Image
 
 from deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
 from deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
+from deepfake_recognition.utils.explainability.router import get_explanation
 from deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
-from deepfake_recognition.utils.explainability.router import get_explanation, supports_gradcam
 
 
 def test_explain_cache_success():

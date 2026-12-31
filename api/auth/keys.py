@@ -36,8 +36,9 @@ import os
 import secrets
 import time
 import uuid
+from datetime import UTC
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import aiosqlite
 import bcrypt
@@ -135,9 +136,9 @@ async def init_db() -> None:
 async def create_key(
     name:       str,
     tier:       str = "free",
-    created_by: Optional[str] = None,
+    created_by: str | None = None,
     notes:      str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Create a new API key. Returns the record including the raw key (shown once).
     """
@@ -169,7 +170,7 @@ async def create_key(
     }
 
 
-async def get_key_by_id(key_id: str) -> Optional[Dict[str, Any]]:
+async def get_key_by_id(key_id: str) -> dict[str, Any] | None:
     async with await _get_db() as db:
         row = await db.execute_fetchone(
             "SELECT * FROM api_keys WHERE id = ?", (key_id,)
@@ -177,7 +178,7 @@ async def get_key_by_id(key_id: str) -> Optional[Dict[str, Any]]:
     return dict(row) if row else None
 
 
-async def list_keys(include_inactive: bool = False) -> List[Dict[str, Any]]:
+async def list_keys(include_inactive: bool = False) -> list[dict[str, Any]]:
     async with await _get_db() as db:
         q   = "SELECT * FROM api_keys" + ("" if include_inactive else " WHERE is_active = 1")
         cur = await db.execute(q + " ORDER BY created_at DESC")
@@ -212,8 +213,8 @@ async def record_usage(
     bytes_in: int = 0,
 ) -> None:
     """Upsert usage stats for today."""
-    from datetime import datetime, timezone
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    from datetime import datetime
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
     async with await _get_db() as db:
         await db.execute(
             """INSERT INTO key_usage (key_id, date, endpoint, requests, bytes_in)
@@ -227,7 +228,7 @@ async def record_usage(
         await db.commit()
 
 
-async def get_usage(key_id: str, days: int = 30) -> List[Dict[str, Any]]:
+async def get_usage(key_id: str, days: int = 30) -> list[dict[str, Any]]:
     async with await _get_db() as db:
         cur = await db.execute(
             """SELECT date, endpoint, requests, bytes_in
@@ -245,7 +246,7 @@ async def get_usage(key_id: str, days: int = 30) -> List[Dict[str, Any]]:
 # Validation (used by middleware)
 # ---------------------------------------------------------------------------
 
-async def validate_raw_key(raw_key: str) -> Optional[Dict[str, Any]]:
+async def validate_raw_key(raw_key: str) -> dict[str, Any] | None:
     """
     Validate a raw API key string. Returns the key record (without hash)
     if valid and active, else None.

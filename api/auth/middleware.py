@@ -16,7 +16,6 @@ Public endpoints (no auth required) are listed in PUBLIC_PATHS.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader
@@ -50,7 +49,7 @@ class AuthContext:
 
 async def require_auth(
     request: Request,
-    raw_key: Optional[str] = Depends(API_KEY_HEADER),
+    raw_key: str | None = Depends(API_KEY_HEADER),
 ) -> AuthContext:
     """
     FastAPI dependency. Validates the API key and checks rate limits.
@@ -121,7 +120,7 @@ async def require_auth(
                 "X-RateLimit-Limit":      str(e.limit),
                 "X-RateLimit-Reset-In":   str(e.reset_in),
             },
-        )
+        ) from None
 
     # Background: update last_seen + usage (non-blocking, fire and forget)
     import asyncio

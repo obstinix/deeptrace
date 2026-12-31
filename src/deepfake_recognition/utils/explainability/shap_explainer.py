@@ -16,9 +16,7 @@ overlaid on the original image.
 """
 from __future__ import annotations
 
-import io
 import time
-from typing import List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -53,7 +51,7 @@ class ShapExplainer:
         n_background:   int           = 50,
         n_evals:        int           = 50,
         fake_class_idx: int           = FAKE,
-        device:         Optional[torch.device] = None,
+        device:         torch.device | None = None,
     ):
         if not _SHAP_AVAILABLE:
             raise ImportError("shap is required: pip install shap")
@@ -65,9 +63,9 @@ class ShapExplainer:
 
         # Background dataset — populated lazily from the first few
         # images seen at runtime, or from a provided sample set
-        self._background: List[Image.Image] = []
+        self._background: list[Image.Image] = []
 
-    def set_background(self, images: List[Image.Image]) -> None:
+    def set_background(self, images: list[Image.Image]) -> None:
         """
         Provide a background dataset. Should be a representative sample
         of real images from the training distribution (not deepfakes).
@@ -106,9 +104,9 @@ class ShapExplainer:
         self,
         image:  Image.Image,
         model:  nn.Module,
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
         image_size: int = 224,
-    ) -> Tuple[Image.Image, dict]:
+    ) -> tuple[Image.Image, dict]:
         """
         Run SHAP GradientExplainer on a single PIL image.
 

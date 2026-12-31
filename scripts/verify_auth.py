@@ -8,14 +8,14 @@ and asserts correct behavior (200, 401, 403, 429).
 import asyncio
 import json
 import sys
-import urllib.request
 import urllib.error
+import urllib.request
 from pathlib import Path
 
 # Add root directory to path to import api
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from api.auth.keys import init_db, create_key, revoke_key
+from api.auth.keys import create_key, init_db, revoke_key
 
 BASE_URL = "http://localhost:8000"
 
@@ -25,7 +25,7 @@ def make_request(path: str, key: str = None, method: str = "GET", data: dict = N
     headers = {}
     if key:
         headers["X-API-Key"] = key
-    
+
     req_data = None
     if data is not None:
         req_data = json.dumps(data).encode("utf-8")
@@ -64,7 +64,6 @@ async def main():
     free_key_info = await create_key(name="verify-free", tier="free", notes="Temp key for verification")
 
     admin_key = admin_key_info["raw_key"]
-    pro_key = pro_key_info["raw_key"]
     free_key = free_key_info["raw_key"]
 
     failures = 0
@@ -152,7 +151,7 @@ async def main():
         else:
             print(f"Unexpected status code {status} at request {i+1}")
             break
-    
+
     if success_count == 10 and throttled:
         print("PASS: Successfully rate limited after 10 requests")
     else:

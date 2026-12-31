@@ -5,16 +5,12 @@ Unit tests for audio deepfake detection pipeline, model, and fusion logic.
 """
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
 import numpy as np
 import torch
-import pytest
 
+from deepfake_recognition.audio.audio_fusion import fuse_verdicts
 from deepfake_recognition.audio.audio_model import AASIST
 from deepfake_recognition.audio.audio_pipeline import AudioPipeline, SegmentResult
-from deepfake_recognition.audio.audio_fusion import fuse_verdicts
 
 
 def test_aasist_architecture():

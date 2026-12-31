@@ -16,7 +16,7 @@ import json
 import math
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -29,7 +29,7 @@ CROP_SIZE: int = PARAMS["crop"]["size"]
 _MEAN = np.array(PARAMS["input"]["mean"], dtype=np.float32)
 _STD = np.array(PARAMS["input"]["std"], dtype=np.float32)
 
-ImageSource = Union[bytes, str, Path, Image.Image]
+ImageSource = bytes | str | Path | Image.Image
 
 
 def load_image(source: ImageSource) -> Image.Image:

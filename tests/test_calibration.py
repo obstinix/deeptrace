@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-import pytest
 import torch
 
 from deepfake_recognition.utils.calibration import (
@@ -65,7 +64,7 @@ def test_temperature_scaler_fit_and_apply():
 
     # Sum of probabilities must be 1.0 per sample
     assert torch.allclose(calibrated_probs.sum(dim=1), torch.ones(len(logits)))
-    
+
     # Argon max should remain unchanged (Temperature scaling preserves ranking)
     raw_preds = logits_tensor.argmax(dim=1)
     cal_preds = calibrated_probs.argmax(dim=1)

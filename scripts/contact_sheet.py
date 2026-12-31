@@ -18,8 +18,8 @@ from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from deepfake_recognition.data.manifest import read_manifest  # noqa: E402
-from deepfake_recognition.labels import FAKE, LABEL_MAP  # noqa: E402
+from deepfake_recognition.data.manifest import read_manifest
+from deepfake_recognition.labels import FAKE, LABEL_MAP
 
 
 def statistics(path: Path) -> dict[str, float]:

@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor, Future
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 
 class ExplainCache:
@@ -30,7 +31,7 @@ class ExplainCache:
 
     def __init__(self, max_workers: int = 2, ttl_seconds: int = 300):
         self._executor   = ThreadPoolExecutor(max_workers=max_workers)
-        self._jobs: Dict[str, dict] = {}
+        self._jobs: dict[str, dict] = {}
         self._ttl        = ttl_seconds
 
     def submit(
@@ -70,7 +71,7 @@ class ExplainCache:
         self._executor.submit(_run)
         return job_id
 
-    def get(self, job_id: str) -> Optional[dict]:
+    def get(self, job_id: str) -> dict | None:
         """
         Get the status/result of a job. Returns None if job_id is unknown.
         Evicts expired completed jobs.

@@ -21,16 +21,23 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: System libraries for MediaPipe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
+
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install -e ".[api,dev]"
+          pip install -r requirements-deploy.txt -r requirements-dev.txt onnx==1.22.0 onnxruntime==1.32.0
+          pip install -e . --no-deps
 
       - name: Lint with ruff
-        run: ruff check src/ api/ training/ tests/
+        run: ruff check src api training tests worker scripts celery_app.py
 
       - name: Run tests
-        run: pytest tests/ -v --tb=short --ignore=tests/test_inference.py
+        run: pytest tests/ -q --tb=short
+
+      - name: Results in README match the reports
+        run: python scripts/summarise_reports.py --check
 
       - name: Type check
         run: mypy src/ api/ --ignore-missing-imports

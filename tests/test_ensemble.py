@@ -7,10 +7,8 @@ Unit tests for EnsembleScorer:
 - model contributions and disagreement metrics
 - serialization (save and load weights)
 """
-import tempfile
 import os
-import numpy as np
-import pytest
+import tempfile
 
 from deepfake_recognition.utils.ensemble import EnsembleScorer, _normalise_weights
 

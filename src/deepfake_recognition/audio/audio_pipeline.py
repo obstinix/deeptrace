@@ -15,18 +15,15 @@ Standalone usage:
 """
 from __future__ import annotations
 
-import io
 import os
 import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 
 try:
     import librosa
@@ -35,13 +32,12 @@ except ImportError:
     _LIBROSA_AVAILABLE = False
 
 try:
-    import soundfile as sf
+    import soundfile as sf  # noqa: F401
     _SF_AVAILABLE = True
 except ImportError:
     _SF_AVAILABLE = False
 
 from deepfake_recognition.audio.audio_model import AASIST
-
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -82,10 +78,10 @@ class AudioResult:
     segments_analysed: int
     spoof_segments:    int
     bonafide_segments: int
-    segment_results:   List[SegmentResult] = field(default_factory=list)
+    segment_results:   list[SegmentResult] = field(default_factory=list)
     inference_time_ms: float = 0.0
     has_audio:         bool  = True
-    error:             Optional[str] = None
+    error:             str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -136,7 +132,7 @@ class AudioPipeline:
     def __init__(
         self,
         checkpoint_path: str = "checkpoints/aasist/best.pth",
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
         aggregate: str = "mean",
     ):
         if not _LIBROSA_AVAILABLE:
@@ -145,7 +141,7 @@ class AudioPipeline:
         self.checkpoint_path = checkpoint_path
         self.device          = device or torch.device("cpu")
         self.aggregate       = aggregate
-        self._model: Optional[AASIST] = None
+        self._model: AASIST | None = None
         self._loaded         = False
 
     # ------------------------------------------------------------------ load
@@ -219,7 +215,7 @@ class AudioPipeline:
         return os.path.exists(output_path) and os.path.getsize(output_path) > 0
 
     @staticmethod
-    def load_audio(path: str, target_sr: int = SAMPLE_RATE) -> Tuple[np.ndarray, float]:
+    def load_audio(path: str, target_sr: int = SAMPLE_RATE) -> tuple[np.ndarray, float]:
         """
         Load an audio file, resample to target_sr Hz, convert to mono.
         Returns (waveform_float32, duration_seconds).
@@ -235,7 +231,7 @@ class AudioPipeline:
         wav: np.ndarray,
         segment_samples: int = SEGMENT_SAMPLES,
         hop_samples:     int = HOP_SAMPLES,
-    ) -> List[Tuple[int, np.ndarray]]:
+    ) -> list[tuple[int, np.ndarray]]:
         """
         Slice a waveform into overlapping fixed-length segments.
         Short clips shorter than segment_samples are zero-padded to length.
@@ -270,8 +266,8 @@ class AudioPipeline:
 
     def _infer_segments(
         self,
-        segments: List[Tuple[int, np.ndarray]],
-    ) -> List[SegmentResult]:
+        segments: list[tuple[int, np.ndarray]],
+    ) -> list[SegmentResult]:
         """
         Run AASIST on a list of waveform segments.
         Batches all segments into a single forward pass.
@@ -307,7 +303,7 @@ class AudioPipeline:
 
     # --------------------------------------------------------------- aggregate
 
-    def _aggregate(self, segment_results: List[SegmentResult]) -> Tuple[str, float, float, float]:
+    def _aggregate(self, segment_results: list[SegmentResult]) -> tuple[str, float, float, float]:
         """
         Combine segment-level predictions into a clip-level verdict.
         Returns (prediction, confidence, mean_spoof_prob, mean_bonafide_prob).

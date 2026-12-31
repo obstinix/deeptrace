@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Literal
 
 import numpy as np
 
@@ -27,7 +27,6 @@ from deepfake_recognition.architectures import SUPPORTED_ARCHITECTURES
 
 try:
     from sklearn.linear_model import LogisticRegression
-    from sklearn.calibration import CalibratedClassifierCV
     from sklearn.preprocessing import StandardScaler as SklearnScaler
     _SKLEARN_AVAILABLE = True
 except ImportError:
@@ -39,7 +38,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 # Equal weights until training/fit_ensemble.py has fitted real ones.
-DEFAULT_WEIGHTS: Dict[str, float] = {arch: 1 / len(SUPPORTED_ARCHITECTURES) for arch in SUPPORTED_ARCHITECTURES}
+DEFAULT_WEIGHTS: dict[str, float] = {arch: 1 / len(SUPPORTED_ARCHITECTURES) for arch in SUPPORTED_ARCHITECTURES}
 
 WEIGHTS_PATH = "checkpoints/ensemble/weights.json"
 
@@ -48,7 +47,7 @@ WEIGHTS_PATH = "checkpoints/ensemble/weights.json"
 # Utility
 # ---------------------------------------------------------------------------
 
-def _normalise_weights(weights: Dict[str, float]) -> Dict[str, float]:
+def _normalise_weights(weights: dict[str, float]) -> dict[str, float]:
     """Normalise weights to sum to 1.0 over present keys."""
     total = sum(weights.values())
     if total <= 0:
@@ -77,19 +76,19 @@ class EnsembleScorer:
     def __init__(
         self,
         strategy:     Literal["weighted_average", "learned"] = "weighted_average",
-        weights:      Optional[Dict[str, float]] = None,
+        weights:      dict[str, float] | None = None,
         weights_path: str = WEIGHTS_PATH,
     ):
         self.strategy     = strategy
         self.weights_path = weights_path
 
         # Meta-classifier state (learned strategy)
-        self._meta_clf:    Optional[object]       = None   # fitted LogisticRegression
-        self._meta_scaler: Optional[object]       = None   # fitted StandardScaler
-        self._feature_order: Optional[List[str]]  = None   # arch order for feature vector
+        self._meta_clf:    object | None       = None   # fitted LogisticRegression
+        self._meta_scaler: object | None       = None   # fitted StandardScaler
+        self._feature_order: list[str] | None  = None   # arch order for feature vector
 
         # Weights state (weighted_average strategy)
-        self._weights: Dict[str, float] = {}
+        self._weights: dict[str, float] = {}
         self._is_fitted = False
 
         if weights is not None:
@@ -145,7 +144,7 @@ class EnsembleScorer:
 
     def score(
         self,
-        member_probs: Dict[str, float],
+        member_probs: dict[str, float],
     ) -> dict:
         """
         Compute the ensemble fake probability from per-model calibrated probabilities.
@@ -176,7 +175,7 @@ class EnsembleScorer:
         else:
             raise ValueError(f"Unknown strategy: '{self.strategy}'")
 
-    def _score_weighted(self, member_probs: Dict[str, float]) -> dict:
+    def _score_weighted(self, member_probs: dict[str, float]) -> dict:
         # Only use architectures present in both member_probs and weights
         present = {k: v for k, v in self._weights.items() if k in member_probs}
         if not present:
@@ -208,7 +207,7 @@ class EnsembleScorer:
             "n_members":            len(effective),
         }
 
-    def _score_learned(self, member_probs: Dict[str, float]) -> dict:
+    def _score_learned(self, member_probs: dict[str, float]) -> dict:
         if self._meta_clf is None or self._feature_order is None:
             raise RuntimeError(
                 "Learned ensemble not fitted. Run training/fit_ensemble.py first."
@@ -253,9 +252,9 @@ class EnsembleScorer:
 
     def fit_weighted(
         self,
-        weights: Dict[str, float],
+        weights: dict[str, float],
         save: bool = True,
-    ) -> "EnsembleScorer":
+    ) -> EnsembleScorer:
         """
         Set fixed weights (weighted_average strategy).
         Weights are normalised to sum to 1.
@@ -271,9 +270,9 @@ class EnsembleScorer:
         self,
         member_probs_matrix: np.ndarray,   # (N, n_models)
         labels:              np.ndarray,   # (N,) int {0, 1}
-        feature_order:       List[str],
+        feature_order:       list[str],
         save: bool = True,
-    ) -> "EnsembleScorer":
+    ) -> EnsembleScorer:
         """
         Fit a logistic regression meta-classifier.
         Called from training/fit_ensemble.py.
@@ -306,7 +305,7 @@ class EnsembleScorer:
 
     # ------------------------------------------------------------------ save
 
-    def save(self, path: Optional[str] = None) -> None:
+    def save(self, path: str | None = None) -> None:
         path = path or self.weights_path
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
@@ -349,6 +348,6 @@ class EnsembleScorer:
         return self._is_fitted
 
     @property
-    def active_weights(self) -> Dict[str, float]:
+    def active_weights(self) -> dict[str, float]:
         """Return the current effective weights (weighted_average only)."""
         return dict(self._weights)

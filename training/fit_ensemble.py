@@ -26,15 +26,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
+from calibrate import DEFAULT_MANIFEST, extract_logits
 from deepfake_recognition.labels import p_fake_from_logits
-from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
 from deepfake_recognition.utils.calibration import TemperatureScaler
 from deepfake_recognition.utils.ensemble import EnsembleScorer
-
-from calibrate import DEFAULT_MANIFEST, extract_logits
-
+from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
 
 # ---------------------------------------------------------------------------
 # Probability extraction

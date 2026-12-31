@@ -11,8 +11,8 @@ Fusion strategies:
   conflict_flag — flag explicitly when visual and audio disagree
 """
 from __future__ import annotations
-from typing import Literal, Optional
 
+from typing import Literal
 
 FusionStrategy = Literal["visual_only", "audio_only", "weighted", "conflict_flag"]
 
@@ -24,8 +24,8 @@ DEFAULT_AUDIO_WEIGHT  = 0.4
 
 
 def fuse_verdicts(
-    visual_fake_prob:    Optional[float],    # P(fake)  from visual model, 0–1
-    audio_spoof_prob:    Optional[float],    # P(spoof) from audio model,  0–1
+    visual_fake_prob:    float | None,    # P(fake)  from visual model, 0–1
+    audio_spoof_prob:    float | None,    # P(spoof) from audio model,  0–1
     strategy:            FusionStrategy = "weighted",
     visual_weight:       float = DEFAULT_VISUAL_WEIGHT,
     audio_weight:        float = DEFAULT_AUDIO_WEIGHT,

@@ -21,12 +21,11 @@ Keys:
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import time
-from typing import Optional, Tuple
 
 import redis
+
 
 def _sanitize_redis_url(val: str) -> str:
     raw_val = val
@@ -139,7 +138,7 @@ def check_and_increment(
         _IN_MEMORY_LIMITS[k_min] = cur_min + 1
         _IN_MEMORY_LIMITS[k_hour] = cur_hour + 1
         _IN_MEMORY_LIMITS[k_day] = cur_day + 1
-        
+
         # Simple cleanup of old keys to avoid memory leak
         cutoff = now - 172800
         for k in list(_IN_MEMORY_LIMITS.keys()):
@@ -177,7 +176,7 @@ def _cache_key(raw_key: str) -> str:
     return f"dt:auth:cache:{h}"
 
 
-def get_cached_key_id(raw_key: str) -> Optional[str]:
+def get_cached_key_id(raw_key: str) -> str | None:
     """Return cached key_id string if auth was recently validated."""
     try:
         return _r().get(_cache_key(raw_key))

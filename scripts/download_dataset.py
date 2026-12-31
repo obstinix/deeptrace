@@ -29,6 +29,7 @@ Kaggle credentials:
 """
 
 from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -38,9 +39,7 @@ import zipfile
 from pathlib import Path
 
 import requests
-from PIL import Image
 from tqdm import tqdm
-
 
 # ─── Kaggle helpers ───────────────────────────────────────────────────────────
 
@@ -296,7 +295,7 @@ def auto_download(output: Path):
             return
         except Exception as e:
             print(f"  Failed: {e}")
-            print(f"  Trying next option...")
+            print("  Trying next option...")
 
     sys.exit("All Kaggle downloads failed. No complete dataset was written.")
 
@@ -347,7 +346,7 @@ def deduplicate_dataset(output: Path):
     print("Checking for duplicate images across splits by file hash...")
     seen_hashes = {}
     duplicates_removed = 0
-    
+
     for split in ["train", "val", "test"]:
         for cls in ["real", "fake"]:
             dir_path = output / split / cls
@@ -387,7 +386,7 @@ def verify_dataset(path: Path):
             if split_total > 0:
                 balance = real_count / split_total
                 print(f"    Balance     : {balance:.1%} real / {1-balance:.1%} fake")
-        
+
         total = overall_real + overall_fake
         print(f"  Overall Total: {total:,}")
         if total == 0:
@@ -425,7 +424,7 @@ def verify_dataset(path: Path):
 
 
 def _print_stats(output: Path, copied: dict):
-    print(f"\nDownload complete!")
+    print("\nDownload complete!")
     print(f"  Real: {copied['real']:,} images")
     print(f"  Fake: {copied['fake']:,} images")
     verify_dataset(output)
@@ -453,7 +452,7 @@ def main():
     p_dfdc = sub.add_parser("dfdc", help="DFDC sample (Kaggle — must join competition first)")
     p_dfdc.add_argument("--output", required=True, type=Path)
 
-    p_setup = sub.add_parser("setup-kaggle", help="Configure Kaggle credentials")
+    sub.add_parser("setup-kaggle", help="Configure Kaggle credentials")
 
     p_verify = sub.add_parser("verify", help="Verify a dataset directory")
     p_verify.add_argument("--path", required=True, type=Path)

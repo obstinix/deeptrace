@@ -29,10 +29,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.checkpoint import file_sha256  # noqa: E402
-from deepfake_recognition.data.manifest import Row, read_manifest, write_manifest  # noqa: E402
-from deepfake_recognition.labels import CLASS_NAMES, FAKE, LABEL_MAP, REAL  # noqa: E402
-from deepfake_recognition.preprocess import PARAMS, load_image, save_crop  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256
+from deepfake_recognition.data.manifest import Row, read_manifest, write_manifest
+from deepfake_recognition.labels import CLASS_NAMES, FAKE, LABEL_MAP, REAL
+from deepfake_recognition.preprocess import PARAMS, load_image, save_crop
 
 DATASET = "gan140k"
 SOURCES = {"real": "ffhq", "fake": "stylegan"}

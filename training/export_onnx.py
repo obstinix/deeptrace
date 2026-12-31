@@ -27,11 +27,11 @@ import torch.nn as nn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from deepfake_recognition.checkpoint import file_sha256, load_model  # noqa: E402
-from deepfake_recognition.data.manifest import CropLoader, ManifestDataset  # noqa: E402
-from deepfake_recognition.evaluation import compute_metrics, git_state, write_report  # noqa: E402
-from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits  # noqa: E402
-from deepfake_recognition.preprocess import to_input_batch  # noqa: E402
+from deepfake_recognition.checkpoint import file_sha256, load_model
+from deepfake_recognition.data.manifest import CropLoader, ManifestDataset
+from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
+from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
+from deepfake_recognition.preprocess import to_input_batch
 
 MAX_DROP = 0.005  # balanced accuracy
 

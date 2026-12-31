@@ -17,7 +17,7 @@ import sys
 import time
 import traceback
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # Ensure src is importable in worker process
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -26,16 +26,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from celery import Task
 from celery.exceptions import SoftTimeLimitExceeded
 from celery_app import celery_app
-from worker.storage import set_result, set_error
-from worker.progress import ProgressReporter
 
+from worker.progress import ProgressReporter
+from worker.storage import set_error, set_result
 
 # ---------------------------------------------------------------------------
 # Worker-local model registry
 # Each worker process initialises models once on first use (lazy).
 # ---------------------------------------------------------------------------
 
-_worker_models: Dict[str, Any] = {}
+_worker_models: dict[str, Any] = {}
 _worker_audio_pipeline          = None
 _worker_ensemble_scorer         = None
 
@@ -45,9 +45,10 @@ def _get_model(arch: str):
     global _worker_models
     if arch not in _worker_models:
         import torch
+
         from deepfake_recognition.checkpoint import load_model
-        from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
         from deepfake_recognition.utils.calibration import TemperatureScaler
+        from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
 
         ckpt_path = SUPPORTED_ARCHITECTURES.get(arch)
         if not ckpt_path:
@@ -101,7 +102,7 @@ def _extract_frames(
     sample_every_n_sec: float,
     max_frames:         int,
     reporter:           ProgressReporter,
-) -> List[Any]:
+) -> list[Any]:
     """
     Extract frames from a video file using OpenCV.
     Returns a list of PIL Images.
@@ -154,7 +155,7 @@ class NoFaceFound(RuntimeError):
     """None of the sampled frames shows a face. Trying again would not help."""
 
 
-def _crop_faces(frames: List[Any], reporter: ProgressReporter) -> List[Any]:
+def _crop_faces(frames: list[Any], reporter: ProgressReporter) -> list[Any]:
     """The largest face of every frame that has one, as aligned crops."""
     from deepfake_recognition.utils.face_pipeline import FacePipeline
 
@@ -178,12 +179,13 @@ def _crop_faces(frames: List[Any], reporter: ProgressReporter) -> List[Any]:
 
 
 def _run_visual_inference(
-    crops:    List[Any],
+    crops:    list[Any],
     arch:     str,
     reporter: ProgressReporter,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Score aligned face crops and average their logits into one video score."""
     import torch
+
     from deepfake_recognition.labels import p_fake
     from deepfake_recognition.preprocess import to_tensor
 
@@ -272,7 +274,7 @@ def analyse_video(
     max_frames:         int    = 120,
     fusion_strategy:    str    = "weighted",
     run_ensemble:       bool   = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Celery task: full multimodal video analysis.
 
@@ -309,8 +311,8 @@ def analyse_video(
         visual = _run_visual_inference(crops, model, reporter)
 
         # ── Ensemble: run all other loaded models ─────────────────────────
-        member_probs: Dict[str, float] = {model: visual["fake_prob"]}
-        ensemble_result: Dict = {}
+        member_probs: dict[str, float] = {model: visual["fake_prob"]}
+        ensemble_result: dict = {}
 
         if run_ensemble:
             from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES
@@ -343,8 +345,8 @@ def analyse_video(
         # ── Audio analysis ────────────────────────────────────────────────
         reporter.update("audio_analysis", pct=75,
                         message="Running audio analysis…")
-        audio_result_dict: Dict = {"has_audio": False, "error": "Not run"}
-        audio_spoof_prob: Optional[float] = None
+        audio_result_dict: dict = {"has_audio": False, "error": "Not run"}
+        audio_spoof_prob: float | None = None
 
         try:
             pipeline     = _get_audio_pipeline()
@@ -437,4 +439,4 @@ def analyse_video(
         except OSError:
             pass
         # Retry up to max_retries for transient errors
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc

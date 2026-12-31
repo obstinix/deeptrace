@@ -11,8 +11,8 @@ Supported verdict strategies:
 """
 from __future__ import annotations
 
-from typing import Dict, List, Literal, Optional
 import math
+from typing import Literal
 
 VerdictStrategy = Literal["any_fake", "majority", "weighted", "confident"]
 
@@ -43,7 +43,7 @@ def normalise_face_result(raw: dict, include_crop: bool, include_explainability:
 # ---------------------------------------------------------------------------
 
 def aggregate_verdict(
-    face_results: List[dict],
+    face_results: list[dict],
     strategy: VerdictStrategy = "any_fake",
     confidence_threshold: float = 0.70,
 ) -> dict:
@@ -146,10 +146,10 @@ def aggregate_verdict(
 # ---------------------------------------------------------------------------
 
 def build_spatial_index(
-    face_results: List[dict],
+    face_results: list[dict],
     image_width: int,
     image_height: int,
-) -> List[dict]:
+) -> list[dict]:
     """
     Produce normalised bounding box coordinates (0–1) for each face,
     plus a size category tag used by the UI to decide label font size.
@@ -197,9 +197,9 @@ def build_spatial_index(
 # ---------------------------------------------------------------------------
 
 def build_group_response(
-    face_results: List[dict],
+    face_results: list[dict],
     detections: list,               # List[FaceDetection] from face_pipeline
-    annotated_b64: Optional[str],
+    annotated_b64: str | None,
     arch: str,
     image_width: int,
     image_height: int,
