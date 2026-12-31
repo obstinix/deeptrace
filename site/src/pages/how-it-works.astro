@@ -1,0 +1,120 @@
+---
+import Base from "../layouts/Base.astro";
+import pipeline from "../data/pipeline.json";
+import { params } from "../lib/preprocess";
+import manifest from "../../public/models/manifest.json";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const [x1, y1, x2, y2] = pipeline.box;
+const [lx, ly, rx, ry] = pipeline.eyes;
+const calibrated = 1 / (1 + Math.exp((pipeline.logits[0] - pipeline.logits[1]) / manifest.temperature));
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const limits = manifest.thresholds as { real_below: number; fake_above: number } | null;
+const outcome = !limits ? null : calibrated >= limits.fake_above ? "likely fake" : calibrated < limits.real_below ? "likely real" : "inconclusive";
+---
+<Base title="How it works: DeepTrace" description="Follow one picture through DeepTrace, step by step, with the model's real intermediate results.">
+  <article>
+    <header>
+      <h1>One picture, six steps</h1>
+      <p>Everything below is a real result of the model on this website. The picture is a drawing, so that nobody's face is used without asking.</p>
+    </header>
+    <ol>
+      <li>
+        <figure>
+          <svg viewBox={`0 0 ${pipeline.width} ${pipeline.height}`} role="img" aria-label="The photo with a box around the face and a dot on each eye">
+            <image href={`${base}how/photo.png`} width={pipeline.width} height={pipeline.height} />
+            <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} />
+            <circle cx={lx} cy={ly} r="9" /><circle cx={rx} cy={ry} r="9" />
+          </svg>
+        </figure>
+        <div>
+          <h2>Find the face</h2>
+          <p>A small detector looks for faces, first in the whole picture and then in overlapping parts of it, so that small faces are not missed. It is {pct(pipeline.confidence)} sure about this one. If there is no face, DeepTrace stops here and says so.</p>
+        </div>
+      </li>
+      <li>
+        <figure><img src={`${base}how/crop.png`} width="320" height="320" alt="The face, cut out and turned upright" loading="lazy" /></figure>
+        <div>
+          <h2>Line it up</h2>
+          <p>The picture is turned and scaled until the eyes sit at the same two places in every crop. That leaves {params.crop.size} by {params.crop.size} pixels with the hairline and jaw in view, where edited faces often show a seam.</p>
+        </div>
+      </li>
+      <li>
+        <figure><img src={`${base}how/early.png`} width="702" height="230" alt="Twelve grey maps in which edges and textures of the face stand out" loading="lazy" /></figure>
+        <div>
+          <h2>Look for simple patterns</h2>
+          <p>The first layers of the network react to edges and fine texture. These are 12 of its {pipeline.channels.early[0]} maps at this stage. Bright means a strong reaction.</p>
+        </div>
+      </li>
+      <li>
+        <figure><img src={`${base}how/middle.png`} width="702" height="230" alt="Twelve coarser grey maps that react to larger parts of the face" loading="lazy" /></figure>
+        <div>
+          <h2>Combine them</h2>
+          <p>Deeper layers see larger areas and combinations that are hard to name. The maps shrink to {pipeline.channels.middle[1]} by {pipeline.channels.middle[2]} here, and to {pipeline.last[1]} by {pipeline.last[2]} at the end.</p>
+        </div>
+      </li>
+      <li>
+        <figure><img src={`${base}how/heat.png`} width="320" height="320" alt="The face in grey, with red where the model saw signs of a fake and dark where it saw signs of a real photo" loading="lazy" /></figure>
+        <div>
+          <h2>Weigh every region</h2>
+          <p>Each of the {pipeline.last[1] * pipeline.last[2]} regions pushes the score one way or the other: red towards fake, dark towards real. The score is the average of these pushes, so this map is the calculation itself and not a guess made afterwards.</p>
+        </div>
+      </li>
+      <li>
+        <figure class="score">
+          <p>{pct(calibrated)}</p>
+          <div class="line">
+            {limits && <i style={`left:${limits.real_below * 100}%;right:${100 - limits.fake_above * 100}%`}></i>}
+            <b style={`left:${calibrated * 100}%`}></b>
+          </div>
+          <div class="ends"><span>real</span><span>fake</span></div>
+        </figure>
+        <div>
+          <h2>Turn it into words</h2>
+          <p>The raw result becomes a score that was corrected on photos with known answers.
+            {limits ? ` Below ${pct(limits.real_below)} the answer is "likely real" and from ${pct(limits.fake_above)} it is "likely fake". Between them DeepTrace says "inconclusive". This drawing comes out as "${outcome}", which means little: the model only learned from photos.` : ""}</p>
+        </div>
+      </li>
+    </ol>
+
+    <section>
+      <h2>Where this happens</h2>
+      <div class="places">
+        <div>
+          <h3>On this website</h3>
+          <p>All six steps run in your browser, on your graphics card if it can and otherwise on the processor. The model is downloaded once, {(manifest.bytes / 1e6).toFixed(1)} MB. Your photo is never sent anywhere.</p>
+        </div>
+        <div>
+          <h3>On your own server</h3>
+          <p>The same steps run in Python behind an HTTP API, with larger models, videos and a job queue. See the <a href="https://github.com/obstinix/deeptrace#quick-start">instructions in the repository</a>.</p>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>What it cannot tell you</h2>
+      <p>A high score is not proof that a picture is fake, and a low one is not proof that it is real. See <a href={`${base}results/`}>how often it is wrong</a>, above all on kinds of fakes it has never seen.</p>
+    </section>
+  </article>
+</Base>
+
+<style>
+  article { padding: clamp(1rem, 3vw, 2.5rem) var(--page) 0; display: grid; gap: clamp(3rem, 6vw, 5rem); }
+  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
+  header p { max-width: 58ch; font-size: 1.1875rem; margin-top: 1.2rem; }
+  ol { counter-reset: step; background: var(--film); color: var(--table); margin-inline: calc(-1 * var(--page)); padding: 1.2rem var(--page); }
+  li { counter-increment: step; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: center; padding-block: clamp(1.5rem, 3vw, 2.6rem); }
+  li h2::before { content: counter(step) " "; color: var(--frame-number); }
+  figure { justify-self: center; width: 100%; max-width: 44rem; }
+  figure img { margin-inline: auto; height: auto; }
+  svg { width: 100%; max-width: 40rem; display: block; margin-inline: auto; }
+  svg rect { fill: none; stroke: var(--pencil); stroke-width: 5; } svg circle { fill: var(--pencil); stroke: #121413; stroke-width: 2.5; }
+  h2 { font-size: 2rem; margin-bottom: 0.7rem; } h3 { font-size: 1.3rem; margin-bottom: 0.4rem; }
+  p { max-width: 58ch; }
+  .score > p { font-size: clamp(4rem, 11vw, 9rem); font-weight: 660; letter-spacing: -0.06em; line-height: 1; }
+  .line { position: relative; height: 26px; border: solid currentColor; border-width: 0 2px 2px; margin-top: 1rem; }
+  .line i { position: absolute; inset-block: 0; background: repeating-linear-gradient(115deg, var(--pencil) 0 3px, transparent 3px 7px); }
+  .line b { position: absolute; bottom: -7px; width: 5px; height: 40px; margin-left: -2.5px; background: currentColor; }
+  .ends { display: flex; justify-content: space-between; padding-top: 0.5rem; }
+  .places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem clamp(2rem, 6vw, 6rem); margin-top: 1rem; }
+  @media (max-width: 760px) { li, .places { grid-template-columns: 1fr; } }
+</style>
