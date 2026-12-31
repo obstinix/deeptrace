@@ -89,7 +89,10 @@ def test_sample_weights_balance_classes_and_sources(tmp_path):
 def test_prepared_datasets_do_not_leak(path):
     rows = read_manifest(path)  # raises LeakageError on any overlap
     by_split = {s: {r.video_id for r in rows if r.split == s} for s in ("train", "val", "test")}
-    assert all(by_split.values())
+    if path.stem == "deepfakeface":  # the unseen set may only ever be a test set
+        assert not by_split["train"] and not by_split["val"]
+    else:
+        assert all(by_split.values())
     assert not by_split["train"] & by_split["val"]
     assert not by_split["train"] & by_split["test"]
     assert not by_split["val"] & by_split["test"]
