@@ -1,0 +1,77 @@
+---
+import { LENSES, NOT_PROOF } from "../../lib/lenses";
+import { to } from "../../lib/site";
+---
+<section class="ways wrap" id="ways" data-waiting>
+  <div class="words">
+    <h2>Five ways to look</h2>
+    <p class="lead">One face, cut into five strips. Each strip looks through a different lens.</p>
+  </div>
+  <div class="strips" style={LENSES.map((_, i) => `--at-${i}: ${i * 20}%`).join("; ")}>
+    <div class="portrait" aria-hidden="true">
+      {LENSES.map(({ id }, i) => (
+        <picture style={`--at: var(--at-${i})`}>
+          <source media="(max-width: 52rem)" srcset={to(`lenses/${id}-tall.webp`)} width="704" height="832" />
+          <img src={to(`lenses/${id}-wide.webp`)} alt="" width="704" height="504" loading="lazy" decoding="async" />
+        </picture>
+      ))}
+      {LENSES.slice(1).map((_, i) => <i style={`--at: var(--at-${i + 1})`}></i>)}
+    </div>
+    <div class="names" role="group" aria-label="Lenses">
+      {LENSES.map(({ id, name }, i) => (
+        <button type="button" data-lens={id} aria-expanded="false" aria-controls="ways-meaning" style={`--at: var(--at-${i})`}><span>{name}</span></button>
+      ))}
+    </div>
+  </div>
+  <div class="below">
+    <div class="meaning" id="ways-meaning" aria-live="polite">
+      {LENSES.map(({ id, meaning }) => <p data-of={id} hidden>{meaning}{id === "frequency" && " Here, every tile shows the pattern of the spot it covers."}</p>)}
+      <p class="soft" data-of="">{NOT_PROOF}</p>
+    </div>
+    <p><a class="own" href="#examine">Try them on your own photo</a></p>
+  </div>
+</section>
+
+<script>
+  import { strips } from "../../scripts/strips";
+  strips(document.getElementById("ways")!);
+</script>
+
+<style>
+  .ways { margin-top: clamp(5rem, 9vw, 8rem); }
+  h2 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); line-height: 1.04; letter-spacing: -0.035em; }
+  .lead { margin-block: 0.875rem 2rem; }
+  .strips { container-type: inline-size; position: relative; --glide: 380ms cubic-bezier(0.3, 0.6, 0.2, 1); }
+  .portrait { position: relative; height: min(71.6cqi, calc(100dvh - 56px - 9rem)); min-height: 18rem; overflow: hidden; background: #161817; cursor: pointer; }
+  .portrait picture { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); transition: clip-path var(--glide); }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+  .portrait i { position: absolute; inset-block: 0; left: 0; width: 100%; border-left: 3px solid var(--paper); margin-left: -1.5px; transform: translateX(var(--at)); transition: transform var(--glide); }
+  .names { position: relative; height: 3.25rem; }
+  .names button { font-size: 0.8125rem; position: absolute; left: 0; top: 0; min-height: 44px; padding: 0.625rem 0.5rem 0.25rem 0; border: 0; background: none; text-align: left; color: var(--soft); white-space: nowrap; transform: translateX(calc(var(--at) / 100% * 100cqi)); transition: transform var(--glide), color var(--quick); }
+  .names span { position: relative; display: inline-block; transform-origin: 0 50%; transition: transform var(--glide); }
+  .names span::after { content: ""; position: absolute; inset: auto 0 -5px; height: 3px; background: var(--pencil); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--glide); }
+  .names button:hover, .names [aria-expanded="true"] { color: var(--ink); }
+  .names [aria-expanded="true"] span { font-weight: 620; }
+  .names [aria-expanded="true"] span::after { transform: none; }
+  .meaning { display: grid; margin-block: 0.75rem 0.5rem; max-width: 46em; }
+  .meaning p { grid-area: 1 / 1; }
+  .meaning p[hidden] { display: block; visibility: hidden; }
+  .own { display: inline-flex; align-items: center; min-height: 44px; }
+
+  @media (min-width: 72rem) {
+    .ways { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); grid-template-rows: auto 1fr; gap: 0 clamp(3rem, 5vw, 5rem); }
+    .strips { grid-area: 1 / 2 / 3; }
+    .words { grid-area: 1 / 1; }
+    .below { grid-area: 2 / 1; align-self: end; padding-bottom: 3.25rem; }
+    .below .meaning p { align-self: end; }
+  }
+  @media (max-width: 52rem) {
+    .portrait { height: auto; aspect-ratio: 704 / 832; max-height: 36rem; width: 100%; }
+    .portrait picture { clip-path: inset(var(--at) 0 0 0); }
+    .portrait i { inset: 0; border: 0; border-top: 3px solid var(--paper); margin: -1.5px 0 0; transform: translateY(var(--at)); }
+    .names { position: absolute; inset: 0; height: auto; }
+    .names button { inset: 0 0 auto; height: 12%; padding: 8px; transform: none; top: var(--at); transition: top var(--glide); display: flex; align-items: start; }
+    .names span, .names [aria-expanded="true"] span { padding: 1px 8px 2px; background: #161817; color: #eceeed; font-size: var(--small); font-weight: 560; }
+    .names span::after { bottom: 0; }
+  }
+</style>
