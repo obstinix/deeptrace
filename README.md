@@ -227,7 +227,7 @@ One laptop with an NVIDIA GeForce RTX 5070 (8 GB). One thing was changed at a ti
 You need an NVIDIA graphics card with 8 GB, about 25 GB of disk space and the two datasets. Start in the project folder with the packages from `requirements.txt` installed.
 
 ```bash
-pip install -U "huggingface_hub[cli]"
+pip install -U huggingface_hub
 hf download TheKernel01/140k-Real-and-Fake-Faces --repo-type dataset --include "data/*.parquet" --local-dir downloads/gan140k
 hf download OpenRL/DeepFakeFace --repo-type dataset --include "*.zip" --local-dir downloads/deepfakeface
 
