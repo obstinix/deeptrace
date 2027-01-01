@@ -224,7 +224,7 @@ One laptop with an NVIDIA GeForce RTX 5070 (8 GB). One thing was changed at a ti
 
 ### Reproduce it
 
-You need an NVIDIA graphics card with 8 GB, about 15 GB of disk space and the two datasets. Start in the project folder with the packages from `requirements.txt` installed.
+You need an NVIDIA graphics card with 8 GB, about 25 GB of disk space and the two datasets. Start in the project folder with the packages from `requirements.txt` installed.
 
 ```bash
 pip install -U "huggingface_hub[cli]"
