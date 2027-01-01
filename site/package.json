@@ -7,7 +7,7 @@
     "dev": "npm run runtime && astro dev",
     "build": "npm run runtime && astro check && astro build",
     "preview": "astro preview",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "e2e": "playwright test"
   },
   "dependencies": {
