@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const fixtures = join(import.meta.dirname, "..", "..", "tests", "fixtures");
-const pages = ["./", "results/", "how-it-works/", "404.html"];
+const pages = ["./", "break-it/", "results/", "how-it-works/", "404.html"];
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every page fits and is accessible, ${colorScheme}`, async ({ browser, baseURL }) => {
@@ -71,4 +72,21 @@ test("the loupe works with the keyboard and needs no model", async ({ page }) =>
   await page.keyboard.press("3");
   await expect(page.getByRole("radio", { name: /Frequency/ })).toBeChecked();
   expect(models).toEqual([]);
+});
+
+test("breaking the detector draws a curve, finds the worst case and exports it", async ({ page }) => {
+  await page.goto("break-it/");
+  await page.getByRole("button", { name: "Use a drawn face" }).click();
+  await expect(page.locator(".lab circle")).toHaveCount(10, { timeout: 90_000 });
+  const first = await page.locator(".lab figcaption b").innerText();
+  await page.locator(".strength input").fill("9");
+  await expect(page.locator(".lab figcaption b")).not.toHaveText(first);
+  await page.getByRole("button", { name: "Find the worst case" }).click();
+  await expect(page.locator(".worst")).toHaveText(/smallest change|Nothing on this page/, { timeout: 90_000 });
+  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save as CSV" }).click()]);
+  const text = readFileSync(await csv.path(), "utf-8").trim().split("\n");
+  expect(text[0]).toBe("damage,level,score,outcome");
+  expect(text).toHaveLength(71);
+  const [png] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PNG" }).click()]);
+  expect(readFileSync(await png.path()).subarray(1, 4).toString()).toBe("PNG");
 });

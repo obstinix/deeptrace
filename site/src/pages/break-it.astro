@@ -1,0 +1,16 @@
+---
+import Break from "../components/Break";
+import Base from "../layouts/Base.astro";
+---
+<Base title="Break the detector: DeepTrace" description="Damage a photo step by step and watch where DeepTrace changes its mind.">
+  <article>
+    <h1>Break the detector</h1>
+    <p>Pictures get compressed, shrunk and cropped as they travel. Damage one yourself and see when DeepTrace changes its mind. A detector that flips easily should not be trusted with that kind of picture.</p>
+    <Break client:load />
+  </article>
+</Base>
+<style>
+  article { padding: clamp(1rem, 3vw, 2.5rem) var(--page) 0; }
+  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
+  p { max-width: 60ch; font-size: 1.1875rem; margin-block: 1.2rem 2rem; }
+</style>
