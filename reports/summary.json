@@ -112,6 +112,62 @@
       },
       "test": null,
       "unseen": null
+    },
+    "vit_b16": {
+      "title": "ViT-B/16",
+      "validation": {
+        "label": "StyleGAN faces, validation",
+        "report": "reports/vit_b16/validation_gan140k.json",
+        "dataset": "gan140k",
+        "split": "val",
+        "counts": {
+          "real": 9990,
+          "fake": 9106
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "45f0be6edd99f741ed74973c46ad4698bd4a228d59f5e734fdc927f5642cc6b3",
+        "balanced_accuracy": 0.99962,
+        "auc": 1.0,
+        "recall": 0.999341,
+        "false_positive_rate": 0.0001,
+        "equal_error_rate": 0.000329,
+        "precision": 0.99989,
+        "f1": 0.999616,
+        "calibration_error": 0.024985,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.999343,
+            0.99989
+          ],
+          "auc": [
+            0.999999,
+            1.0
+          ],
+          "recall": [
+            0.998798,
+            0.999782
+          ],
+          "false_positive_rate": [
+            0.0,
+            0.000303
+          ],
+          "equal_error_rate": [
+            0.0001,
+            0.000653
+          ],
+          "precision": [
+            0.999668,
+            1.0
+          ],
+          "f1": [
+            0.999335,
+            0.999889
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "test": null,
+      "unseen": null
     }
   }
 }
