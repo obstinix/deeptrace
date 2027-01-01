@@ -90,7 +90,7 @@ def own(webhook_id: str, auth: AuthContext) -> None:
 
 @router.post("", status_code=201, summary="Create a webhook", description=(
     "Register an address that receives events about your jobs. The answer contains the signing secret, which is shown only once. "
-    "A key can have up to 10 webhooks and sees only its own."))
+    "A key can have up to 10 webhooks and sees only its own."), openapi_extra=errors.possible("webhook_address_refused", "webhooks_not_configured", "too_many_webhooks"))
 def create_webhook(body: NewWebhook, auth: Caller) -> WebhookWithSecret:
     try:
         store.cipher()
@@ -111,7 +111,7 @@ def list_webhooks(auth: Caller) -> WebhookList:
     return WebhookList(webhooks=[Webhook(**webhook) for webhook in store.list_for(auth.key_id)])
 
 
-@router.delete("/{webhook_id}", summary="Delete a webhook", description="Stops all deliveries, also those that are waiting for another attempt.")
+@router.delete("/{webhook_id}", summary="Delete a webhook", description="Stops all deliveries, also those that are waiting for another attempt.", openapi_extra=errors.possible("webhook_not_found"))
 def delete_webhook(webhook_id: str, auth: Caller) -> DeletedWebhook:
     own(webhook_id, auth)
     store.delete(webhook_id, auth.key_id)
@@ -119,7 +119,7 @@ def delete_webhook(webhook_id: str, auth: Caller) -> DeletedWebhook:
 
 
 @router.post("/{webhook_id}/test", status_code=202, summary="Send a test event", description=(
-    "Queues a signed webhook.test event for this webhook. Look at its deliveries to see how your receiver answered."))
+    "Queues a signed webhook.test event for this webhook. Look at its deliveries to see how your receiver answered."), openapi_extra=errors.possible("webhook_not_found", "conflict"))
 def test_webhook(webhook_id: str, auth: Caller) -> TestDelivery:
     own(webhook_id, auth)
     queued = dispatcher.emit(events.test_event(webhook_id, auth.key_id), only=webhook_id)
@@ -129,7 +129,7 @@ def test_webhook(webhook_id: str, auth: Caller) -> TestDelivery:
 
 
 @router.get("/{webhook_id}/deliveries", summary="List deliveries", description=(
-    "The latest deliveries of one webhook, newest first, with the status and time of every attempt. They are kept for 30 days."))
+    "The latest deliveries of one webhook, newest first, with the status and time of every attempt. They are kept for 30 days."), openapi_extra=errors.possible("webhook_not_found"))
 def list_deliveries(webhook_id: str, auth: Caller,
                     limit: Annotated[int, Query(ge=1, le=100, description="How many deliveries to return.")] = 20) -> DeliveryList:
     own(webhook_id, auth)

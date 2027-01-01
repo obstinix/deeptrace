@@ -292,7 +292,7 @@ def main() -> None:
     problems = missing_cases(recorder.cases)
     if problems:
         raise SystemExit("\n".join(problems))
-    OUT.write_text(json.dumps({"cases": dict(sorted(recorder.cases.items())), "webhooks": webhooks}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps({"cases": dict(sorted(recorder.cases.items())), "webhooks": webhooks}, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: {sum(len(c) for c in recorder.cases.values())} answers from {len(recorder.cases)} endpoints")
 
 

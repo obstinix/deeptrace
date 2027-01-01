@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1 libglib2.0-0 curl && rm -rf /var/lib/apt/lists/*
+    libgl1 libegl1 libgles2 libglib2.0-0 curl && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 user
 ENV HOME=/home/user \
@@ -20,11 +20,8 @@ COPY --chown=user training/configs/ training/configs/
 COPY --chown=user celery_app.py celery_app.py
 COPY --chown=user worker/ worker/
 COPY --chown=user checkpoints/ checkpoints/
-COPY --chown=user start-deploy.sh start-deploy.sh
-COPY --chown=user index.html index.html
-COPY --chown=user webhooks.html webhooks.html
+COPY --chown=user scripts/create_admin_key.py scripts/create_admin_key.py
 
-RUN chmod +x start-deploy.sh && chown user:user start-deploy.sh
 ENV PYTHONPATH=/app/src:/app
 
 USER user
@@ -33,6 +30,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s \
     CMD curl -f http://localhost:8000/api/health || exit 1
 
-CMD ["./start-deploy.sh"]
-
-
+CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

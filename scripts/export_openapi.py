@@ -26,6 +26,7 @@ def main() -> None:
         os.environ.update(DEEPTRACE_DB_PATH=f"{folder}/keys.db", METRICS_DB_PATH=f"{folder}/metrics.db", DEEPTRACE_UPLOAD_DIR=f"{folder}/jobs")
         from api.auth.middleware import require_admin, require_auth
         from api.auth.tiers import TIERS
+        from api.errors import CODES, possible
         from api.main import app
 
         spec = app.openapi()
@@ -45,8 +46,17 @@ def main() -> None:
                 operation = spec["paths"].get(route.path, {}).get(method.lower())
                 if operation is not None:
                     operation["x-access"] = access
+                    always = ["server_error"]
+                    if access != "public":
+                        always += ["unauthorized", "rate_limited"]
+                    if access not in ("public", "any key"):
+                        always.append("forbidden")
+                    if operation.get("parameters") or operation.get("requestBody"):
+                        always.append("invalid_request")
+                    operation["x-errors"] = possible(*always, *operation.get("x-errors", []))["x-errors"]
+        spec["x-error-codes"] = {code: {"status": status, "meaning": meaning} for code, (status, meaning) in CODES.items()}
         spec["x-tiers"] = {name: asdict(tier) for name, tier in TIERS.items()}
-    text = json.dumps(spec, indent=1, sort_keys=True) + "\n"
+    text = json.dumps(spec, indent=1) + "\n"
     if args.check:
         if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
             sys.exit("site/src/data/openapi.json does not match the API. Run scripts/export_openapi.py")

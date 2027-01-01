@@ -1,82 +1,65 @@
-services:
+x-app: &app
+  build: .
+  image: deeptrace
+  restart: unless-stopped
+  volumes:
+    - data:/home/user/data
+    - ./checkpoints:/app/checkpoints:ro
+  depends_on:
+    redis:
+      condition: service_healthy
 
-  # ── Redis — message broker + result backend ───────────────────────────────
+x-environment: &environment
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  DEEPTRACE_DB_PATH: /home/user/data/deeptrace.db
+  METRICS_DB_PATH: /home/user/data/metrics.db
+  DEEPTRACE_UPLOAD_DIR: /home/user/data/jobs
+  DEEPTRACE_JOB_TTL: ${DEEPTRACE_JOB_TTL:-86400}
+
+services:
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes   # persistence across restarts
+    command: redis-server --appendonly yes
     restart: unless-stopped
+    volumes:
+      - redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
 
-  # ── Celery worker ─────────────────────────────────────────────────────────
-  celery_worker:
-    build: .
-    command: >
-      celery -A celery_app worker
-        --loglevel=info
-        --concurrency=2
-        --queues=video,default
-        --hostname=worker@%h
-    environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - PYTHONPATH=/app/src:/app
-    volumes:
-      - .:/app
-      - /tmp/deeptrace_jobs:/tmp/deeptrace_jobs   # shared temp dir for video files
-    depends_on:
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # ── Celery Flower — task monitoring dashboard ─────────────────────────────
-  flower:
-    build: .
-    command: >
-      celery -A celery_app flower
-        --port=5555
-        --broker=redis://redis:6379/0
-    ports:
-      - "5555:5555"
-    depends_on:
-      - redis
-      - celery_worker
-    restart: unless-stopped
-
-  # ── FastAPI — the existing API server ─────────────────────────────────────
   api:
-    build: .
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    <<: *app
     ports:
-      - "8000:8000"
+      - "${DEEPTRACE_PORT:-8000}:8000"
     environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - PYTHONPATH=/app/src:/app
-      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8000}
-      - DEEPTRACE_WEBHOOK_KEY=${DEEPTRACE_WEBHOOK_KEY:-}
-      - DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST=${DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST:-0}
-    volumes:
-      - .:/app
-      - /tmp/deeptrace_jobs:/tmp/deeptrace_jobs
-      - ./checkpoints:/app/checkpoints:ro
-    depends_on:
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
+      <<: *environment
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      DEEPTRACE_VIDEO_MAX_MB: ${DEEPTRACE_VIDEO_MAX_MB:-2000}
+      DEEPTRACE_WEBHOOK_KEY: ${DEEPTRACE_WEBHOOK_KEY:-}
+      DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST: ${DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST:-0}
+
+  worker:
+    <<: *app
+    command: celery -A celery_app worker --loglevel=info --concurrency=1 --queues=video,default
+    environment:
+      <<: *environment
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
+      disable: true
+
+  flower:
+    <<: *app
+    command: celery -A celery_app flower --port=5555
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:5555:5555"
+    environment:
+      <<: *environment
+    healthcheck:
+      disable: true
 
 volumes:
-  redis_data:
+  data:
+  redis:

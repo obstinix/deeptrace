@@ -435,7 +435,8 @@ def _run_batched_inference(
 @app.post("/api/predict/image", tags=["Examine"],
           summary='Examine a photo',
           description='Finds every face in the photo, scores each one with one model and adds a heatmap. The most suspicious face decides the result. Answers 422 if there is no face. Send JPEG, PNG or WebP.',
-          response_model=schemas.ImageResult)
+          response_model=schemas.ImageResult,
+          openapi_extra=errors.possible("unsupported_type", "file_too_large", "bad_request", "no_face", "unavailable"))
 @limiter.limit("30/minute")
 async def predict_image(
     request: Request,
@@ -445,7 +446,7 @@ async def predict_image(
         description="Find and align faces first. Set to false only if the image "
                     "already is an aligned DeepTrace face crop."),
     max_faces: int    = Query(default=5, ge=1, le=50,
-        description="The most faces to score, largest first."),
+        description="The most faces to score. The ones found most clearly come first."),
     explain_method: Literal["auto", "grad_cam", "attention_rollout"] = Query(
         default="auto",
         description="How the heatmap is made. auto picks grad_cam for EfficientNet and attention_rollout for the ViT. "
@@ -546,12 +547,13 @@ async def predict_image(
 @app.post("/api/predict/ensemble", tags=["Examine"],
           summary='Examine a photo with all models',
           description='Averages the calibrated scores of every model. On validation this was not clearly better than the ViT alone. Needs a pro or admin key.',
-          response_model=schemas.EnsembleResult)
+          response_model=schemas.EnsembleResult,
+          openapi_extra=errors.possible("file_too_large", "bad_request", "no_face", "unavailable"))
 async def predict_ensemble(
     file:      UploadFile = File(...),
     threshold: float = Query(default=0.5, ge=0, le=1,
         description="Scores from this value up count as fake."),
-    max_faces: int = Query(default=5, ge=1, le=50, description="The most faces to score, largest first."),
+    max_faces: int = Query(default=5, ge=1, le=50, description="The most faces to score. The ones found most clearly come first."),
     auth: AuthContext = Depends(require_feature("can_use_ensemble")),
 ):
     # Decode image
@@ -636,7 +638,8 @@ async def predict_ensemble(
 @app.post("/api/predict/group", tags=["Examine"],
           summary='Examine a group photo',
           description='Scores every face in a photo and combines them by the strategy you choose. Use this for pictures with many people.',
-          response_model=schemas.GroupResult)
+          response_model=schemas.GroupResult,
+          openapi_extra=errors.possible("file_too_large", "bad_request", "no_face", "unavailable"))
 async def predict_group(
     file: UploadFile = File(...),
 
@@ -658,7 +661,7 @@ async def predict_group(
     ),
     max_faces: int = Query(
         default=20, ge=1, le=50,
-        description="The most faces to score, largest first.",
+        description="The most faces to score. The ones found most clearly come first.",
     ),
 
     # Verdict aggregation
@@ -756,7 +759,8 @@ async def predict_group(
 @app.post("/api/predict/video/sync", tags=["Examine"],
           summary='Examine a short video now',
           description='Examines up to 32 frames and answers when it is done. For longer videos use POST /api/predict/video.',
-          response_model=schemas.VideoNow)
+          response_model=schemas.VideoNow,
+          openapi_extra=errors.possible("unsupported_type", "file_too_large", "no_face", "unavailable"))
 @limiter.limit("5/minute")
 async def predict_video_sync(
     request: Request,
@@ -795,6 +799,8 @@ async def predict_video_sync(
     try:
         t0 = time.time()
         cap = cv2.VideoCapture(tmp_path)
+        if not cap.isOpened():
+            raise HTTPException(415, "The file could not be read as a video.")
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
         preds = []
 
@@ -921,7 +927,8 @@ def _refuse_too_many_jobs(auth: AuthContext) -> None:
 @app.post("/api/predict/video", tags=["Examine"],
           summary='Submit a video job',
           description='Stores the video and returns a job id at once. A worker examines one frame every few seconds. Ask GET /api/jobs/{job_id} for the result, or create a webhook. Needs Redis and a worker.',
-          response_model=schemas.VideoAccepted)
+          response_model=schemas.VideoAccepted,
+          openapi_extra=errors.possible("unsupported_type", "file_too_large", "bad_request", "too_many_jobs", "queue_unavailable"))
 async def predict_video_async(
     file:               UploadFile = File(...),
     model:              schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the frames."),
@@ -1011,14 +1018,16 @@ def _own_job(job_id: str, auth: AuthContext) -> dict:
 
 @app.get("/api/jobs/{job_id}", tags=["Video jobs"], summary="Get a video job",
          description="Status, progress and result of a video job that your key submitted. Admins can read every job.",
-         response_model=schemas.Job)
+         response_model=schemas.Job,
+          openapi_extra=errors.possible("job_not_found", "queue_unavailable"))
 def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
     return _own_job(job_id, auth)
 
 
 @app.get("/api/jobs", tags=["Video jobs"], summary="List video jobs",
          description="The latest video jobs that your key submitted, newest first. Admins see the jobs of every key.",
-         response_model=schemas.JobList)
+         response_model=schemas.JobList,
+          openapi_extra=errors.possible("queue_unavailable"))
 def list_jobs(limit: int = Query(default=20, ge=1, le=100, description="How many jobs to return."),
               auth: AuthContext = Depends(require_auth)):
     try:
@@ -1030,7 +1039,8 @@ def list_jobs(limit: int = Query(default=20, ge=1, le=100, description="How many
 @app.post("/api/jobs/{job_id}/cancel", tags=["Video jobs"], summary="Cancel a video job",
           description="Stops a job that is waiting or running. The worker stops at the next step and deletes the video. "
                       "A job that has already ended keeps its status.",
-          response_model=schemas.Cancelled)
+          response_model=schemas.Cancelled,
+          openapi_extra=errors.possible("job_not_found", "queue_unavailable"))
 def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     job = _own_job(job_id, auth)
     if not _job_store.set_cancelled(job_id):
@@ -1078,14 +1088,16 @@ def _load_or_refuse(arch: str, checkpoint: str | None = None) -> dict:
 
 @app.post("/api/model/load", tags=["Models"], summary="Load a model",
           description="Loads a model into memory before its first use, so that the first photo is not slower. Admin keys only.",
-          response_model=schemas.ModelLoaded)
+          response_model=schemas.ModelLoaded,
+          openapi_extra=errors.possible("unavailable"))
 def load_model(body: schemas.ModelRequest, auth: AuthContext = Depends(require_admin)):
     return {"status": "loaded", **_load_or_refuse(body.architecture)}
 
 
 @app.post("/api/model/reload", tags=["Models"], summary="Reload a model",
           description="Reads a model file and its calibration again, for example after training. Admin keys only.",
-          response_model=schemas.ModelLoaded)
+          response_model=schemas.ModelLoaded,
+          openapi_extra=errors.possible("unavailable"))
 def reload_model(body: schemas.ReloadRequest, auth: AuthContext = Depends(require_admin)):
     result = _load_or_refuse(body.architecture, body.checkpoint_path)
     if body.architecture == DEFAULT_MODEL:
@@ -1109,11 +1121,12 @@ def reload_calibration(body: schemas.CalibrationRequest, auth: AuthContext = Dep
 @app.post("/api/compare", tags=["Examine"],
           summary='Compare all models on a photo',
           description='Examines one photo with every model and shows the scores side by side.',
-          response_model=schemas.Comparison)
+          response_model=schemas.Comparison,
+          openapi_extra=errors.possible("unsupported_type", "file_too_large", "bad_request", "no_face"))
 async def compare_models(
     file: UploadFile = File(...),
     face_detect: bool = Query(default=True, description="Find and align faces first."),
-    max_faces: int    = Query(default=3, ge=1, le=50, description="The most faces to score, largest first."),
+    max_faces: int    = Query(default=3, ge=1, le=50, description="The most faces to score. The ones found most clearly come first."),
     auth: AuthContext = Depends(require_auth),
 ):
     if file.content_type not in ALLOWED_IMAGE_TYPES:
@@ -1204,7 +1217,8 @@ AUDIO_MIME_TYPES = {
 @app.post("/api/predict/audio", tags=["Examine"],
           summary='Examine a voice recording',
           description='Needs your own checkpoint: this project has no trained audio model, so the endpoint answers 503 until you install one.',
-          response_model=schemas.AudioAnswer)
+          response_model=schemas.AudioAnswer,
+          openapi_extra=errors.possible("unsupported_type", "audio_unavailable"))
 async def predict_audio(
     file: UploadFile = File(...),
     aggregate: Literal["mean", "majority", "max_spoof"] = Query(
@@ -1261,7 +1275,8 @@ async def predict_audio(
 @app.post("/api/explain", tags=["Explain"],
           summary='Ask for an explanation',
           description='Starts a slow explanation, LIME or SHAP, of the largest face. It returns a job id at once. Needs a pro or admin key.',
-          response_model=schemas.ExplainAccepted)
+          response_model=schemas.ExplainAccepted,
+          openapi_extra=errors.possible("file_too_large", "bad_request", "no_face", "too_many_jobs", "unavailable"))
 async def submit_explain_job(
     file:           UploadFile = File(...),
     model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model to explain."),
@@ -1352,14 +1367,16 @@ def _own_explanation(job_id: str, auth: AuthContext) -> dict:
 
 @app.get("/api/explain/{job_id}", tags=["Explain"], summary="Get an explanation",
          description="Status and result of an explanation that your key asked for. Results are kept for 5 minutes.",
-         response_model=schemas.ExplainJob)
+         response_model=schemas.ExplainJob,
+          openapi_extra=errors.possible("job_not_found"))
 def poll_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     return _own_explanation(job_id, auth)
 
 
 @app.post("/api/explain/{job_id}/cancel", tags=["Explain"], summary="Cancel an explanation",
           description="Cancels an explanation that is waiting or running. The result of a running one is thrown away.",
-          response_model=schemas.Cancelled)
+          response_model=schemas.Cancelled,
+          openapi_extra=errors.possible("job_not_found"))
 def cancel_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     _own_explanation(job_id, auth)
     if EXPLAIN_CACHE.cancel(job_id):
@@ -1370,7 +1387,8 @@ def cancel_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
 @app.post("/api/ensemble/reload", tags=["Models"],
           summary='Reload the ensemble weights',
           description='Reads checkpoints/ensemble/weights.json again. The file only exists if you fitted an ensemble yourself. Admin keys only.',
-          response_model=schemas.EnsembleReloaded)
+          response_model=schemas.EnsembleReloaded,
+          openapi_extra=errors.possible("not_found"))
 async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
     global ENSEMBLE
     path = "checkpoints/ensemble/weights.json"
@@ -1484,7 +1502,8 @@ async def list_api_keys(
 @app.delete("/api/keys/{key_id}", tags=["Keys"],
           summary='Revoke a key',
           description='The key stops working at once. You cannot revoke the key you are using. Admin keys only.',
-          response_model=schemas.KeyRevoked)
+          response_model=schemas.KeyRevoked,
+          openapi_extra=errors.possible("bad_request", "not_found"))
 async def revoke_api_key(
     key_id: str,
     auth:   AuthContext = Depends(require_admin),

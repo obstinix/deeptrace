@@ -1,5 +1,7 @@
 """Every kind of failure answers in the same form, and none gives away server details."""
 import io
+import json
+from pathlib import Path
 
 import api.main as main
 import pytest
@@ -73,3 +75,17 @@ def test_a_crash_does_not_show_its_cause(admin, monkeypatch):
     response = admin.get("/api/metrics")
     error(response, 500, "server_error")
     assert "private" not in response.text
+
+
+def test_every_recorded_error_is_documented():
+    data = Path(__file__).parents[1] / "site" / "src" / "data"
+    spec = json.loads((data / "openapi.json").read_text(encoding="utf-8"))
+    recorded = json.loads((data / "responses.json").read_text(encoding="utf-8"))["cases"]
+    for name, cases in recorded.items():
+        method, path = name.split(" ")
+        documented = spec["paths"][path][method.lower()]["x-errors"]
+        for case in cases:
+            if case["status"] >= 400:
+                code = case["body"]["error"]["code"]
+                assert code in documented, f"{name} can answer {code}"
+                assert spec["x-error-codes"][code]["status"] == case["status"]

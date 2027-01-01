@@ -1,0 +1,11 @@
+*
+!requirements-deploy.txt
+!src
+!api
+!worker
+!celery_app.py
+!training/configs
+!scripts/create_admin_key.py
+!checkpoints
+checkpoints/resnet18
+**/__pycache__
