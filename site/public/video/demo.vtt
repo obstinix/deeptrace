@@ -1,0 +1,40 @@
+WEBVTT
+
+00:00:00.015 --> 00:00:04.694
+DeepTrace examines photos in your browser. They never leave your device.
+
+00:00:04.694 --> 00:00:06.804
+A real photo. The model downloads once, 8 MB. That wait is cut here.
+
+00:00:06.804 --> 00:00:11.354
+Real photo: no traces of StyleGAN found.
+
+00:00:11.354 --> 00:00:14.969
+This person does not exist. StyleGAN made the face, the one kind of fake the model knows.
+
+00:00:14.969 --> 00:00:20.447
+The magnifier shows the pixels.
+
+00:00:20.447 --> 00:00:26.504
+The Model lens is the heatmap: red areas moved the score towards fake.
+
+00:00:26.504 --> 00:00:31.245
+It gets this one wrong. Stable Diffusion XL made this picture, and the model finds nothing.
+
+00:00:31.853 --> 00:00:42.270
+The API runs on your own server. This is a real request to one on this computer.
+
+00:00:42.270 --> 00:00:46.113
+The answer: 200, with the outcome, the score and every face.
+
+00:00:46.703 --> 00:00:50.499
+A video goes to a background worker.
+
+00:00:50.499 --> 00:00:55.062
+When the job ends, the server calls a webhook, and the receiver checks the signature.
+
+00:00:55.640 --> 00:01:01.191
+Measured on two tests: 99.6% right on StyleGAN faces, 49.8% on other kinds of fakes. That is guessing.
+
+00:01:01.191 --> 00:01:04.196
+A result is an estimate, not proof. obstinix.github.io/deeptrace
