@@ -8,7 +8,6 @@
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.5.1-EE4C2C?logo=pytorch&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?logo=fastapi&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-yellow)
 ![Stars](https://img.shields.io/github/stars/obstinix/deeptrace?style=flat)
 ![Last Commit](https://img.shields.io/github/last-commit/obstinix/deeptrace)
 
@@ -531,7 +530,7 @@ deeptrace/
 
 ## License
 
-This project is licensed under the MIT License — see [`LICENSE`](LICENSE) for details.
+There is no licence yet. The MIT text was removed from `LICENSE` in May 2026.
 
 ## Contributing
 
