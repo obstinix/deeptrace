@@ -20,6 +20,7 @@ async def setup_test_db(tmp_path, monkeypatch):
 
     monkeypatch.setattr(key_store, "DB_PATH", str(tmp_path / "keys.db"))
     monkeypatch.setattr(rl, "_r", down)
+    monkeypatch.setattr(rl, "_silent_until", 0.0)
     await key_store.init_db()
 
 
@@ -60,7 +61,7 @@ async def test_rate_limiting_fallback(monkeypatch):
     # Reset in-memory counter state
     rl._IN_MEMORY_LIMITS.clear()
     # The limiter counts per clock minute, so the clock must not move during the test
-    monkeypatch.setattr(rl, "time", SimpleNamespace(time=lambda: 1_000_000.0))
+    monkeypatch.setattr(rl, "time", SimpleNamespace(time=lambda: 1_000_000.0, monotonic=lambda: 0.0))
 
     key_id = "test-client-id"
 
@@ -103,3 +104,20 @@ async def test_tier_resolutions():
     admin_tier = get_tier("admin")
     assert admin_tier.name == "admin"
     assert admin_tier.can_manage_keys is True
+
+
+def test_a_redis_that_is_down_is_not_asked_every_time(monkeypatch):
+    asked = []
+
+    def down():
+        asked.append(1)
+        raise ConnectionError
+
+    monkeypatch.setattr(rl, "_r", down)
+    for _ in range(5):
+        rl.check_and_increment("quiet-key", 100, 1000, 10000)
+        assert rl.get_cached_key_id("dt_x") is None
+    assert len(asked) == 1
+    monkeypatch.setattr(rl, "_silent_until", 0.0)
+    rl.get_cached_key_id("dt_x")
+    assert len(asked) == 2

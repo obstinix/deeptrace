@@ -96,7 +96,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RateLimitExceeded)
     async def too_many(_: Request, exc: RateLimitExceeded) -> JSONResponse:
-        return answer(429, f"Too many requests: {exc.detail}")
+        return answer(429, f"Too many requests: {exc.detail}", {"Retry-After": "60"})
 
     @app.exception_handler(Exception)
     async def crashed(request: Request, exc: Exception) -> JSONResponse:

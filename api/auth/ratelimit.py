@@ -22,17 +22,36 @@ from __future__ import annotations
 
 import hashlib
 import time
+from collections.abc import Callable
+from typing import TypeVar
 
 import redis
 from worker.redis_url import broker_url, with_database
+
+T = TypeVar("T")
 
 REDIS_URL = broker_url()
 
 _AUTH_REDIS_URL = with_database(REDIS_URL, 2)
 
 
+RETRY_REDIS_SECONDS = 15.0
+_silent_until = 0.0
+
+
 def _r() -> redis.Redis:
-    return redis.Redis.from_url(_AUTH_REDIS_URL, decode_responses=True)
+    return redis.Redis.from_url(_AUTH_REDIS_URL, decode_responses=True, socket_connect_timeout=1, socket_timeout=2)
+
+
+def _ask(work: Callable[[redis.Redis], T], otherwise: T) -> T:
+    global _silent_until
+    if time.monotonic() < _silent_until:
+        return otherwise
+    try:
+        return work(_r())
+    except (redis.RedisError, ConnectionError):
+        _silent_until = time.monotonic() + RETRY_REDIS_SECONDS
+        return otherwise
 
 
 # ---------------------------------------------------------------------------
@@ -72,26 +91,10 @@ def check_and_increment(
     k_hour = f"dt:rl:{key_id}:hour:{epoch_hour}"
     k_day  = f"dt:rl:{key_id}:day:{epoch_day}"
 
-    r = None
-    use_redis = False
-    cur_min, cur_hour, cur_day = 0, 0, 0
-
-    try:
-        r    = _r()
-        pipe = r.pipeline()
-        pipe.get(k_min)
-        pipe.get(k_hour)
-        pipe.get(k_day)
-        res = pipe.execute()
-        cur_min  = int(res[0] or 0)
-        cur_hour = int(res[1] or 0)
-        cur_day  = int(res[2] or 0)
-        use_redis = True
-    except Exception:
-        # Fallback to in-memory dict
-        cur_min  = _IN_MEMORY_LIMITS.get(k_min, 0)
-        cur_hour = _IN_MEMORY_LIMITS.get(k_hour, 0)
-        cur_day  = _IN_MEMORY_LIMITS.get(k_day, 0)
+    names = (k_min, k_hour, k_day)
+    counted = _ask(lambda client: [int(value or 0) for value in client.mget(names)], None)
+    use_redis = counted is not None
+    cur_min, cur_hour, cur_day = counted if use_redis else [_IN_MEMORY_LIMITS.get(name, 0) for name in names]
 
     # Check before incrementing
     if cur_min >= requests_per_minute:
@@ -104,16 +107,15 @@ def check_and_increment(
         reset_in = 86400 - int(now % 86400)
         raise RateLimitExceeded("day", requests_per_day, reset_in)
 
-    # Increment atomically
-    if use_redis and r:
-        try:
-            pipe = r.pipeline()
-            pipe.incr(k_min);  pipe.expire(k_min,  120)
-            pipe.incr(k_hour); pipe.expire(k_hour, 7_200)
-            pipe.incr(k_day);  pipe.expire(k_day,  172_800)
-            pipe.execute()
-        except Exception:
-            pass
+    def count(client: redis.Redis) -> None:
+        pipe = client.pipeline()
+        for name, seconds in zip(names, (120, 7_200, 172_800)):
+            pipe.incr(name)
+            pipe.expire(name, seconds)
+        pipe.execute()
+
+    if use_redis:
+        _ask(count, None)
     else:
         # Save in-memory
         _IN_MEMORY_LIMITS[k_min] = cur_min + 1
@@ -158,24 +160,12 @@ def _cache_key(raw_key: str) -> str:
 
 
 def get_cached_key_id(raw_key: str) -> str | None:
-    """Return cached key_id string if auth was recently validated."""
-    try:
-        return _r().get(_cache_key(raw_key))
-    except Exception:
-        return None
+    return _ask(lambda client: client.get(_cache_key(raw_key)), None)
 
 
 def cache_key_id(raw_key: str, key_id: str, ttl: int = 60) -> None:
-    """Cache a validated key_id for `ttl` seconds."""
-    try:
-        _r().set(_cache_key(raw_key), key_id, ex=ttl)
-    except Exception:
-        pass   # cache miss is non-fatal
+    _ask(lambda client: client.set(_cache_key(raw_key), key_id, ex=ttl), None)
 
 
 def invalidate_cached_key(raw_key: str) -> None:
-    """Remove from cache (call on revocation)."""
-    try:
-        _r().delete(_cache_key(raw_key))
-    except Exception:
-        pass
+    _ask(lambda client: client.delete(_cache_key(raw_key)), None)

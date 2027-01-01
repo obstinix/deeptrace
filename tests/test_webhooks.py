@@ -64,6 +64,7 @@ def broker(monkeypatch):
     client = fakeredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(storage, "_r", lambda: client)
     monkeypatch.setattr(ratelimit, "_r", lambda: client)
+    monkeypatch.setattr(ratelimit, "_silent_until", 0.0)
     monkeypatch.setattr(events, "take", lambda found, wait: found.lmove(events.QUEUE, events.IN_PROGRESS, "RIGHT", "LEFT") or time.sleep(0.05))
     return client
 
