@@ -1,0 +1,16 @@
+.examination-notes { display: none; }
+@media print {
+  @page { margin: 16mm; }
+  html:has(.examination-notes) { background: #fff; color: #000; font-size: 10.5pt; }
+  body:has(.examination-notes) > :not(main), body:has(.examination-notes) .bench > :not(.examination-notes) { display: none !important; }
+  body:has(.examination-notes) .bench { display: block; }
+  .examination-notes { display: block; }
+  .examination-notes h1 { font-size: 22pt; margin-bottom: 0.5rem; }
+  .examination-notes h2 { font-size: 13pt; margin-bottom: 0.3rem; }
+  .examination-notes .picture { max-height: 58mm; margin-block: 1rem; }
+  .examination-notes section { display: grid; grid-template-columns: 32mm 32mm 1fr; gap: 4mm; align-items: center; margin-bottom: 4mm; break-inside: avoid; }
+  .examination-notes dl { display: grid; grid-template-columns: 32mm 1fr; gap: 0.3rem 1rem; margin-block: 1rem; padding-block: 0.8rem; border-block: 1pt solid #000; }
+  .examination-notes dt { font-weight: 640; }
+  .examination-notes dd { overflow-wrap: anywhere; }
+  .examination-notes li { list-style: disc; margin-left: 1.2rem; }
+}

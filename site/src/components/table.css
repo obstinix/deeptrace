@@ -39,6 +39,8 @@
 .notes { grid-area: notes; padding: clamp(1.5rem, 2.6vw, 2.4rem) var(--page) 0 0; display: flex; flex-direction: column; gap: 2rem; }
 .notes h2 { font-size: 2.35rem; letter-spacing: -0.035em; }
 .notes button { background: none; border: 2px solid currentColor; padding: 0.55rem 1.1rem; margin-top: 0.8rem; min-height: 44px; }
+.notes .tools { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.notes .tools button { margin: 0; }
 .quiet { color: var(--faint); font-size: 0.9375rem; }
 .working p { font-size: 1.3rem; font-weight: 600; }
 progress { width: 100%; height: 8px; margin-top: 0.6rem; accent-color: var(--pencil); }

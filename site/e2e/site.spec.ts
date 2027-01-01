@@ -79,6 +79,49 @@ for (const length of ["stated", "missing"]) test(`a video becomes a contact shee
   await expect(page.locator(".film")).toBeVisible();
 });
 
+test("two pictures can be compared, by wiping and by difference", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator(".strip img")).toHaveCount(4);
+  await page.getByRole("button", { name: "Compare with another picture" }).click();
+  await expect(page.locator(".stage")).toBeHidden();
+  const line = page.getByRole("slider", { name: /Wipe line/ });
+  await line.focus();
+  await page.keyboard.press("End");
+  await expect(page.locator(".pair")).toHaveAttribute("style", /--line: 100%/);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  await page.getByRole("radio", { name: "Difference" }).check();
+  // The pictures share their landscape, so most of it is dark and the changed part is not
+  const shares = await page.locator(".pair canvas").last().evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    let bright = 0;
+    for (let i = 0; i < data.length; i += 4) bright += Number(data[i] + data[i + 1] + data[i + 2] > 60);
+    return bright / (data.length / 4);
+  });
+  expect(shares).toBeGreaterThan(0.001);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/compare.png` });
+  await page.getByRole("button", { name: "Back to the loupe" }).click();
+  await expect(page.locator(".stage")).toBeVisible();
+});
+
+test("the examination notes print with the scores, the hashes and the warning", async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printed = "yes"; }; });
+  await page.goto("./");
+  await page.setInputFiles("input[type=file]", join(fixtures, "group_2face.jpg"));
+  await page.getByRole("button", { name: "Save notes as PDF" }).click({ timeout: 90_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-printed", "yes");
+  await page.emulateMedia({ media: "print" });
+  const notes = page.locator(".examination-notes");
+  await expect(notes).toBeVisible();
+  await expect(page.locator(".intro")).toBeHidden();
+  await expect(notes).toContainText("not forensic certification");
+  await expect(notes.locator("section")).toHaveCount(2);
+  expect((await notes.innerText()).match(/[0-9a-f]{64}/g)).toHaveLength(2);
+  if (process.env.SHOTS) await page.pdf({ path: `${process.env.SHOTS}/notes.pdf`, format: "A4", printBackground: true });
+  await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+  await expect(notes).toHaveCount(0);
+});
+
 test("a broken video is explained", async ({ page }) => {
   await page.goto("./");
   await page.setInputFiles("input[type=file]", { name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });

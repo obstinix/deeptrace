@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Engine, decode } from "../lib/engine";
 import { fileFacts, type FileFacts } from "../lib/filefacts";
 import { LENSES, NOT_PROOF, errorLevel, type Lens } from "../lib/lenses";
-import type { Analysis, FaceResult, Outcome, Step } from "../lib/protocol";
+import type { Analysis, FaceResult, ModelInfo, Outcome, Step } from "../lib/protocol";
+import Compare from "./Compare";
 import Film, { type Picked } from "./Film";
+import Notes, { facePictures, type NotesData } from "./Notes";
 import { Loupe } from "./loupe";
 import "./table.css";
 
@@ -120,7 +122,9 @@ export default function Table({ reliability }: { reliability: Reliability }) {
   const [message, setMessage] = useState("");
   const [dragging, setDragging] = useState(false);
   const [noLoupe, setNoLoupe] = useState(false);
-  const [thresholds, setThresholds] = useState<{ real_below: number; fake_above: number } | null>(null);
+  const [model, setModel] = useState<ModelInfo>();
+  const [comparing, setComparing] = useState(false);
+  const [notes, setNotes] = useState<NotesData>();
   const engine = useRef<Engine>(undefined);
   const nextId = useRef(1);
   const picker = useRef<HTMLInputElement>(null);
@@ -144,7 +148,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
       const { model } = await engine.current.load({
         onProgress: (loaded, total) => setBusy({ id, text: `Loading the model, ${(loaded / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`, share: loaded / total }),
       });
-      setThresholds(model.thresholds);
+      setModel(model);
       const analysis = await engine.current.analyse(file, { onStep: (step) => setBusy({ id, text: STEPS[step] }) });
       analysis.faces.sort((a, b) => a.face.x1 - b.face.x1); // numbered from left to right
       update(id, { analysis });
@@ -186,7 +190,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
     const canvas = await toCanvas(picture);
     const id = nextId.current++;
     setExhibits((all) => [{ id, name, canvas, thumb: thumbnail(canvas), file: picture, sample: false, analysis }, ...all]);
-    setThresholds((await engine.current!.load()).model.thresholds);
+    setModel((await engine.current!.load()).model);
     setCurrent(id);
     setOnFilm(false);
   }, []);
@@ -313,6 +317,31 @@ export default function Table({ reliability }: { reliability: Reliability }) {
     moveTo(spot.current.tx + by[event.key][0], spot.current.ty + by[event.key][1]);
   };
 
+  const writeNotes = () => {
+    if (!exhibit?.analysis || !model) return;
+    const { name, analysis, facts } = exhibit;
+    const picture = document.createElement("canvas");
+    const scale = Math.min(1, 1200 / Math.max(exhibit.canvas.width, exhibit.canvas.height));
+    picture.width = Math.round(exhibit.canvas.width * scale);
+    picture.height = Math.round(exhibit.canvas.height * scale);
+    picture.getContext("2d")!.drawImage(exhibit.canvas, 0, 0, picture.width, picture.height);
+    setNotes({ name, analysis, facts, model, picture: picture.toDataURL("image/jpeg", 0.88), faces: analysis.faces.map(facePictures), date: new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" }) });
+  };
+  // Print once the notes and their pictures are on the page, then take them away again
+  useEffect(() => {
+    if (!notes) return;
+    let gone = false;
+    const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(".examination-notes img"));
+    void Promise.allSettled(pictures.map((image) => image.decode())).then(() => {
+      if (gone) return;
+      addEventListener("afterprint", () => setNotes(undefined), { once: true });
+      print();
+    });
+    return () => { gone = true; };
+  }, [notes]);
+
+  const others = exhibits.filter((e) => e.id !== current);
+  const alone = !onFilm && !comparing; // one picture with its loupe is showing
   const working = busy && busy.id === current ? busy : undefined;
   const lensInfo = LENSES.find((l) => l.id === lens)!;
   const faces = exhibit?.analysis?.faces ?? [];
@@ -355,7 +384,11 @@ export default function Table({ reliability }: { reliability: Reliability }) {
 
       {film && <div className="film-place" hidden={!onFilm}><Film key={`${film.name} ${film.size} ${film.lastModified}`} file={film} engine={getEngine} onPick={(frame) => void pick(frame)} /></div>}
 
-      <section className="stage" aria-label="The picture" hidden={onFilm}>
+      {comparing && !onFilm && exhibit && others.length > 0 && (
+        <div className="film-place"><Compare key={exhibit.id} first={exhibit} others={others} onClose={() => setComparing(false)} /></div>
+      )}
+
+      <section className="stage" aria-label="The picture" hidden={!alone}>
         <div ref={stage} className="print" style={exhibit && { "--ratio": exhibit.canvas.width / exhibit.canvas.height } as React.CSSProperties} tabIndex={0} role="application" aria-roledescription="loupe"
           aria-label={`${exhibit?.name ?? "Picture"}. Move the loupe with the arrow keys, change its lens with keys 1 to 5.`}
           onPointerMove={point} onPointerDown={point} onKeyDown={nudge}>
@@ -376,7 +409,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         {exhibit?.note && <p className="note">{exhibit.note}</p>}
       </section>
 
-      <aside className="notes" hidden={onFilm}>
+      <aside className="notes" hidden={!alone}>
         <section aria-live="polite">
           {working && (
             <div className="working">
@@ -393,7 +426,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
           )}
           {exhibit?.analysis && !working && (faces.length === 0
             ? <div><h2>No face found</h2><p>DeepTrace only looks at faces, so it has no opinion on this picture. The loupe still works.</p></div>
-            : <ol className="faces">{faces.map((f, i) => <Result key={i} result={f} number={faces.length > 1 ? i + 1 : undefined} thresholds={thresholds} />)}</ol>)}
+            : <ol className="faces">{faces.map((f, i) => <Result key={i} result={f} number={faces.length > 1 ? i + 1 : undefined} thresholds={model?.thresholds ?? null} />)}</ol>)}
           {faces.length > 0 && !working && <Trust reliability={reliability} timings={exhibit!.analysis!.timings} />}
           {exhibit?.sample && !working && !exhibit.analysis && (
             <p className="quiet">This is a test exposure without a face. Add a photo of a person to have it examined.</p>
@@ -412,8 +445,16 @@ export default function Table({ reliability }: { reliability: Reliability }) {
           {noLoupe && <p>The loupe needs WebGL2, which this browser does not offer. Examining photos still works.</p>}
         </fieldset>
 
+        {exhibit && others.length > 0 && !working && (
+          <div className="tools">
+            {faces.length > 0 && <button onClick={writeNotes}>Save notes as PDF</button>}
+            <button onClick={() => setComparing(true)}>Compare with another picture</button>
+          </div>
+        )}
+
         {exhibit?.facts && <Facts facts={exhibit.facts} canvas={exhibit.canvas} analysis={exhibit.analysis} />}
       </aside>
+      {notes && <Notes data={notes} reliability={reliability} />}
     </div>
   );
 }
