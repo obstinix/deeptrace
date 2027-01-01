@@ -1,5 +1,5 @@
 {
-  "checkpoint_sha256": "8b365a4eb0b663fdc5f68c458641c2e5fec2ca74de52f4c7e1b726056d01beea",
+  "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
   "width": 800,
   "height": 600,
   "box": [
@@ -33,8 +33,8 @@
     7
   ],
   "logits": [
-    1.588,
-    -1.57
+    1.126,
+    -1.074
   ],
-  "p_fake": 0.0408
+  "p_fake": 0.0997
 }
