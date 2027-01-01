@@ -297,7 +297,8 @@ for k, v in [("predictor", None), ("request_count", 0), ("error_count", 0), ("to
 
 errors.install(app)
 app.include_router(_webhook_routes)
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"],
+                   expose_headers=["Retry-After", "X-Processing-Time-Ms", *(f"X-RateLimit-{w}-{k}" for w in ("Minute", "Hour", "Day") for k in ("Limit", "Used", "Reset-In"))])
 app.middleware("http")(track_metrics)
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}

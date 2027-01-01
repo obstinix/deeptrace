@@ -1,0 +1,3212 @@
+{
+ "cases": {
+  "DELETE /api/keys/{key_id}": [
+   {
+    "body": {
+     "key_id": "157162be-9e1d-43d2-90c2-7c395b911de2",
+     "status": "revoked"
+    },
+    "duration_ms": 25,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64324",
+     "x-ratelimit-day-used": "70",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3124",
+     "x-ratelimit-hour-used": "70",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "4",
+     "x-ratelimit-minute-used": "70"
+    },
+    "name": "Revoked",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "not_found",
+      "hint": "Check the address and the id. Job results are deleted after a while.",
+      "message": "Key 'unknown' not found"
+     }
+    },
+    "duration_ms": 30,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64324",
+     "x-ratelimit-day-used": "71",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3124",
+     "x-ratelimit-hour-used": "71",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "4",
+     "x-ratelimit-minute-used": "71"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "DELETE /api/webhooks/{webhook_id}": [
+   {
+    "body": {
+     "id": "wh_03cf347b62894fe5ad87f8f3ce7b60a1",
+     "status": "deleted"
+    },
+    "duration_ms": 50,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "64",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "64",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "64"
+    },
+    "name": "Deleted",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "webhook_not_found",
+      "hint": "List your webhooks with GET /api/webhooks.",
+      "message": "This key has no webhook with that id."
+     }
+    },
+    "duration_ms": 48,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "65",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "65",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "65"
+    },
+    "name": "Already gone",
+    "status": 404
+   }
+  ],
+  "GET /": [
+   {
+    "body": {
+     "documentation": "https://obstinix.github.io/deeptrace/docs/",
+     "health": "/api/health",
+     "name": "DeepTrace API",
+     "openapi": "/openapi.json",
+     "reference": "/docs",
+     "version": "0.1.0"
+    },
+    "duration_ms": 10,
+    "headers": {},
+    "name": "Links",
+    "status": 200
+   }
+  ],
+  "GET /api/config": [
+   {
+    "body": {
+     "api_base_url": "",
+     "version": "0.1.0"
+    },
+    "duration_ms": 7,
+    "headers": {},
+    "name": "Settings",
+    "status": 200
+   }
+  ],
+  "GET /api/explain/{job_id}": [
+   {
+    "body": {
+     "completed": 1798783674.2777085,
+     "error": null,
+     "job_id": "60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+     "result": {
+      "explainability": "data:image/png;base64,iVBORw0KGgoAAAAN... (52400 characters)",
+      "explainability_meta": {
+       "inference_time_ms": 1115.1,
+       "method": "lime",
+       "num_samples": 60,
+       "num_superpixels": 13,
+       "positive_only": false,
+       "top_features": [
+        {
+         "superpixel_id": 8,
+         "weight": 0.03568
+        },
+        {
+         "superpixel_id": 7,
+         "weight": 0.03387
+        },
+        {
+         "superpixel_id": 5,
+         "weight": 0.01997
+        },
+        {
+         "superpixel_id": 1,
+         "weight": -0.01924
+        },
+        {
+         "superpixel_id": 6,
+         "weight": 0.01214
+        },
+        {
+         "superpixel_id": 3,
+         "weight": -0.01158
+        },
+        {
+         "superpixel_id": 10,
+         "weight": 0.01153
+        },
+        {
+         "superpixel_id": 11,
+         "weight": 0.01088
+        },
+        {
+         "superpixel_id": 4,
+         "weight": 0.00765
+        },
+        {
+         "superpixel_id": 2,
+         "weight": 0.00687
+        }
+       ],
+       "top_k_features": 10
+      }
+     },
+     "status": "done",
+     "submitted": 1798783673.0564525
+    },
+    "duration_ms": 19,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64326",
+     "x-ratelimit-day-used": "57",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3126",
+     "x-ratelimit-hour-used": "57",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "6",
+     "x-ratelimit-minute-used": "57"
+    },
+    "name": "Finished",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "job_not_found",
+      "hint": "Check the id. Results are deleted after a while.",
+      "message": "This key has no job with that id, or the job is too old."
+     }
+    },
+    "duration_ms": 19,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64326",
+     "x-ratelimit-day-used": "58",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3126",
+     "x-ratelimit-hour-used": "58",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "6",
+     "x-ratelimit-minute-used": "58"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "GET /api/health": [
+   {
+    "body": {
+     "audio_model_loaded": false,
+     "auth_enabled": true,
+     "ensemble_members": [
+      "efficientnet_b0",
+      "efficientnet_b3",
+      "vit_b16"
+     ],
+     "ensemble_strategy": "weighted_average",
+     "explain_queue_pending": 0,
+     "model_loaded": false,
+     "redis_connected": true,
+     "status": "ok",
+     "uptime_seconds": 3,
+     "version": "0.1.0",
+     "video_queue_depth": 0,
+     "webhooks_enabled": true
+    },
+    "duration_ms": 9,
+    "headers": {},
+    "name": "Ready",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "query.model: Input should be 'efficientnet_b0', 'efficientnet_b3' or 'vit_b16'"
+     }
+    },
+    "duration_ms": 11,
+    "headers": {},
+    "name": "Unknown model",
+    "status": 422
+   }
+  ],
+  "GET /api/jobs": [
+   {
+    "body": {
+     "jobs": [
+      {
+       "filename": "two_faces.webm",
+       "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+       "model": "efficientnet_b0",
+       "status": "done",
+       "submitted": 1798783667.3312597
+      }
+     ]
+    },
+    "duration_ms": 27,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "46",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "46",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "46"
+    },
+    "name": "Your jobs",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "query.limit: Input should be less than or equal to 100"
+     }
+    },
+    "duration_ms": 23,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "47",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "47",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "47"
+    },
+    "name": "Limit too high",
+    "status": 422
+   }
+  ],
+  "GET /api/jobs/{job_id}": [
+   {
+    "body": {
+     "celery_id": "41b91f17-9542-4820-b491-15d0b3e9c9fb",
+     "completed": 1798783672.6173809,
+     "file_size": 191769,
+     "filename": "two_faces.webm",
+     "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+     "model": "efficientnet_b0",
+     "progress": [
+      {
+       "data": null,
+       "message": "Finished in 5.2 s",
+       "pct": 100,
+       "stage": "done",
+       "ts": 1798783672.6160586
+      },
+      {
+       "data": {
+        "fake_frames": 0,
+        "frames_analysed": 3,
+        "mean_fake_prob": 0.0646,
+        "real_frames": 3
+       },
+       "message": "Visual: 0/3 frames fake (P=0.065)",
+       "pct": 60,
+       "stage": "visual_inference",
+       "ts": 1798783672.614673
+      },
+      {
+       "data": null,
+       "message": "Visual inference: 3/3 frames",
+       "pct": 20,
+       "stage": "visual_inference",
+       "ts": 1798783672.6129134
+      },
+      {
+       "data": {
+        "frames_with_face": 3
+       },
+       "message": "Found a face in 3/3 frames",
+       "pct": 20,
+       "stage": "finding_faces",
+       "ts": 1798783668.7661457
+      },
+      {
+       "data": {
+        "frames_extracted": 3
+       },
+       "message": "Extracted 3 frames",
+       "pct": 15,
+       "stage": "extracting_frames",
+       "ts": 1798783667.5744188
+      },
+      {
+       "data": {
+        "duration_sec": 3.0,
+        "fps": 8.0
+       },
+       "message": "Extracting frames (3s video, sampling every 1.0s)\u2026",
+       "pct": 5,
+       "stage": "extracting_frames",
+       "ts": 1798783667.522726
+      },
+      {
+       "data": null,
+       "message": "Job started",
+       "pct": 0,
+       "stage": "started",
+       "ts": 1798783667.372402
+      }
+     ],
+     "result": {
+      "architecture": "efficientnet_b0",
+      "audio_result": {
+       "bonafide_prob": null,
+       "bonafide_segments": null,
+       "confidence": null,
+       "duration_sec": null,
+       "error": "Not analysed: no audio checkpoint is installed.",
+       "has_audio": null,
+       "inference_time_ms": null,
+       "prediction": null,
+       "segment_results": null,
+       "segments_analysed": null,
+       "spoof_prob": null,
+       "spoof_segments": null
+      },
+      "confidence": 0.9354,
+      "elapsed_sec": 5.25,
+      "ensemble": {},
+      "error": null,
+      "fusion": {
+       "audio_spoof_prob": null,
+       "confidence": 0.9354,
+       "conflict": false,
+       "conflict_description": null,
+       "strategy": "visual_only",
+       "verdict": "real",
+       "visual_fake_prob": 0.0646
+      },
+      "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+      "member_probs": {
+       "efficientnet_b0": 0.0646
+      },
+      "mode": "video_multimodal_async",
+      "outcome": "likely_real",
+      "p_fake": 0.0646,
+      "prediction": "real",
+      "visual_result": {
+       "fake_frames": 0,
+       "fake_prob": 0.0646,
+       "frames_analysed": 3,
+       "outcome": "likely_real",
+       "per_frame_probs": [
+        0.0679,
+        0.0631,
+        0.0628
+       ],
+       "prediction": "real",
+       "real_frames": 3,
+       "real_prob": 0.9354
+      }
+     },
+     "status": "done",
+     "submitted": 1798783667.3312597
+    },
+    "duration_ms": 26,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "44",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "44",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "44"
+    },
+    "name": "Finished",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "job_not_found",
+      "hint": "Check the id. Results are deleted after a while.",
+      "message": "This key has no job with that id, or the job is too old."
+     }
+    },
+    "duration_ms": 27,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "45",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "45",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "45"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "GET /api/keys": [
+   {
+    "body": {
+     "keys": [
+      {
+       "created_at": 1798783652.9437535,
+       "created_by": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+       "id": "157162be-9e1d-43d2-90c2-7c395b911de2",
+       "is_active": true,
+       "key_prefix": "fb523f25",
+       "last_seen": null,
+       "name": "my app",
+       "notes": "",
+       "tier": "free"
+      },
+      {
+       "created_at": 1798783652.5176458,
+       "created_by": null,
+       "id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+       "is_active": true,
+       "key_prefix": "893c4edf",
+       "last_seen": 1798783652.9795012,
+       "name": "recorder",
+       "notes": "",
+       "tier": "admin"
+      }
+     ],
+     "total": 2
+    },
+    "duration_ms": 13,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64347",
+     "x-ratelimit-day-used": "3",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3147",
+     "x-ratelimit-hour-used": "3",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "27",
+     "x-ratelimit-minute-used": "3"
+    },
+    "name": "All keys",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unauthorized",
+      "hint": "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys.",
+      "message": "Missing API key. Add header: X-API-Key: <your_key>"
+     }
+    },
+    "duration_ms": 8,
+    "headers": {
+     "www-authenticate": "ApiKey"
+    },
+    "name": "No key",
+    "status": 401
+   }
+  ],
+  "GET /api/keys/me/usage": [
+   {
+    "body": {
+     "days": 30,
+     "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+     "name": "recorder",
+     "tier": "admin",
+     "usage": [
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86",
+       "requests": 14
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain/60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+       "requests": 5
+      },
+      {
+       "bytes_in": 115,
+       "date": "2027-01-01",
+       "endpoint": "/api/webhooks",
+       "requests": 3
+      },
+      {
+       "bytes_in": 461479,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/video",
+       "requests": 3
+      },
+      {
+       "bytes_in": 358090,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/image",
+       "requests": 3
+      },
+      {
+       "bytes_in": 50,
+       "date": "2027-01-01",
+       "endpoint": "/api/keys",
+       "requests": 3
+      },
+      {
+       "bytes_in": 383890,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/video/sync",
+       "requests": 2
+      },
+      {
+       "bytes_in": 166000,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/group",
+       "requests": 2
+      },
+      {
+       "bytes_in": 63,
+       "date": "2027-01-01",
+       "endpoint": "/api/model/reload",
+       "requests": 2
+      },
+      {
+       "bytes_in": 63,
+       "date": "2027-01-01",
+       "endpoint": "/api/model/load",
+       "requests": 2
+      },
+      {
+       "bytes_in": 51,
+       "date": "2027-01-01",
+       "endpoint": "/api/model/calibrate",
+       "requests": 2
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs",
+       "requests": 2
+      },
+      {
+       "bytes_in": 155178,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain",
+       "requests": 2
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/ensemble/reload",
+       "requests": 2
+      },
+      {
+       "bytes_in": 166145,
+       "date": "2027-01-01",
+       "endpoint": "/api/compare",
+       "requests": 2
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/webhooks/wh_unknown/test",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/webhooks/wh_unknown/deliveries",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/webhooks/wh_03cf347b62894fe5ad87f8f3ce7b60a1/test",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/webhooks/wh_03cf347b62894fe5ad87f8f3ce7b60a1/deliveries",
+       "requests": 1
+      },
+      {
+       "bytes_in": 77589,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/ensemble",
+       "requests": 1
+      },
+      {
+       "bytes_in": 174,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/audio",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/models",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs/fed4002b-2e31-49e1-b1cd-0e13aeaa614e/cancel",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86/cancel",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs/00000000-0000-0000-0000-000000000000/cancel",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/jobs/00000000-0000-0000-0000-000000000000",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain/53e72ad8-46c5-444d-9109-0197fe914394/cancel",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain/00000000-0000-0000-0000-000000000000/cancel",
+       "requests": 1
+      },
+      {
+       "bytes_in": 0,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain/00000000-0000-0000-0000-000000000000",
+       "requests": 1
+      }
+     ]
+    },
+    "duration_ms": 39,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "66",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "66",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "66"
+    },
+    "name": "Your requests",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "query.days: Input should be less than or equal to 90"
+     }
+    },
+    "duration_ms": 28,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "67",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "67",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "67"
+    },
+    "name": "Too many days",
+    "status": 422
+   },
+   {
+    "body": {
+     "error": {
+      "code": "rate_limited",
+      "hint": "Wait, then try again. The X-RateLimit headers show your limits.",
+      "message": "Rate limit exceeded (minute: 10 req). Resets in 4s."
+     }
+    },
+    "duration_ms": 22,
+    "headers": {
+     "retry-after": "4",
+     "x-ratelimit-limit": "10",
+     "x-ratelimit-reset-in": "4",
+     "x-ratelimit-window": "minute"
+    },
+    "name": "Too many requests",
+    "status": 429
+   }
+  ],
+  "GET /api/keys/{key_id}/usage": [
+   {
+    "body": {
+     "days": 30,
+     "key_id": "157162be-9e1d-43d2-90c2-7c395b911de2",
+     "usage": [
+      {
+       "bytes_in": 77589,
+       "date": "2027-01-01",
+       "endpoint": "/api/predict/ensemble",
+       "requests": 1
+      },
+      {
+       "bytes_in": 19,
+       "date": "2027-01-01",
+       "endpoint": "/api/keys",
+       "requests": 1
+      },
+      {
+       "bytes_in": 77589,
+       "date": "2027-01-01",
+       "endpoint": "/api/explain",
+       "requests": 1
+      }
+     ]
+    },
+    "duration_ms": 33,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "68",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "68",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "68"
+    },
+    "name": "One key",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "forbidden",
+      "hint": "Use a key whose tier includes this, or ask an admin for one.",
+      "message": "Admin access required. Your tier: free"
+     }
+    },
+    "duration_ms": 33,
+    "headers": {
+     "x-ratelimit-day-limit": "500",
+     "x-ratelimit-day-reset-in": "64324",
+     "x-ratelimit-day-used": "4",
+     "x-ratelimit-hour-limit": "100",
+     "x-ratelimit-hour-reset-in": "3124",
+     "x-ratelimit-hour-used": "4",
+     "x-ratelimit-minute-limit": "10",
+     "x-ratelimit-minute-reset-in": "4",
+     "x-ratelimit-minute-used": "4"
+    },
+    "name": "Not an admin",
+    "status": 403
+   }
+  ],
+  "GET /api/metrics": [
+   {
+    "body": {
+     "avg_latency_ms": 220.2,
+     "error_requests": 31,
+     "total_requests": 81
+    },
+    "duration_ms": 31,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64324",
+     "x-ratelimit-day-used": "69",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3124",
+     "x-ratelimit-hour-used": "69",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "4",
+     "x-ratelimit-minute-used": "69"
+    },
+    "name": "Counters",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unauthorized",
+      "hint": "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys.",
+      "message": "Missing API key. Add header: X-API-Key: <your_key>"
+     }
+    },
+    "duration_ms": 18,
+    "headers": {
+     "www-authenticate": "ApiKey"
+    },
+    "name": "No key",
+    "status": 401
+   }
+  ],
+  "GET /api/models": [
+   {
+    "body": {
+     "efficientnet_b0": {
+      "calibrated": true,
+      "checkpoint": "checkpoints/efficientnet_b0/best.pth",
+      "error": null,
+      "explainability_method": "grad_cam",
+      "loaded": true,
+      "params": 4010110,
+      "sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+      "temperature": 0.5647,
+      "thresholds": {
+       "fake_above": 0.6416,
+       "real_below": 0.1686
+      }
+     },
+     "efficientnet_b3": {
+      "calibrated": true,
+      "checkpoint": "checkpoints/efficientnet_b3/best.pth",
+      "error": null,
+      "explainability_method": "grad_cam",
+      "loaded": true,
+      "params": 11484202,
+      "sha256": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb",
+      "temperature": 0.4781,
+      "thresholds": {
+       "fake_above": 0.5,
+       "real_below": 0.1979
+      }
+     },
+     "vit_b16": {
+      "calibrated": true,
+      "checkpoint": "checkpoints/vit_b16/best.pth",
+      "error": null,
+      "explainability_method": "attention_rollout",
+      "loaded": true,
+      "params": 85800194,
+      "sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
+      "temperature": 0.4602,
+      "thresholds": {
+       "fake_above": 0.5,
+       "real_below": 0.0007
+      }
+     }
+    },
+    "duration_ms": 11,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "15",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "15",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "15"
+    },
+    "name": "All models",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unauthorized",
+      "hint": "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys.",
+      "message": "Missing API key. Add header: X-API-Key: <your_key>"
+     }
+    },
+    "duration_ms": 8,
+    "headers": {
+     "www-authenticate": "ApiKey"
+    },
+    "name": "No key",
+    "status": 401
+   }
+  ],
+  "GET /api/webhooks": [
+   {
+    "body": {
+     "webhooks": [
+      {
+       "created_at": 1798783667.2155266,
+       "description": "Job results",
+       "events": [
+        "job.completed",
+        "job.failed",
+        "job.cancelled"
+       ],
+       "id": "wh_03cf347b62894fe5ad87f8f3ce7b60a1",
+       "url": "http://127.0.0.1:40905/hooks/deeptrace"
+      }
+     ]
+    },
+    "duration_ms": 16,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "26",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "26",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "26"
+    },
+    "name": "Your webhooks",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unauthorized",
+      "hint": "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys.",
+      "message": "Missing API key. Add header: X-API-Key: <your_key>"
+     }
+    },
+    "duration_ms": 11,
+    "headers": {
+     "www-authenticate": "ApiKey"
+    },
+    "name": "No key",
+    "status": 401
+   }
+  ],
+  "GET /api/webhooks/{webhook_id}/deliveries": [
+   {
+    "body": {
+     "deliveries": [
+      {
+       "attempts": [
+        {
+         "at": 1798783674.674769,
+         "duration_ms": 2,
+         "error": null,
+         "number": 1,
+         "status_code": 204
+        }
+       ],
+       "created_at": 1798783674.5814838,
+       "event": "job.cancelled",
+       "id": "dlv_8af23329d734494abc7b252a670fc931",
+       "next_attempt_at": null,
+       "status": "delivered"
+      },
+      {
+       "attempts": [
+        {
+         "at": 1798783674.2908874,
+         "duration_ms": 2,
+         "error": null,
+         "number": 1,
+         "status_code": 204
+        }
+       ],
+       "created_at": 1798783674.2777445,
+       "event": "job.completed",
+       "id": "dlv_10bae610b5d84dac86e639920d3e180e",
+       "next_attempt_at": null,
+       "status": "delivered"
+      },
+      {
+       "attempts": [
+        {
+         "at": 1798783672.930613,
+         "duration_ms": 5,
+         "error": null,
+         "number": 1,
+         "status_code": 204
+        }
+       ],
+       "created_at": 1798783672.9005423,
+       "event": "job.cancelled",
+       "id": "dlv_acece62a86f840f998d7d2791128453e",
+       "next_attempt_at": null,
+       "status": "delivered"
+      },
+      {
+       "attempts": [
+        {
+         "at": 1798783672.6307983,
+         "duration_ms": 1,
+         "error": null,
+         "number": 1,
+         "status_code": 204
+        }
+       ],
+       "created_at": 1798783672.6177607,
+       "event": "job.completed",
+       "id": "dlv_f72756b279174bbdbf95844130c10a84",
+       "next_attempt_at": null,
+       "status": "delivered"
+      },
+      {
+       "attempts": [
+        {
+         "at": 1798783667.3091562,
+         "duration_ms": 3,
+         "error": null,
+         "number": 1,
+         "status_code": 204
+        }
+       ],
+       "created_at": 1798783667.2763658,
+       "event": "webhook.test",
+       "id": "dlv_8bcb2d65265446a195bb6ff52758c3fa",
+       "next_attempt_at": null,
+       "status": "delivered"
+      }
+     ]
+    },
+    "duration_ms": 44,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "62",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "62",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "62"
+    },
+    "name": "Every attempt",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "webhook_not_found",
+      "hint": "List your webhooks with GET /api/webhooks.",
+      "message": "This key has no webhook with that id."
+     }
+    },
+    "duration_ms": 31,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64325",
+     "x-ratelimit-day-used": "63",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3125",
+     "x-ratelimit-hour-used": "63",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "5",
+     "x-ratelimit-minute-used": "63"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "POST /api/compare": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "agreement": true,
+     "annotated_image": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (96140 characters)",
+     "consensus": "real",
+     "ensemble": {
+      "disagreement": 0.0363,
+      "ensemble_confidence": 0.9739,
+      "ensemble_fake_prob": 0.0261,
+      "ensemble_verdict": "real",
+      "member_contributions": {
+       "efficientnet_b0": 0.0258,
+       "efficientnet_b3": 0.0001,
+       "vit_b16": 0.0002
+      },
+      "n_members": 3,
+      "strategy": "weighted_average",
+      "weights_used": {
+       "efficientnet_b0": 0.3333,
+       "efficientnet_b3": 0.3333,
+       "vit_b16": 0.3333
+      }
+     },
+     "faces_detected": 2,
+     "mode": "face_detect",
+     "models": {
+      "efficientnet_b0": {
+       "confidence": 0.9357,
+       "error": null,
+       "explainability_method": "grad_cam",
+       "face_results": [
+        {
+         "bbox": {
+          "height": 195,
+          "width": 195,
+          "x1": 501,
+          "x2": 696,
+          "y1": 222,
+          "y2": 417
+         },
+         "confidence": 0.9357,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (9680 characters)",
+         "detection_confidence": 0.7418162226676941,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "grad_cam",
+         "face_idx": 0,
+         "inference_time_ms": 38.79,
+         "keypoints": {
+          "left_eye": [
+           642,
+           267
+          ],
+          "mouth_left": [
+           605,
+           352
+          ],
+          "mouth_right": [
+           605,
+           352
+          ],
+          "nose_tip": [
+           603,
+           303
+          ],
+          "right_eye": [
+           557,
+           271
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0643,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0643,
+          "real": 0.9357
+         }
+        },
+        {
+         "bbox": {
+          "height": 200,
+          "width": 200,
+          "x1": 115,
+          "x2": 315,
+          "y1": 217,
+          "y2": 417
+         },
+         "confidence": 0.9095,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (10056 characters)",
+         "detection_confidence": 0.7198783159255981,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "grad_cam",
+         "face_idx": 1,
+         "inference_time_ms": 38.79,
+         "keypoints": {
+          "left_eye": [
+           257,
+           251
+          ],
+          "mouth_left": [
+           238,
+           343
+          ],
+          "mouth_right": [
+           238,
+           343
+          ],
+          "nose_tip": [
+           229,
+           289
+          ],
+          "right_eye": [
+           170,
+           272
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0905,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0905,
+          "real": 0.9095
+         }
+        }
+       ],
+       "params": 4010110,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0774,
+        "real": 0.9226
+       }
+      },
+      "efficientnet_b3": {
+       "confidence": 0.9997,
+       "error": null,
+       "explainability_method": "grad_cam",
+       "face_results": [
+        {
+         "bbox": {
+          "height": 195,
+          "width": 195,
+          "x1": 501,
+          "x2": 696,
+          "y1": 222,
+          "y2": 417
+         },
+         "confidence": 0.9996,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (9680 characters)",
+         "detection_confidence": 0.7418162226676941,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "grad_cam",
+         "face_idx": 0,
+         "inference_time_ms": 39.53,
+         "keypoints": {
+          "left_eye": [
+           642,
+           267
+          ],
+          "mouth_left": [
+           605,
+           352
+          ],
+          "mouth_right": [
+           605,
+           352
+          ],
+          "nose_tip": [
+           603,
+           303
+          ],
+          "right_eye": [
+           557,
+           271
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0004,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0004,
+          "real": 0.9996
+         }
+        },
+        {
+         "bbox": {
+          "height": 200,
+          "width": 200,
+          "x1": 115,
+          "x2": 315,
+          "y1": 217,
+          "y2": 417
+         },
+         "confidence": 0.9997,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (10056 characters)",
+         "detection_confidence": 0.7198783159255981,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "grad_cam",
+         "face_idx": 1,
+         "inference_time_ms": 39.53,
+         "keypoints": {
+          "left_eye": [
+           257,
+           251
+          ],
+          "mouth_left": [
+           238,
+           343
+          ],
+          "mouth_right": [
+           238,
+           343
+          ],
+          "nose_tip": [
+           229,
+           289
+          ],
+          "right_eye": [
+           170,
+           272
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0003,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0003,
+          "real": 0.9997
+         }
+        }
+       ],
+       "params": 11484202,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0003,
+        "real": 0.9997
+       }
+      },
+      "vit_b16": {
+       "confidence": 0.9994,
+       "error": null,
+       "explainability_method": "attention_rollout",
+       "face_results": [
+        {
+         "bbox": {
+          "height": 195,
+          "width": 195,
+          "x1": 501,
+          "x2": 696,
+          "y1": 222,
+          "y2": 417
+         },
+         "confidence": 0.9994,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (9680 characters)",
+         "detection_confidence": 0.7418162226676941,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "attention_rollout",
+         "face_idx": 0,
+         "inference_time_ms": 83.14,
+         "keypoints": {
+          "left_eye": [
+           642,
+           267
+          ],
+          "mouth_left": [
+           605,
+           352
+          ],
+          "mouth_right": [
+           605,
+           352
+          ],
+          "nose_tip": [
+           603,
+           303
+          ],
+          "right_eye": [
+           557,
+           271
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0006,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0006,
+          "real": 0.9994
+         }
+        },
+        {
+         "bbox": {
+          "height": 200,
+          "width": 200,
+          "x1": 115,
+          "x2": 315,
+          "y1": 217,
+          "y2": 417
+         },
+         "confidence": 0.9994,
+         "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (10056 characters)",
+         "detection_confidence": 0.7198783159255981,
+         "explainability": null,
+         "explainability_meta": {},
+         "explainability_method": "attention_rollout",
+         "face_idx": 1,
+         "inference_time_ms": 83.14,
+         "keypoints": {
+          "left_eye": [
+           257,
+           251
+          ],
+          "mouth_left": [
+           238,
+           343
+          ],
+          "mouth_right": [
+           238,
+           343
+          ],
+          "nose_tip": [
+           229,
+           289
+          ],
+          "right_eye": [
+           170,
+           272
+          ]
+         },
+         "outcome": "likely_real",
+         "p_fake": 0.0006,
+         "prediction": "real",
+         "probabilities": {
+          "fake": 0.0006,
+          "real": 0.9994
+         }
+        }
+       ],
+       "params": 85800194,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0006,
+        "real": 0.9994
+       }
+      }
+     }
+    },
+    "duration_ms": 416,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64335",
+     "x-ratelimit-day-used": "10",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3135",
+     "x-ratelimit-hour-used": "10",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "15",
+     "x-ratelimit-minute-used": "10"
+    },
+    "name": "Side by side",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "no_face",
+      "hint": "Use a picture where a face is clearly visible, seen from the front and not very small.",
+      "message": "No face found. DeepTrace only scores faces, so this file was not scored."
+     }
+    },
+    "duration_ms": 25,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64335",
+     "x-ratelimit-day-used": "11",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3135",
+     "x-ratelimit-hour-used": "11",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "15",
+     "x-ratelimit-minute-used": "11"
+    },
+    "name": "No face",
+    "status": 422
+   }
+  ],
+  "POST /api/ensemble/reload": [
+   {
+    "body": {
+     "error": {
+      "code": "not_found",
+      "hint": "Check the address and the id. Job results are deleted after a while.",
+      "message": "weights.json not found at checkpoints/ensemble/weights.json. Run: python training/fit_ensemble.py"
+     }
+    },
+    "duration_ms": 16,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "22",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "22",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "22"
+    },
+    "name": "No weights file",
+    "status": 404
+   },
+   {
+    "body": {
+     "status": "reloaded",
+     "strategy": "weighted_average",
+     "weights": {
+      "efficientnet_b0": 0.2,
+      "efficientnet_b3": 0.3,
+      "vit_b16": 0.5
+     }
+    },
+    "duration_ms": 11,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "23",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "23",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "23"
+    },
+    "name": "Your own weights",
+    "status": 200
+   }
+  ],
+  "POST /api/explain": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "cancel_url": "/api/explain/60c5d9b6-c73e-46c3-9518-817b1b0e01bc/cancel",
+     "estimated_seconds": 8,
+     "job_id": "60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+     "method": "lime",
+     "model": "efficientnet_b0",
+     "poll_url": "/api/explain/60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+     "status": "pending"
+    },
+    "duration_ms": 64,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64327",
+     "x-ratelimit-day-used": "52",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3127",
+     "x-ratelimit-hour-used": "52",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "7",
+     "x-ratelimit-minute-used": "52"
+    },
+    "name": "Accepted",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "forbidden",
+      "hint": "Use a key whose tier includes this, or ask an admin for one.",
+      "message": "Feature 'can_use_explain' not available on tier 'free'. Upgrade to 'pro' or 'admin'."
+     }
+    },
+    "duration_ms": 27,
+    "headers": {
+     "x-ratelimit-day-limit": "500",
+     "x-ratelimit-day-reset-in": "64327",
+     "x-ratelimit-day-used": "3",
+     "x-ratelimit-hour-limit": "100",
+     "x-ratelimit-hour-reset-in": "3127",
+     "x-ratelimit-hour-used": "3",
+     "x-ratelimit-minute-limit": "10",
+     "x-ratelimit-minute-reset-in": "7",
+     "x-ratelimit-minute-used": "3"
+    },
+    "name": "Free key",
+    "status": 403
+   },
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "cancel_url": "/api/explain/53e72ad8-46c5-444d-9109-0197fe914394/cancel",
+     "estimated_seconds": 18,
+     "job_id": "53e72ad8-46c5-444d-9109-0197fe914394",
+     "method": "shap",
+     "model": "efficientnet_b0",
+     "poll_url": "/api/explain/53e72ad8-46c5-444d-9109-0197fe914394",
+     "status": "pending"
+    },
+    "duration_ms": 92,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64326",
+     "x-ratelimit-day-used": "59",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3126",
+     "x-ratelimit-hour-used": "59",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "6",
+     "x-ratelimit-minute-used": "59"
+    },
+    "name": "SHAP",
+    "status": 200
+   }
+  ],
+  "POST /api/explain/{job_id}/cancel": [
+   {
+    "body": {
+     "job_id": "53e72ad8-46c5-444d-9109-0197fe914394",
+     "message": null,
+     "status": "cancelled"
+    },
+    "duration_ms": 114,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64326",
+     "x-ratelimit-day-used": "60",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3126",
+     "x-ratelimit-hour-used": "60",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "6",
+     "x-ratelimit-minute-used": "60"
+    },
+    "name": "Cancelled",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "job_not_found",
+      "hint": "Check the id. Results are deleted after a while.",
+      "message": "This key has no job with that id, or the job is too old."
+     }
+    },
+    "duration_ms": 41,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64326",
+     "x-ratelimit-day-used": "61",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3126",
+     "x-ratelimit-hour-used": "61",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "6",
+     "x-ratelimit-minute-used": "61"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "POST /api/jobs/{job_id}/cancel": [
+   {
+    "body": {
+     "job_id": "fed4002b-2e31-49e1-b1cd-0e13aeaa614e",
+     "message": null,
+     "status": "cancelled"
+    },
+    "duration_ms": 71,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "49",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "49",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "49"
+    },
+    "name": "Cancelled",
+    "status": 200
+   },
+   {
+    "body": {
+     "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+     "message": "The job had already ended.",
+     "status": "done"
+    },
+    "duration_ms": 27,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "50",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "50",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "50"
+    },
+    "name": "Already over",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "job_not_found",
+      "hint": "Check the id. Results are deleted after a while.",
+      "message": "This key has no job with that id, or the job is too old."
+     }
+    },
+    "duration_ms": 27,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "51",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "51",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "51"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ],
+  "POST /api/keys": [
+   {
+    "body": {
+     "created_at": 1798783652.9437535,
+     "created_by": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+     "id": "157162be-9e1d-43d2-90c2-7c395b911de2",
+     "key_prefix": "fb523f25",
+     "name": "my app",
+     "notes": "",
+     "raw_key": "dt_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tier": "free",
+     "warning": "Save this key now \u2014 it will not be shown again."
+    },
+    "duration_ms": 387,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64348",
+     "x-ratelimit-day-used": "1",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3148",
+     "x-ratelimit-hour-used": "1",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "28",
+     "x-ratelimit-minute-used": "1"
+    },
+    "name": "New key",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "body.name: Field required"
+     }
+    },
+    "duration_ms": 14,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64348",
+     "x-ratelimit-day-used": "2",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3148",
+     "x-ratelimit-hour-used": "2",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "28",
+     "x-ratelimit-minute-used": "2"
+    },
+    "name": "Name missing",
+    "status": 422
+   },
+   {
+    "body": {
+     "error": {
+      "code": "forbidden",
+      "hint": "Use a key whose tier includes this, or ask an admin for one.",
+      "message": "Admin access required. Your tier: free"
+     }
+    },
+    "duration_ms": 192,
+    "headers": {
+     "x-ratelimit-day-limit": "500",
+     "x-ratelimit-day-reset-in": "64347",
+     "x-ratelimit-day-used": "1",
+     "x-ratelimit-hour-limit": "100",
+     "x-ratelimit-hour-reset-in": "3147",
+     "x-ratelimit-hour-used": "1",
+     "x-ratelimit-minute-limit": "10",
+     "x-ratelimit-minute-reset-in": "27",
+     "x-ratelimit-minute-used": "1"
+    },
+    "name": "Not an admin",
+    "status": 403
+   }
+  ],
+  "POST /api/model/calibrate": [
+   {
+    "body": {
+     "architectures": {
+      "efficientnet_b0": {
+       "calibrated": true,
+       "temperature": 0.5647
+      },
+      "efficientnet_b3": {
+       "calibrated": true,
+       "temperature": 0.4781
+      },
+      "vit_b16": {
+       "calibrated": true,
+       "temperature": 0.4602
+      }
+     },
+     "status": "reloaded"
+    },
+    "duration_ms": 100,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "20",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "20",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "20"
+    },
+    "name": "Done",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "body.architecture.literal['efficientnet_b0','efficientnet_b3','vit_b16']: Input should be 'efficientnet_b0', 'efficientnet_b3' or 'vit_b16'; body.architecture.literal['all']: Input should be 'all'"
+     }
+    },
+    "duration_ms": 12,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "21",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "21",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "21"
+    },
+    "name": "Unknown model",
+    "status": 422
+   }
+  ],
+  "POST /api/model/load": [
+   {
+    "body": {
+     "architecture": "efficientnet_b0",
+     "checkpoint": "checkpoints/efficientnet_b0/best.pth",
+     "params": 4010110,
+     "status": "loaded"
+    },
+    "duration_ms": 104,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "16",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "16",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "16"
+    },
+    "name": "Done",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "body.architecture: Input should be 'efficientnet_b0', 'efficientnet_b3' or 'vit_b16'"
+     }
+    },
+    "duration_ms": 22,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "17",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "17",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "17"
+    },
+    "name": "Unknown model",
+    "status": 422
+   }
+  ],
+  "POST /api/model/reload": [
+   {
+    "body": {
+     "architecture": "efficientnet_b0",
+     "checkpoint": "checkpoints/efficientnet_b0/best.pth",
+     "params": 4010110,
+     "status": "reloaded"
+    },
+    "duration_ms": 94,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "18",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "18",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "18"
+    },
+    "name": "Done",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "body.architecture: Input should be 'efficientnet_b0', 'efficientnet_b3' or 'vit_b16'"
+     }
+    },
+    "duration_ms": 34,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "19",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "19",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "19"
+    },
+    "name": "Unknown model",
+    "status": 422
+   }
+  ],
+  "POST /api/predict/audio": [
+   {
+    "body": {
+     "error": {
+      "code": "audio_unavailable",
+      "hint": "Install your own AASIST checkpoint on the server as checkpoints/aasist/best.pth.",
+      "message": "Audio analysis is not available: this project has no trained audio model yet."
+     }
+    },
+    "duration_ms": 14,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "14",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "14",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "14"
+    },
+    "name": "No checkpoint",
+    "status": 503
+   }
+  ],
+  "POST /api/predict/ensemble": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "calibration_applied": true,
+     "confidence": 0.9695,
+     "ensemble": {
+      "confidence": 0.9695,
+      "disagreement": 0.0425,
+      "ensemble_confidence": 0.9695,
+      "ensemble_fake_prob": 0.0305,
+      "ensemble_verdict": "real",
+      "member_contributions": {
+       "efficientnet_b0": 0.0302,
+       "efficientnet_b3": 0.0001,
+       "vit_b16": 0.0002
+      },
+      "n_members": 3,
+      "strategy": "weighted_average",
+      "threshold": 0.5,
+      "verdict": "real",
+      "weights_used": {
+       "efficientnet_b0": 0.3333,
+       "efficientnet_b3": 0.3333,
+       "vit_b16": 0.3333
+      }
+     },
+     "face_results": [
+      {
+       "bbox": {
+        "height": 195,
+        "width": 195,
+        "x1": 501,
+        "x2": 696,
+        "y1": 222,
+        "y2": 417
+       },
+       "face_idx": 0,
+       "fake_prob": 0.0218,
+       "per_model": {
+        "efficientnet_b0": 0.0643,
+        "efficientnet_b3": 0.0004,
+        "vit_b16": 0.0006
+       },
+       "prediction": "real"
+      },
+      {
+       "bbox": {
+        "height": 200,
+        "width": 200,
+        "x1": 115,
+        "x2": 315,
+        "y1": 217,
+        "y2": 417
+       },
+       "face_idx": 1,
+       "fake_prob": 0.0305,
+       "per_model": {
+        "efficientnet_b0": 0.0905,
+        "efficientnet_b3": 0.0003,
+        "vit_b16": 0.0006
+       },
+       "prediction": "real"
+      }
+     ],
+     "faces_detected": 2,
+     "mode": "ensemble",
+     "n_models_loaded": 3,
+     "per_model": {
+      "efficientnet_b0": {
+       "calibrated": true,
+       "fake_prob": 0.0905,
+       "params": 4010110,
+       "real_prob": 0.9095,
+       "temperature": 0.5647,
+       "verdict": "real"
+      },
+      "efficientnet_b3": {
+       "calibrated": true,
+       "fake_prob": 0.0003,
+       "params": 11484202,
+       "real_prob": 0.9997,
+       "temperature": 0.4781,
+       "verdict": "real"
+      },
+      "vit_b16": {
+       "calibrated": true,
+       "fake_prob": 0.0006,
+       "params": 85800194,
+       "real_prob": 0.9994,
+       "temperature": 0.4602,
+       "verdict": "real"
+      }
+     },
+     "prediction": "real",
+     "top_face_idx": 1
+    },
+    "duration_ms": 3518,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64339",
+     "x-ratelimit-day-used": "9",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3139",
+     "x-ratelimit-hour-used": "9",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "19",
+     "x-ratelimit-minute-used": "9"
+    },
+    "name": "All models",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "forbidden",
+      "hint": "Use a key whose tier includes this, or ask an admin for one.",
+      "message": "Feature 'can_use_ensemble' not available on tier 'free'. Upgrade to 'pro' or 'admin'."
+     }
+    },
+    "duration_ms": 17,
+    "headers": {
+     "x-ratelimit-day-limit": "500",
+     "x-ratelimit-day-reset-in": "64335",
+     "x-ratelimit-day-used": "2",
+     "x-ratelimit-hour-limit": "100",
+     "x-ratelimit-hour-reset-in": "3135",
+     "x-ratelimit-hour-used": "2",
+     "x-ratelimit-minute-limit": "10",
+     "x-ratelimit-minute-reset-in": "15",
+     "x-ratelimit-minute-used": "2"
+    },
+    "name": "Free key",
+    "status": 403
+   }
+  ],
+  "POST /api/predict/group": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "aggregate": {
+      "aggregate_confidence": 0.9567,
+      "dissenting_faces": [],
+      "fake_count": 0,
+      "fake_face_indices": [],
+      "real_count": 6,
+      "real_face_indices": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "strategy": "any_fake",
+      "total_faces": 6,
+      "unanimity": true,
+      "verdict": "real"
+     },
+     "annotated_image": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (108288 characters)",
+     "architecture": "efficientnet_b0",
+     "confidence": 0.9567,
+     "face_results": [
+      {
+       "bbox": {
+        "height": 138,
+        "width": 138,
+        "x1": 598,
+        "x2": 736,
+        "y1": 107,
+        "y2": 245
+       },
+       "confidence": 0.9801,
+       "crop_b64": null,
+       "detection_confidence": 0.9084438681602478,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 0,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         704,
+         145
+        ],
+        "mouth_left": [
+         672,
+         201
+        ],
+        "mouth_right": [
+         672,
+         201
+        ],
+        "nose_tip": [
+         676,
+         169
+        ],
+        "right_eye": [
+         644,
+         139
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0199,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0199,
+        "real": 0.9801
+       },
+       "spatial": {
+        "nx1": 0.7475,
+        "nx2": 0.92,
+        "ny1": 0.1783,
+        "ny2": 0.4083,
+        "size_category": "medium"
+       }
+      },
+      {
+       "bbox": {
+        "height": 137,
+        "width": 137,
+        "x1": 329,
+        "x2": 466,
+        "y1": 102,
+        "y2": 239
+       },
+       "confidence": 0.9952,
+       "crop_b64": null,
+       "detection_confidence": 0.9019058346748352,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 1,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         429,
+         140
+        ],
+        "mouth_left": [
+         393,
+         194
+        ],
+        "mouth_right": [
+         393,
+         194
+        ],
+        "nose_tip": [
+         395,
+         162
+        ],
+        "right_eye": [
+         368,
+         134
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0048,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0048,
+        "real": 0.9952
+       },
+       "spatial": {
+        "nx1": 0.4112,
+        "nx2": 0.5825,
+        "ny1": 0.17,
+        "ny2": 0.3983,
+        "size_category": "medium"
+       }
+      },
+      {
+       "bbox": {
+        "height": 143,
+        "width": 143,
+        "x1": 600,
+        "x2": 743,
+        "y1": 402,
+        "y2": 545
+       },
+       "confidence": 0.9256,
+       "crop_b64": null,
+       "detection_confidence": 0.8939392566680908,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 2,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         706,
+         442
+        ],
+        "mouth_left": [
+         678,
+         503
+        ],
+        "mouth_right": [
+         678,
+         503
+        ],
+        "nose_tip": [
+         679,
+         472
+        ],
+        "right_eye": [
+         645,
+         441
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0744,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0744,
+        "real": 0.9256
+       },
+       "spatial": {
+        "nx1": 0.75,
+        "nx2": 0.9287,
+        "ny1": 0.67,
+        "ny2": 0.9083,
+        "size_category": "medium"
+       }
+      },
+      {
+       "bbox": {
+        "height": 130,
+        "width": 130,
+        "x1": 336,
+        "x2": 466,
+        "y1": 409,
+        "y2": 539
+       },
+       "confidence": 0.9916,
+       "crop_b64": null,
+       "detection_confidence": 0.8700467348098755,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 3,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         430,
+         442
+        ],
+        "mouth_left": [
+         405,
+         499
+        ],
+        "mouth_right": [
+         405,
+         499
+        ],
+        "nose_tip": [
+         403,
+         470
+        ],
+        "right_eye": [
+         372,
+         445
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0084,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0084,
+        "real": 0.9916
+       },
+       "spatial": {
+        "nx1": 0.42,
+        "nx2": 0.5825,
+        "ny1": 0.6817,
+        "ny2": 0.8983,
+        "size_category": "medium"
+       }
+      },
+      {
+       "bbox": {
+        "height": 138,
+        "width": 138,
+        "x1": 67,
+        "x2": 205,
+        "y1": 98,
+        "y2": 236
+       },
+       "confidence": 0.9978,
+       "crop_b64": null,
+       "detection_confidence": 0.8486636877059937,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 4,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         169,
+         134
+        ],
+        "mouth_left": [
+         137,
+         190
+        ],
+        "mouth_right": [
+         137,
+         190
+        ],
+        "nose_tip": [
+         139,
+         158
+        ],
+        "right_eye": [
+         109,
+         133
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0022,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0022,
+        "real": 0.9978
+       },
+       "spatial": {
+        "nx1": 0.0837,
+        "nx2": 0.2562,
+        "ny1": 0.1633,
+        "ny2": 0.3933,
+        "size_category": "medium"
+       }
+      },
+      {
+       "bbox": {
+        "height": 161,
+        "width": 161,
+        "x1": 49,
+        "x2": 210,
+        "y1": 381,
+        "y2": 542
+       },
+       "confidence": 0.8502,
+       "crop_b64": null,
+       "detection_confidence": 0.8120008111000061,
+       "explainability": null,
+       "explainability_meta": {},
+       "explainability_method": "grad_cam",
+       "face_idx": 5,
+       "inference_time_ms": 124.91,
+       "keypoints": {
+        "left_eye": [
+         166,
+         430
+        ],
+        "mouth_left": [
+         128,
+         502
+        ],
+        "mouth_right": [
+         128,
+         502
+        ],
+        "nose_tip": [
+         130,
+         469
+        ],
+        "right_eye": [
+         99,
+         426
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.1498,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.1498,
+        "real": 0.8502
+       },
+       "spatial": {
+        "nx1": 0.0612,
+        "nx2": 0.2625,
+        "ny1": 0.635,
+        "ny2": 0.9033,
+        "size_category": "medium"
+       }
+      }
+     ],
+     "faces_analysed": 6,
+     "faces_detected": 6,
+     "image_height": 600,
+     "image_width": 800,
+     "mode": "multi_face",
+     "prediction": "real"
+    },
+    "duration_ms": 1017,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64340",
+     "x-ratelimit-day-used": "7",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3140",
+     "x-ratelimit-hour-used": "7",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "20",
+     "x-ratelimit-minute-used": "7"
+    },
+    "name": "Six faces",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "query.strategy: Input should be 'any_fake', 'majority', 'weighted' or 'confident'"
+     }
+    },
+    "duration_ms": 24,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64339",
+     "x-ratelimit-day-used": "8",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3139",
+     "x-ratelimit-hour-used": "8",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "19",
+     "x-ratelimit-minute-used": "8"
+    },
+    "name": "Unknown strategy",
+    "status": 422
+   }
+  ],
+  "POST /api/predict/image": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "annotated_image": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (96140 characters)",
+     "architecture": "efficientnet_b0",
+     "calibration": {
+      "calibrated": true,
+      "ece_improvement": 0.024884,
+      "temperature": 0.5647
+     },
+     "confidence": 0.9357,
+     "explainability": "data:image/png;base64,iVBORw0KGgoAAAAN... (90208 characters)",
+     "explainability_meta": {
+      "architecture": "efficientnet_b0",
+      "heatmap_max": 1.0,
+      "heatmap_min": 0.0,
+      "method": "grad_cam"
+     },
+     "explainability_method": "grad_cam",
+     "face_results": [
+      {
+       "bbox": {
+        "height": 195,
+        "width": 195,
+        "x1": 501,
+        "x2": 696,
+        "y1": 222,
+        "y2": 417
+       },
+       "confidence": 0.9357,
+       "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (9680 characters)",
+       "detection_confidence": 0.7418162226676941,
+       "explainability": "data:image/png;base64,iVBORw0KGgoAAAAN... (90208 characters)",
+       "explainability_meta": {
+        "architecture": "efficientnet_b0",
+        "heatmap_max": 1.0,
+        "heatmap_min": 0.0,
+        "method": "grad_cam"
+       },
+       "explainability_method": "grad_cam",
+       "face_idx": 0,
+       "inference_time_ms": 307.53,
+       "keypoints": {
+        "left_eye": [
+         642,
+         267
+        ],
+        "mouth_left": [
+         605,
+         352
+        ],
+        "mouth_right": [
+         605,
+         352
+        ],
+        "nose_tip": [
+         603,
+         303
+        ],
+        "right_eye": [
+         557,
+         271
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0643,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0643,
+        "real": 0.9357
+       }
+      },
+      {
+       "bbox": {
+        "height": 200,
+        "width": 200,
+        "x1": 115,
+        "x2": 315,
+        "y1": 217,
+        "y2": 417
+       },
+       "confidence": 0.9095,
+       "crop_b64": "data:image/jpeg;base64,/9j/4AAQSkZJRgAB... (10056 characters)",
+       "detection_confidence": 0.7198783159255981,
+       "explainability": "data:image/png;base64,iVBORw0KGgoAAAAN... (95636 characters)",
+       "explainability_meta": {
+        "architecture": "efficientnet_b0",
+        "heatmap_max": 1.0,
+        "heatmap_min": 0.0,
+        "method": "grad_cam"
+       },
+       "explainability_method": "grad_cam",
+       "face_idx": 1,
+       "inference_time_ms": 307.53,
+       "keypoints": {
+        "left_eye": [
+         257,
+         251
+        ],
+        "mouth_left": [
+         238,
+         343
+        ],
+        "mouth_right": [
+         238,
+         343
+        ],
+        "nose_tip": [
+         229,
+         289
+        ],
+        "right_eye": [
+         170,
+         272
+        ]
+       },
+       "outcome": "likely_real",
+       "p_fake": 0.0905,
+       "prediction": "real",
+       "probabilities": {
+        "fake": 0.0905,
+        "real": 0.9095
+       }
+      }
+     ],
+     "faces_analysed": 2,
+     "faces_detected": 2,
+     "fake_face_indices": [],
+     "gradcam_image": "data:image/png;base64,iVBORw0KGgoAAAAN... (90208 characters)",
+     "inference_time_ms": 7656.4,
+     "label": "real",
+     "mode": "face_detect",
+     "model": {
+      "architecture": "efficientnet_b0",
+      "sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+      "thresholds": {
+       "fake_above": 0.6416,
+       "real_below": 0.1686
+      }
+     },
+     "outcome": "likely_real",
+     "p_fake": 0.0905,
+     "prediction": "real",
+     "probabilities": {
+      "fake": 0.0643,
+      "real": 0.9357
+     },
+     "processing_ms": 7656.4
+    },
+    "duration_ms": 7674,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64347",
+     "x-ratelimit-day-used": "4",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3147",
+     "x-ratelimit-hour-used": "4",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "27",
+     "x-ratelimit-minute-used": "4"
+    },
+    "name": "A face",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "no_face",
+      "hint": "Use a picture where a face is clearly visible, seen from the front and not very small.",
+      "message": "No face found. DeepTrace only scores faces, so this file was not scored."
+     }
+    },
+    "duration_ms": 28,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64340",
+     "x-ratelimit-day-used": "5",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3140",
+     "x-ratelimit-hour-used": "5",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "20",
+     "x-ratelimit-minute-used": "5"
+    },
+    "name": "No face",
+    "status": 422
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unsupported_type",
+      "hint": "Photos can be JPEG, PNG or WebP. Set the file's content type.",
+      "message": "Unsupported type: video/webm"
+     }
+    },
+    "duration_ms": 11,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64340",
+     "x-ratelimit-day-used": "6",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3140",
+     "x-ratelimit-hour-used": "6",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "20",
+     "x-ratelimit-minute-used": "6"
+    },
+    "name": "Not a photo",
+    "status": 415
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unauthorized",
+      "hint": "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys.",
+      "message": "Missing API key. Add header: X-API-Key: <your_key>"
+     }
+    },
+    "duration_ms": 9,
+    "headers": {
+     "www-authenticate": "ApiKey"
+    },
+    "name": "No key",
+    "status": 401
+   }
+  ],
+  "POST /api/predict/video": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "cancel_url": "/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86/cancel",
+     "celery_id": "41b91f17-9542-4820-b491-15d0b3e9c9fb",
+     "file_size": 191769,
+     "filename": "two_faces.webm",
+     "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+     "model": "efficientnet_b0",
+     "options": {
+      "fusion_strategy": "weighted",
+      "max_frames": 120,
+      "run_ensemble": false,
+      "sample_every_n_sec": 1.0
+     },
+     "poll_url": "/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86",
+     "status": "pending",
+     "submitted_at": 1798783667.3645885
+    },
+    "duration_ms": 117,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "29",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "29",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "29"
+    },
+    "name": "Accepted",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "unsupported_type",
+      "hint": "Photos can be JPEG, PNG or WebP. Set the file's content type.",
+      "message": "Unsupported video format: '.jpg'. Supported: ['.avi', '.flv', '.m4v', '.mkv', '.mov', '.mp4', '.webm']"
+     }
+    },
+    "duration_ms": 37,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "30",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "30",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "30"
+    },
+    "name": "Not a video",
+    "status": 415
+   },
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "cancel_url": "/api/jobs/fed4002b-2e31-49e1-b1cd-0e13aeaa614e/cancel",
+     "celery_id": "b29f2399-108b-4846-bb4a-48232865f324",
+     "file_size": 191769,
+     "filename": "two_faces.webm",
+     "job_id": "fed4002b-2e31-49e1-b1cd-0e13aeaa614e",
+     "model": "vit_b16",
+     "options": {
+      "fusion_strategy": "weighted",
+      "max_frames": 120,
+      "run_ensemble": false,
+      "sample_every_n_sec": 0.05
+     },
+     "poll_url": "/api/jobs/fed4002b-2e31-49e1-b1cd-0e13aeaa614e",
+     "status": "pending",
+     "submitted_at": 1798783672.8690677
+    },
+    "duration_ms": 28,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64328",
+     "x-ratelimit-day-used": "48",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3128",
+     "x-ratelimit-hour-used": "48",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "8",
+     "x-ratelimit-minute-used": "48"
+    },
+    "name": "Accepted again",
+    "status": 200
+   }
+  ],
+  "POST /api/predict/video/sync": [
+   {
+    "body": {
+     "_auth": {
+      "key_id": "a1b8ef69-1981-4bc4-bfb4-8d44bedd5318",
+      "tier": "admin"
+     },
+     "architecture": "efficientnet_b0",
+     "audio_result": {
+      "bonafide_prob": null,
+      "bonafide_segments": null,
+      "confidence": null,
+      "duration_sec": null,
+      "error": "Not analysed: no audio checkpoint is installed.",
+      "has_audio": null,
+      "inference_time_ms": null,
+      "prediction": null,
+      "segment_results": null,
+      "segments_analysed": null,
+      "spoof_prob": null,
+      "spoof_segments": null
+     },
+     "confidence": 0.9347,
+     "frame_predictions": [
+      {
+       "frame_idx": 0,
+       "label": "real",
+       "prob_fake": 0.0679
+      },
+      {
+       "frame_idx": 6,
+       "label": "real",
+       "prob_fake": 0.0622
+      },
+      {
+       "frame_idx": 12,
+       "label": "real",
+       "prob_fake": 0.0679
+      },
+      {
+       "frame_idx": 18,
+       "label": "real",
+       "prob_fake": 0.0633
+      }
+     ],
+     "fusion": {
+      "audio_spoof_prob": null,
+      "confidence": 0.9347,
+      "conflict": false,
+      "conflict_description": null,
+      "strategy": "visual_only",
+      "verdict": "real",
+      "visual_fake_prob": 0.0653
+     },
+     "label": "real",
+     "mode": "video_multimodal",
+     "prediction": "real",
+     "processing_ms": 790.3,
+     "visual_result": {
+      "fake_frames": 0,
+      "fake_prob": 0.0653,
+      "frames_analysed": 4,
+      "outcome": null,
+      "per_frame_probs": null,
+      "prediction": "real",
+      "real_frames": 4,
+      "real_prob": 0.9347
+     }
+    },
+    "duration_ms": 818,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64335",
+     "x-ratelimit-day-used": "12",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3135",
+     "x-ratelimit-hour-used": "12",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "15",
+     "x-ratelimit-minute-used": "12"
+    },
+    "name": "Short video",
+    "status": 200
+   },
+   {
+    "body": {
+     "error": {
+      "code": "invalid_request",
+      "hint": "Check the parameters against /docs.",
+      "message": "query.sample_frames: Input should be less than or equal to 32"
+     }
+    },
+    "duration_ms": 12,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64334",
+     "x-ratelimit-day-used": "13",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3134",
+     "x-ratelimit-hour-used": "13",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "14",
+     "x-ratelimit-minute-used": "13"
+    },
+    "name": "Too many frames",
+    "status": 422
+   }
+  ],
+  "POST /api/webhooks": [
+   {
+    "body": {
+     "created_at": 1798783667.2155266,
+     "description": "Job results",
+     "events": [
+      "job.completed",
+      "job.failed",
+      "job.cancelled"
+     ],
+     "id": "wh_03cf347b62894fe5ad87f8f3ce7b60a1",
+     "secret": "whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "url": "http://127.0.0.1:40905/hooks/deeptrace"
+    },
+    "duration_ms": 35,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "24",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "24",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "24"
+    },
+    "name": "New webhook",
+    "status": 201
+   },
+   {
+    "body": {
+     "error": {
+      "code": "webhook_address_refused",
+      "hint": "Use an https address that is reachable from the public internet.",
+      "message": "The address points to a private or reserved network."
+     }
+    },
+    "duration_ms": 16,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "25",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "25",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "25"
+    },
+    "name": "Private address",
+    "status": 400
+   }
+  ],
+  "POST /api/webhooks/{webhook_id}/test": [
+   {
+    "body": {
+     "delivery_id": "dlv_8bcb2d65265446a195bb6ff52758c3fa",
+     "event": "webhook.test",
+     "status": "pending"
+    },
+    "duration_ms": 19,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "27",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "27",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "27"
+    },
+    "name": "Queued",
+    "status": 202
+   },
+   {
+    "body": {
+     "error": {
+      "code": "webhook_not_found",
+      "hint": "List your webhooks with GET /api/webhooks.",
+      "message": "This key has no webhook with that id."
+     }
+    },
+    "duration_ms": 33,
+    "headers": {
+     "x-ratelimit-day-limit": "1000000",
+     "x-ratelimit-day-reset-in": "64333",
+     "x-ratelimit-day-used": "28",
+     "x-ratelimit-hour-limit": "100000",
+     "x-ratelimit-hour-reset-in": "3133",
+     "x-ratelimit-hour-used": "28",
+     "x-ratelimit-minute-limit": "600",
+     "x-ratelimit-minute-reset-in": "13",
+     "x-ratelimit-minute-used": "28"
+    },
+    "name": "Unknown id",
+    "status": 404
+   }
+  ]
+ },
+ "webhooks": {
+  "events": {
+   "job.cancelled explanation": {
+    "body": {
+     "created": 1798783674,
+     "data": {
+      "job_id": "53e72ad8-46c5-444d-9109-0197fe914394",
+      "kind": "explanation",
+      "poll_url": "/api/explain/53e72ad8-46c5-444d-9109-0197fe914394",
+      "status": "cancelled"
+     },
+     "id": "evt_532d48011a4b4937a4d6b098e6ea3f54",
+     "type": "job.cancelled"
+    },
+    "headers": {
+     "X-DeepTrace-Delivery": "dlv_8af23329d734494abc7b252a670fc931",
+     "X-DeepTrace-Event": "job.cancelled",
+     "X-DeepTrace-Signature": "sha256=db27903dc00439dbb9e9d047c72ee179aaa67b1f251a9d727a7e01380e1867ac",
+     "X-DeepTrace-Timestamp": "1798783674"
+    }
+   },
+   "job.cancelled video": {
+    "body": {
+     "created": 1798783672,
+     "data": {
+      "job_id": "fed4002b-2e31-49e1-b1cd-0e13aeaa614e",
+      "kind": "video",
+      "poll_url": "/api/jobs/fed4002b-2e31-49e1-b1cd-0e13aeaa614e",
+      "status": "cancelled"
+     },
+     "id": "evt_29c45872239c4f4da111b9187f473a90",
+     "type": "job.cancelled"
+    },
+    "headers": {
+     "X-DeepTrace-Delivery": "dlv_acece62a86f840f998d7d2791128453e",
+     "X-DeepTrace-Event": "job.cancelled",
+     "X-DeepTrace-Signature": "sha256=54f4950bbd14f76ca8b7018b4e7ff7285f78a1fbceacb4a19dce1a7e59f35b5c",
+     "X-DeepTrace-Timestamp": "1798783672"
+    }
+   },
+   "job.completed explanation": {
+    "body": {
+     "created": 1798783674,
+     "data": {
+      "job_id": "60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+      "kind": "explanation",
+      "poll_url": "/api/explain/60c5d9b6-c73e-46c3-9518-817b1b0e01bc",
+      "status": "done"
+     },
+     "id": "evt_4d11c666be4d4773b25f4b13ad98b99a",
+     "type": "job.completed"
+    },
+    "headers": {
+     "X-DeepTrace-Delivery": "dlv_10bae610b5d84dac86e639920d3e180e",
+     "X-DeepTrace-Event": "job.completed",
+     "X-DeepTrace-Signature": "sha256=e6a8ecd963e1ec03addb99e27421cf581d8ef3ede8faec3d569aab551100df75",
+     "X-DeepTrace-Timestamp": "1798783674"
+    }
+   },
+   "job.completed video": {
+    "body": {
+     "created": 1798783672,
+     "data": {
+      "job_id": "9524a4fa-8d37-44ef-9000-d65050543d86",
+      "kind": "video",
+      "poll_url": "/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86",
+      "result": {
+       "architecture": "efficientnet_b0",
+       "confidence": 0.9354,
+       "elapsed_sec": 5.25,
+       "outcome": "likely_real",
+       "p_fake": 0.0646,
+       "prediction": "real"
+      },
+      "status": "done"
+     },
+     "id": "evt_dd77d86651944e3e868cdc22ecd894fc",
+     "type": "job.completed"
+    },
+    "headers": {
+     "X-DeepTrace-Delivery": "dlv_f72756b279174bbdbf95844130c10a84",
+     "X-DeepTrace-Event": "job.completed",
+     "X-DeepTrace-Signature": "sha256=79cb6f24450a7e61366718835ff8dd5948f99f0bc485e25f6e3e5db69fe33f2c",
+     "X-DeepTrace-Timestamp": "1798783672"
+    }
+   },
+   "webhook.test": {
+    "body": {
+     "created": 1798783667,
+     "data": {
+      "message": "This is a test delivery from DeepTrace.",
+      "webhook_id": "wh_03cf347b62894fe5ad87f8f3ce7b60a1"
+     },
+     "id": "evt_bab6b998341c48ee91a3b0224ccbffac",
+     "type": "webhook.test"
+    },
+    "headers": {
+     "X-DeepTrace-Delivery": "dlv_8bcb2d65265446a195bb6ff52758c3fa",
+     "X-DeepTrace-Event": "webhook.test",
+     "X-DeepTrace-Signature": "sha256=31b93d319412de2a9943e8c79a0802b38cf34b1ae1bbd62e7279d3c3cb15c2b1",
+     "X-DeepTrace-Timestamp": "1798783667"
+    }
+   }
+  },
+  "example": {
+   "body": "{\"id\":\"evt_dd77d86651944e3e868cdc22ecd894fc\",\"type\":\"job.completed\",\"created\":1798783672,\"data\":{\"job_id\":\"9524a4fa-8d37-44ef-9000-d65050543d86\",\"kind\":\"video\",\"status\":\"done\",\"poll_url\":\"/api/jobs/9524a4fa-8d37-44ef-9000-d65050543d86\",\"result\":{\"prediction\":\"real\",\"outcome\":\"likely_real\",\"p_fake\":0.0646,\"confidence\":0.9354,\"architecture\":\"efficientnet_b0\",\"elapsed_sec\":5.25}}}",
+   "secret": "whsec_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "signature": "sha256=37786b378488daa852a335711db66c83b5ff436bf733700c31cb91cba459ef02",
+   "timestamp": "1798783672"
+  }
+ }
+}
