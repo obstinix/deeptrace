@@ -19,6 +19,8 @@ from PIL import Image, ImageEnhance
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
+from training.evaluate import calibration_settings
+
 from deepfake_recognition.checkpoint import file_sha256, load_model
 from deepfake_recognition.labels import p_fake_from_logits
 from deepfake_recognition.preprocess import load_image, to_tensor
@@ -59,6 +61,7 @@ def main() -> None:
     args = parser.parse_args()
     FOLDER.mkdir(parents=True, exist_ok=True)
     model, meta = load_model(args.checkpoint)
+    temperature = calibration_settings(args.checkpoint, file_sha256(args.checkpoint))["temperature"]
     faces, size = FacePipeline(), meta["preprocess"]["input_size"]
     expected = {}
     for index in range(40):
@@ -72,7 +75,7 @@ def main() -> None:
             logits = [model(to_tensor(c, size).unsqueeze(0))[0].numpy() for c in crops]
         expected[path.name] = [
             {"box": [round(v, 2) for v in (f.x1, f.y1, f.x2, f.y2)], "logits": [round(float(v), 5) for v in z],
-             "p_fake": round(float(p_fake_from_logits(z)), 6)}
+             "p_fake": round(float(p_fake_from_logits(z / temperature)), 6)}
             for f, z in zip(found, logits)
         ]
     (FOLDER / "expected.json").write_text(json.dumps(
