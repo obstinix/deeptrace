@@ -248,6 +248,18 @@ class EnsembleScorer:
                                          if k in member_probs]),
         }
 
+    def combine(self, member_probs: np.ndarray, order: list[str]) -> np.ndarray:
+        """Fused P(fake) for many pictures at once, not rounded. Columns of member_probs follow order."""
+        if self.strategy == "weighted_average":
+            weights = _normalise_weights({arch: self._weights[arch] for arch in order})
+            return member_probs @ np.array([weights[arch] for arch in order])
+        if self._meta_clf is None or self._feature_order is None:
+            raise RuntimeError("Learned ensemble not fitted. Run training/fit_ensemble.py first.")
+        x = member_probs[:, [order.index(arch) for arch in self._feature_order]]
+        if self._meta_scaler is not None:
+            x = self._meta_scaler.transform(x)
+        return self._meta_clf.predict_proba(x)[:, 1]
+
     # ------------------------------------------------------------------ fit
 
     def fit_weighted(

@@ -21,6 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from deepfake_recognition.checkpoint import read_checkpoint
 from deepfake_recognition.training.trainer import Trainer
 
 
@@ -34,6 +35,7 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--resume", action="store_true", help="continue from last.pth")
     mode.add_argument("--publish", action="store_true", help="publish a finished run instead of training")
+    parser.add_argument("--half", action="store_true", help="with --publish: store 16-bit weights, for models too large for the repository")
     args = parser.parse_args()
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
@@ -49,6 +51,12 @@ def main() -> None:
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
             print(f"wrote {destination}")
+        if args.half:
+            # Calibrate and test the published file afterwards, not the original
+            data = read_checkpoint(target)
+            data["model_state_dict"] = {k: v.half() if v.is_floating_point() else v for k, v in data["model_state_dict"].items()}
+            torch.save(data, target)
+            print(f"stored as 16-bit: {target.stat().st_size / 1e6:.0f} MB")
         return
 
     if (run_dir / "last.pth").exists() and not args.resume:

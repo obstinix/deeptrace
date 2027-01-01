@@ -4,8 +4,9 @@
     python training/fit_ensemble.py --manifest data/manifests/gan140k.csv
 
 Needs a calibrated checkpoint of every model (training/calibrate.py). Uses the half of validation
-that did not fit the temperatures, damaged like online pictures. Two ways to combine are tried:
-the plain mean of the logits, and logistic regression scored on folds it was not fitted on.
+that did not fit the temperatures, damaged like online pictures. Two ways to combine the calibrated
+probabilities are tried, exactly as the API would apply them: the plain mean, and logistic regression
+scored on folds it was not fitted on.
 
 The ensemble is kept only if it clearly beats the best single model: the 95% interval of the paired
 difference in balanced accuracy must lie above zero. Writes reports/ensemble/selection_<dataset>.json,
@@ -20,10 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import StratifiedKFold
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -34,9 +32,9 @@ from deepfake_recognition.architectures import SUPPORTED_ARCHITECTURES
 from deepfake_recognition.checkpoint import file_sha256, load_model
 from deepfake_recognition.data.manifest import ManifestDataset
 from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
-from deepfake_recognition.labels import FAKE, REAL
+from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.utils.calibration import TemperatureScaler
-from deepfake_recognition.utils.ensemble import EnsembleScorer
+from deepfake_recognition.utils.ensemble import WEIGHTS_PATH, EnsembleScorer
 from evaluate import predict_logits
 
 
@@ -49,19 +47,23 @@ def paired_difference(labels: np.ndarray, new: np.ndarray, old: np.ndarray, resa
     return float(np.mean([p.mean() for p in parts])), float(low), float(high)
 
 
-def margins(architecture: str, manifest: Path, device: str) -> tuple[np.ndarray, np.ndarray, str]:
-    """Calibrated logit margins (fake minus real) and labels of the second half of validation."""
+def probabilities(architecture: str, manifest: Path, device: str) -> tuple[np.ndarray, np.ndarray, str]:
+    """Calibrated scores and labels of the second half of validation."""
     path = Path(SUPPORTED_ARCHITECTURES[architecture])
     model, meta = load_model(path, device, architecture=architecture)
     dataset = ManifestDataset(manifest, "val", meta["preprocess"]["input_size"])
     logits = predict_logits(model, dataset, device, loader=OnlineLoader(dataset, 64, 8))
     temperature = TemperatureScaler.load(str(path.parent / "temperature.json"), checkpoint=str(path)).temperature
     second = np.array([not first_half(r.video_id) for r in dataset.rows])
-    return (logits[second, FAKE] - logits[second, REAL]) / temperature, dataset.targets()[second], file_sha256(path)
+    return p_fake_from_logits(logits[second] / temperature), dataset.targets()[second], file_sha256(path)
 
 
-def sigmoid(x: np.ndarray) -> np.ndarray:
-    return 1 / (1 + np.exp(-x))
+def learned_out_of_fold(x: np.ndarray, labels: np.ndarray, order: list[str]) -> np.ndarray:
+    """Every picture is scored by a classifier that was fitted without it."""
+    scores = np.empty(len(labels))
+    for fit, rest in StratifiedKFold(5, shuffle=True, random_state=0).split(x, labels):
+        scores[rest] = EnsembleScorer(weights={}).fit_learned(x[fit], labels[fit], order, save=False).combine(x[rest], order)
+    return scores
 
 
 def main() -> None:
@@ -72,15 +74,13 @@ def main() -> None:
 
     members, hashes, labels = {}, {}, np.empty(0)
     for name in SUPPORTED_ARCHITECTURES:
-        members[name], labels, hashes[name] = margins(name, args.manifest, device)
-    x = np.stack(list(members.values()), axis=1)
-    learner = make_pipeline(StandardScaler(), LogisticRegression())
-    folds = StratifiedKFold(5, shuffle=True, random_state=0)
-    scores = {**{n: sigmoid(m) for n, m in members.items()}, "mean of logits": sigmoid(x.mean(axis=1)),
-              "logistic regression": cross_val_predict(learner, x, labels, cv=folds, method="predict_proba")[:, FAKE]}
+        members[name], labels, hashes[name] = probabilities(name, args.manifest, device)
+    order, x = list(members), np.stack(list(members.values()), axis=1)
+    equal = EnsembleScorer(weights=dict.fromkeys(order, 1.0))
+    scores = {**members, "mean": equal.combine(x, order), "logistic regression": learned_out_of_fold(x, labels, order)}
     results = {n: compute_metrics(labels, s, resamples=300) for n, s in scores.items()}
     single = max(members, key=lambda n: results[n]["balanced_accuracy"])
-    combined = max(("mean of logits", "logistic regression"), key=lambda n: results[n]["balanced_accuracy"])
+    combined = max(("mean", "logistic regression"), key=lambda n: results[n]["balanced_accuracy"])
     difference, low, high = paired_difference(labels, scores[combined], scores[single])
     kept = low > 0
     keys = ("balanced_accuracy", "auc", "recall", "false_positive_rate")
@@ -94,9 +94,13 @@ def main() -> None:
     }
     write_report(ROOT / "reports" / "ensemble" / f"selection_{args.manifest.stem}.json", report)
     print(json.dumps(report, indent=2))
-    if kept:
-        # The API combines calibrated probabilities, so fit on those
-        EnsembleScorer(strategy="learned").fit_learned(sigmoid(x), labels, list(members), save=True)
+    if kept:  # save the combination that was judged, and which checkpoints it belongs to
+        if combined == "mean":
+            equal.save()
+        else:
+            EnsembleScorer(weights={}).fit_learned(x, labels, order, save=True)
+        path = Path(WEIGHTS_PATH)
+        path.write_text(json.dumps({**json.loads(path.read_text()), "checkpoints": hashes}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

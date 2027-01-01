@@ -20,6 +20,7 @@ from sklearn.metrics import roc_auc_score
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from deepfake_recognition.architectures import SUPPORTED_ARCHITECTURES
 from deepfake_recognition.checkpoint import file_sha256, load_model
 from deepfake_recognition.data.manifest import CropLoader, ManifestDataset
 from deepfake_recognition.evaluation import (
@@ -33,6 +34,7 @@ from deepfake_recognition.evaluation import (
 )
 from deepfake_recognition.labels import REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import to_input_batch
+from deepfake_recognition.utils.ensemble import EnsembleScorer
 
 
 @torch.no_grad()
@@ -95,22 +97,54 @@ def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test
             **compute_metrics(video_labels, per_video, np.arange(len(per_video)), threshold, resamples),
             "roc": roc_points(video_labels, per_video),
         }
-    sources = sorted({(r.label, r.source) for r in dataset.rows})
-    if len(sources) > 2:
-        source = np.array([r.source for r in dataset.rows])
-        report["called_fake_by_source"] = {
-            name: {"label": label, "images": int((source == name).sum()),
-                   "called_fake": round(float((scores[source == name] >= threshold).mean()), 6),
-                   **({} if label == "real" else {"auc_against_all_real": round(float(roc_auc_score(
-                       labels[(source == name) | (labels == REAL)], scores[(source == name) | (labels == REAL)])), 6)})}
-            for label, name in sources
-        }
+    report.update(by_source(dataset, labels, scores, threshold))
     return report
+
+
+def by_source(dataset: ManifestDataset, labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict:
+    """How often each kind of picture was called fake, if there are several kinds."""
+    sources = sorted({(r.label, r.source) for r in dataset.rows})
+    if len(sources) <= 2:
+        return {}
+    source = np.array([r.source for r in dataset.rows])
+    return {"called_fake_by_source": {
+        name: {"label": label, "images": int((source == name).sum()),
+               "called_fake": round(float((scores[source == name] >= threshold).mean()), 6),
+               **({} if label == "real" else {"auc_against_all_real": round(float(roc_auc_score(
+                   labels[(source == name) | (labels == REAL)], scores[(source == name) | (labels == REAL)])), 6)})}
+        for label, name in sources
+    }}
+
+
+def evaluate_ensemble(weights: Path, manifest: Path, protocol: str, split: str = "test", device: str = "cpu",
+                      threshold: float = 0.5, resamples: int = RESAMPLES) -> dict:
+    """The combination that training/fit_ensemble.py kept, on single pictures, with the checkpoints it was fitted for."""
+    saved, members, labels, dataset = json.loads(weights.read_text(encoding="utf-8")), {}, np.empty(0), None
+    for name, sha256 in saved["checkpoints"].items():
+        checkpoint = ROOT / SUPPORTED_ARCHITECTURES[name]
+        if file_sha256(checkpoint) != sha256:
+            raise ValueError(f"{checkpoint} is not the checkpoint that the ensemble was fitted for")
+        model, meta = load_model(checkpoint, device, architecture=name)
+        dataset = ManifestDataset(manifest, split, meta["preprocess"]["input_size"])
+        logits = predict_logits(model, dataset, device) / calibration_settings(checkpoint, sha256)["temperature"]
+        members[name], labels = p_fake_from_logits(logits), dataset.targets()
+    if dataset is None:
+        raise ValueError(f"{weights} names no checkpoints")
+    scores = EnsembleScorer(weights_path=str(weights)).combine(np.stack(list(members.values()), axis=1), list(members))
+    return {
+        "model": "ensemble", "dataset": dataset.dataset_id, "protocol": protocol, "split": split,
+        "checkpoint_sha256": saved["checkpoints"], "strategy": saved["strategy"],
+        "manifest_sha256": file_sha256(manifest), "git": git_state(ROOT),
+        "image_level": {**compute_metrics(labels, scores, None, threshold, resamples), "roc": roc_points(labels, scores)},
+        **by_source(dataset, labels, scores, threshold),
+    }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--checkpoint", type=Path, required=True)
+    model = parser.add_mutually_exclusive_group(required=True)
+    model.add_argument("--checkpoint", type=Path)
+    model.add_argument("--ensemble", type=Path, metavar="WEIGHTS", help="checkpoints/ensemble/weights.json")
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--protocol", required=True, help="for example: standard, protocol_a, protocol_b")
     parser.add_argument("--split", default="test", choices=["val", "test"])
@@ -121,9 +155,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
 
-    report = evaluate(args.checkpoint, args.manifest, args.protocol, args.split,
-                      "cuda" if torch.cuda.is_available() else "cpu", args.threshold,
-                      args.batch_size, args.threads, allow_identity_overlap=args.allow_identity_overlap)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if args.ensemble:
+        report = evaluate_ensemble(args.ensemble, args.manifest, args.protocol, args.split, device, args.threshold)
+    else:
+        report = evaluate(args.checkpoint, args.manifest, args.protocol, args.split, device, args.threshold,
+                          args.batch_size, args.threads, allow_identity_overlap=args.allow_identity_overlap)
     suffix = "" if args.split == "test" else f"_{args.split}"
     path = args.out / report["model"] / f"{report['dataset']}_{args.protocol}{suffix}.json"
     write_report(path, report)
