@@ -23,7 +23,7 @@ from deepfake_recognition.utils.face_pipeline import FacePipeline
 
 DESCRIPTION = """Prepare DeepFakeFace as an UNSEEN test set. Never train on it, and never choose settings with it.
 
-    python scripts/prepare_deepfakeface.py --zip-dir <folder with dff-wiki.zip, dff-insight.zip, ...>
+    python scripts/prepare_deepfakeface.py --zip-dir <folder with wiki.zip, insight.zip, ...>
 
 Real photos are from IMDB-WIKI. Fakes were made from them in three ways: face swap (InsightFace),
 inpainting and text to image (both Stable Diffusion).
@@ -73,7 +73,7 @@ def main() -> None:
     for kind, label in KINDS.items():
         wanted = args.real if label == "real" else args.real // 3
         counts: Counter = Counter()
-        with zipfile.ZipFile(args.zip_dir / f"dff-{kind}.zip") as archive, ThreadPoolExecutor(args.threads) as pool:
+        with zipfile.ZipFile(args.zip_dir / f"{kind}.zip") as archive, ThreadPoolExecutor(args.threads) as pool:
             names = [i.filename for i in archive.infolist() if not i.is_dir()]
             order = [names[i] for i in rng.permutation(len(names))]
             for start in range(0, len(order), 200):

@@ -5,14 +5,14 @@ import json
 import sys
 from pathlib import Path
 
-DESCRIPTION = """Collect every evaluation report into reports/summary.json, put the results table in the README,
-and write TRAINING_LOG.md from the records of the training runs.
+DESCRIPTION = """Collect every evaluation report into reports/summary.json and write the generated tables of the README.
 
-    python scripts/summarise_reports.py          # write all three
+    python scripts/summarise_reports.py          # write both
     python scripts/summarise_reports.py --check  # fail if one is out of date (used in CI)
 """
 
 ROOT = Path(__file__).resolve().parents[1]
+REPORTS = ROOT / "reports"
 MODELS = {"efficientnet_b0": "EfficientNet-B0", "efficientnet_b3": "EfficientNet-B3", "vit_b16": "ViT-B/16", "ensemble": "Ensemble"}
 TESTS = (
     ("validation_gan140k", "validation", "StyleGAN faces, validation"),
@@ -21,7 +21,17 @@ TESTS = (
 )
 SCOPE = "AI-generated faces only; not trained on face swaps"
 KEYS = ("balanced_accuracy", "auc", "recall", "false_positive_rate", "equal_error_rate", "precision", "f1", "calibration_error")
-START, END = "<!-- results:start -->", "<!-- results:end -->"
+KINDS = {"insight": "Face swap (InsightFace)", "inpainting": "Inpainting (Stable Diffusion)", "text2img": "Text to image (Stable Diffusion)", "wiki": "Real photos (IMDB-WIKI)"}
+DAMAGE = {
+    "clean": "Untouched", "jpeg_90": "JPEG, quality 90", "jpeg_70": "JPEG, quality 70", "jpeg_50": "JPEG, quality 50", "jpeg_30": "JPEG, quality 30",
+    "downscale_half": "Half size", "downscale_quarter": "Quarter size", "blur_sigma_1": "Blur, sigma 1", "blur_sigma_2": "Blur, sigma 2",
+    "blur_sigma_3": "Blur, sigma 3", "noise_sigma_5": "Noise, sigma 5", "noise_sigma_15": "Noise, sigma 15", "darker_40pct": "40% darker",
+    "brighter_40pct": "40% brighter", "greyscale": "Black and white", "border_hidden_8pct": "Edges hidden", "crop_85pct": "Cropped to 85%", "crop_70pct": "Cropped to 70%",
+}
+
+
+def read(path: Path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def build() -> dict:
@@ -29,11 +39,11 @@ def build() -> dict:
     for model, title in MODELS.items():
         results = {}
         for file, key, label in TESTS:
-            path = ROOT / "reports" / model / f"{file}.json"
-            if not path.exists():
+            path = REPORTS / model / f"{file}.json"
+            report = read(path)
+            if report is None:
                 results[key] = None
                 continue
-            report = json.loads(path.read_text(encoding="utf-8"))
             level = report.get("video_level") or report["image_level"]
             results[key] = {
                 "label": label, "report": path.relative_to(ROOT).as_posix(), "dataset": report["dataset"],
@@ -47,79 +57,95 @@ def build() -> dict:
     return summary
 
 
-def percent(value: float) -> str:
-    return f"{100 * value:.1f}%"
+def percent(value: float, digits: int = 2) -> str:
+    return f"{100 * value:.{digits}f}%"
 
 
-def table(summary: dict) -> str:
-    lines = [f"Scope: {summary['scope']}.", "",
-             "| Model | Test | Balanced accuracy (95% interval) | AUC | Fakes caught | Real photos wrongly flagged |",
-             "|---|---|---|---|---|---|"]
+def with_range(result: dict, key: str) -> str:
+    low, high = result["confidence_95"][key]
+    return f"{percent(result[key])} ({100 * low:.2f} to {100 * high:.2f})"
+
+
+def table(head: list[str], rows: list[list[str]]) -> str:
+    return "\n".join(f"| {' | '.join(row)} |" for row in (head, ["---"] * len(head), *rows))
+
+
+def results(summary: dict, key: str) -> str:
+    rows = []
     for model in summary["models"].values():
-        for _, key, label in TESTS[1:]:
-            r = model[key]
-            if r is None:
-                lines.append(f"| {model['title']} | {label} | not measured yet | | | |")
-                continue
-            low, high = r["confidence_95"]["balanced_accuracy"]
-            lines.append(f"| {model['title']} | {label} | {percent(r['balanced_accuracy'])} ({percent(low)} to {percent(high)}) "
-                         f"| {r['auc']:.4f} | {percent(r['recall'])} | {percent(r['false_positive_rate'])} |")
-    return "\n".join(lines)
+        r = model[key]
+        rows.append([model["title"], *(["not measured yet"] * 4 if r is None else
+                                       [with_range(r, "balanced_accuracy"), "over 0.9999" if r["auc"] > 0.99995 else f"{r['auc']:.4f}", with_range(r, "recall"), with_range(r, "false_positive_rate")])])
+    return table(["Model", "Balanced accuracy", "AUC", "Fakes caught", "Real photos wrongly flagged"], rows)
 
 
-def read(path: Path) -> dict | None:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+def kinds(summary: dict) -> str:
+    models = [m for m in summary["models"].values() if m["unseen"]]
+    return table(["Called fake", "Pictures", *(m["title"] for m in models)], [
+        [name, f"{models[0]['unseen']['called_fake_by_source'][kind]['images']:,}",
+         *(percent(m["unseen"]["called_fake_by_source"][kind]["called_fake"]) for m in models)] for kind, name in KINDS.items()])
 
 
-def run_section(title: str, text: str, training: dict, validation: dict | None) -> str:
-    t, best = training["training"], training["best"]
-    lines = [f"## {title}", "", *([text, ""] if text else []), "| | |", "|---|---|",
-             f"| Model | {MODELS[training['architecture']]}, {training['parameters'] / 1e6:.1f} million parameters |",
-             f"| Computer | {training['device']}, PyTorch {training['torch']} |",
-             f"| Settings | {len(training['epochs'])} of {t['epochs']} epochs, batch {t['batch_size']} in {t['accumulate']} part(s), "
-             f"learning rate {t['lr_backbone_first']:g} to {t['lr_backbone']:g} for the backbone and {t['lr_head']:g} for the last layer |",
-             f"| Time | {training['training_minutes']:.0f} minutes of training |",
-             f"| Best epoch | {best['epoch']}, validation AUC {best['auc']:.5f} |"]
-    if validation:
-        m = validation["image_level"]
-        low, high = m["confidence_95"]["balanced_accuracy"]
-        lines.append(f"| Validation | balanced accuracy {100 * m['balanced_accuracy']:.2f}% ({100 * low:.2f}% to {100 * high:.2f}%), "
-                     f"{100 * m['recall']:.2f}% of fakes caught, {100 * m['false_positive_rate']:.2f}% of real photos wrongly flagged |")
-    return "\n".join(lines) + "\n"
+def damage() -> str:
+    found = {title: report["conditions"] for model, title in MODELS.items() if (report := read(REPORTS / model / "stress_gan140k.json"))}
+    return table(["Damage", *found], [[name, *(percent(c[key]["balanced_accuracy"]) for c in found.values())] for key, name in DAMAGE.items()])
 
 
-def training_log() -> str:
-    reports = ROOT / "reports"
-    parts = ["# Training log\n", "Written by `scripts/summarise_reports.py` from the files in `reports/`. Every model was trained on "
-             "StyleGAN faces and real photos, and every choice was made on validation pictures. Results on the test sets are in the "
-             "[README](README.md#results).\n\nEarlier entries were withdrawn: they described runs whose reports are missing, and "
-             "results that were measured on synthetic test data.\n", "# Final models\n"]
+def check24() -> str:
+    totals = read(REPORTS / "check24.json")["totals"]
+    return table(["Called fake", "12 real photos", "6 StyleGAN faces", "6 Stable Diffusion XL faces"],
+                 [[MODELS[m], *(str(t[k]) for k in ("real", "stylegan", "diffusion"))] for m, t in totals.items()])
+
+
+def data() -> str:
+    gan, other = read(REPORTS / "data" / "gan140k.json"), read(REPORTS / "data" / "deepfakeface.json")
+    kept, near = gan["kept"], gan["dropped_duplicates"]["near"]
+    rows = [[f"140k, {split}", f"{kept[f'{key}/real']:,}", f"{kept[f'{key}/fake']:,}"] for split, key in (("training", "train"), ("validation", "val"), ("test", "test"))]
+    outcome = other["outcome"]
+    rows.append(["DeepFakeFace, test only", f"{outcome['wiki']['kept']:,}", f"{sum(outcome[k]['kept'] for k in ('insight', 'inpainting', 'text2img')):,}"])
+    dropped = (f"From {gan['images_read']:,} pictures of the 140k set, {gan['dropped_duplicates']['total_images_dropped']:,} near copies were dropped: training pictures "
+               f"that resemble a test picture ({near['train also in test']:,}) or a validation picture ({near['train also in val']:,}), and validation pictures that "
+               f"resemble a test picture ({near['val also in test']:,}). Some count twice. In {sum(gan['no_face_found'].values())} pictures no face was found.")
+    small = ", ".join(f"{outcome[k]['no face of at least 100 px']:,} {name}" for k, name in (("wiki", "real photos"), ("insight", "face swaps"), ("inpainting", "inpainted pictures"), ("text2img", "text-to-image pictures")))
+    edge = sum(o["face too close to the edge"] for o in outcome.values())
+    hints = read(REPORTS / "data" / "gan140k_giveaways.json")["auc"]
+    giveaways = (f"A classifier that never saw the face reached an AUC of {hints['file details']:.2f} from file details, {hints['borders']:.2f} from the borders and "
+                 f"{hints['colour']:.2f} from colours, where 0.5 is guessing. So there are weak hints besides the face, but nothing that explains the results.")
+    return (table(["Set", "Real", "Fake"], rows) + f"\n\n{dropped}\n\n{giveaways}\n\nFrom DeepFakeFace, pictures were read until there were enough with a face of at least 100 pixels. "
+            f"Skipped on the way: {small} without such a face, and {edge:,} pictures with a face too close to the edge.")
+
+
+def training() -> str:
+    rows = []
     for model, title in MODELS.items():
-        for path in sorted((reports / model).glob("training_*.json")):
-            parts.append(run_section(title, "", read(path), read(reports / model / path.name.replace("training", "validation"))))
-    ensemble = read(reports / "ensemble" / "selection_gan140k.json")
-    if ensemble:
-        d = ensemble["difference_in_balanced_accuracy"]
-        names = {**MODELS, "mean": "the mean of all models", "logistic regression": "logistic regression over all models"}
-        parts.append(f"## Combining the models\n\nThe best combination ({names[ensemble['best_combination']]}) differs from the best single model "
-                     f"({names[ensemble['best_single']]}) by {100 * d['value']:+.2f} points of balanced accuracy on damaged validation pictures, "
-                     f"95% interval {100 * d['confidence_95'][0]:+.2f} to {100 * d['confidence_95'][1]:+.2f}. "
-                     f"{'It is used.' if ensemble['kept'] else 'That is not a clear gain, so it is not used.'}\n")
-    parts.append("# Experiments\n\nOne change at a time. A change is kept only if something improves beyond the 95% intervals and nothing gets worse beyond them.\n")
-    steps = {e["after"]: e for e in read(reports / "experiments" / "log.json") or []}
-    for folder in sorted(p for p in (reports / "experiments").iterdir() if p.is_dir()):
-        training = read(folder / "training.json")
-        if training is None:
-            continue
-        text, step = "", steps.get(folder.name)
-        if step:
-            listed = {k: ", ".join(f"`{c}`" for c in step[f"{k}_beyond_interval"]) or "nothing" for k in ("better", "worse")}
-            text = (f"Change against `{step['before']}`: {step['change']}. Clearly better: {listed['better']}. Clearly worse: {listed['worse']}. "
-                    f"**{'Kept' if step['kept_by_rule'] else 'Not kept'}.**")
-        elif folder.name == "shuffled-labels":
-            text = "A check for cheating: the labels were shuffled, so the model must not learn anything. An AUC near 0.5 or below is the right result."
-        parts.append(run_section(f"`{folder.name}`", text, training, read(folder / "validation_gan140k.json")))
-    return "\n".join(parts)
+        t = read(REPORTS / model / "training_gan140k.json")
+        if t:
+            s = t["training"]
+            rows.append([title, f"{t['parameters'] / 1e6:.1f} million", str(len(t["epochs"])), str(t["best"]["epoch"]), str(s["batch_size"]),
+                         f"{s['lr_backbone']:g}, {s['lr_head']:g}", f"{t['training_minutes']:.0f} min"])
+    text = [table(["Model", "Parameters", "Epochs", "Best epoch", "Batch", "Learning rate, backbone and last layer", "Time"], rows), ""]
+    for step in read(REPORTS / "experiments" / "log.json") or []:
+        better, worse = (", ".join(DAMAGE[c].lower() for c in step[f"{k}_beyond_interval"]) or "nothing" for k in ("better", "worse"))
+        text.append(f"- `{step['after']}` against `{step['before']}`: clearly better on {better}; clearly worse on {worse}. {'Kept' if step['kept_by_rule'] else 'Not kept'}.")
+    shuffled = read(REPORTS / "experiments" / "shuffled-labels" / "training.json")
+    if shuffled:
+        text.append(f"- Labels shuffled on purpose, to look for leaks: best validation AUC {shuffled['best']['auc']:.3f}. Anything well above 0.5 would mean that the answer leaks.")
+    choice = read(REPORTS / "ensemble" / "selection_gan140k.json")
+    if choice:
+        d = choice["difference_in_balanced_accuracy"]
+        text.append(f"- All models combined, against the best single one: {100 * d['value']:+.2f} points of balanced accuracy on damaged validation pictures "
+                    f"({100 * d['confidence_95'][0]:+.2f} to {100 * d['confidence_95'][1]:+.2f}). {'Used' if choice['kept'] else 'No clear gain, so not used'}.")
+    return "\n".join(text)
+
+
+def fill(readme: str, parts: dict[str, str]) -> str:
+    for name, text in parts.items():
+        start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+        if readme.count(start) != 1 or readme.count(end) != 1:
+            sys.exit(f"README.md needs the markers {start} and {end}, once each")
+        before, rest = readme.split(start)
+        readme = f"{before}{start}\n{text}\n{end}{rest.split(end)[1]}"
+    return readme
 
 
 def main() -> None:
@@ -127,14 +153,11 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     summary = build()
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    if START not in readme or END not in readme:
-        sys.exit(f"README.md needs the markers {START} and {END}")
-    before, rest = readme.split(START, 1)
+    parts = {"test": results(summary, "test"), "unseen": results(summary, "unseen"), "kinds": kinds(summary), "validation": results(summary, "validation"),
+             "damage": damage(), "check24": check24(), "data": data(), "training": training()}
     wanted = {
-        ROOT / "README.md": f"{before}{START}\n{table(summary)}\n{END}{rest.split(END, 1)[1]}",
-        ROOT / "reports" / "summary.json": json.dumps(summary, indent=2) + "\n",
-        ROOT / "TRAINING_LOG.md": training_log(),
+        ROOT / "README.md": fill((ROOT / "README.md").read_text(encoding="utf-8"), parts),
+        REPORTS / "summary.json": json.dumps(summary, indent=2) + "\n",
     }
     stale = [p for p, text in wanted.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     if args.check:
@@ -142,7 +165,7 @@ def main() -> None:
             sys.exit("out of date, run scripts/summarise_reports.py: " + ", ".join(p.name for p in stale))
         return
     for path in stale:
-        path.write_text(wanted[path], encoding="utf-8")
+        path.write_text(wanted[path], encoding="utf-8", newline="\n")
         print(f"updated {path.relative_to(ROOT)}")
 
 

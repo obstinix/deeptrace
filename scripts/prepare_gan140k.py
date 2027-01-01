@@ -215,7 +215,7 @@ def main() -> None:
     part_dir = args.data_dir / DATASET / "parts" / version
     part_dir.mkdir(parents=True, exist_ok=True)
     tasks, parts = [], []
-    for file in sorted(args.parquet_dir.glob("f140-*.parquet")):
+    for file in sorted(args.parquet_dir.glob("*.parquet")):
         match = re.search(args.pattern, file.stem)
         if not match:
             continue
