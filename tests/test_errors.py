@@ -34,7 +34,7 @@ def error(response, status, code):
     return body["error"]["message"]
 
 
-PUBLIC = {"/", "/index.html", "/webhooks", "/webhooks.html", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json", "/api/health", "/api/config"}
+PUBLIC = {"/", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json", "/api/health", "/api/config"}
 
 
 def test_every_route_needs_a_key_unless_it_is_listed_as_public(client):

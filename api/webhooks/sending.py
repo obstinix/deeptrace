@@ -146,6 +146,8 @@ def post(url: str, body: bytes, headers: dict[str, str], allow_localhost: bool) 
         path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         connection.request("POST", path, body, headers)
         status = connection.getresponse().status
+        if expired.is_set():
+            raise TimeoutError
         redirected = 300 <= status < 400
         return Attempt(status, "Redirects are not followed." if redirected else None, elapsed())
     except (OSError, ValueError, http.client.HTTPException) as error:
