@@ -411,12 +411,12 @@ Scope: AI-generated faces only; not trained on face swaps.
 
 | Model | Test | Balanced accuracy (95% interval) | AUC | Fakes caught | Real photos wrongly flagged |
 |---|---|---|---|---|---|
-| EfficientNet-B0 | StyleGAN faces, test | not measured yet | | | |
-| EfficientNet-B0 | DeepFakeFace, never trained on | not measured yet | | | |
-| EfficientNet-B3 | StyleGAN faces, test | not measured yet | | | |
-| EfficientNet-B3 | DeepFakeFace, never trained on | not measured yet | | | |
-| ViT-B/16 | StyleGAN faces, test | not measured yet | | | |
-| ViT-B/16 | DeepFakeFace, never trained on | not measured yet | | | |
+| EfficientNet-B0 | StyleGAN faces, test | 99.6% (99.5% to 99.7%) | 0.9997 | 99.6% | 0.5% |
+| EfficientNet-B0 | DeepFakeFace, never trained on | 49.8% (49.6% to 49.9%) | 0.4766 | 0.3% | 0.8% |
+| EfficientNet-B3 | StyleGAN faces, test | 99.9% (99.9% to 100.0%) | 1.0000 | 99.9% | 0.0% |
+| EfficientNet-B3 | DeepFakeFace, never trained on | 49.9% (49.8% to 50.0%) | 0.4640 | 0.4% | 0.5% |
+| ViT-B/16 | StyleGAN faces, test | 99.9% (99.9% to 100.0%) | 1.0000 | 99.9% | 0.0% |
+| ViT-B/16 | DeepFakeFace, never trained on | 50.4% (50.2% to 50.6%) | 0.4945 | 1.6% | 0.7% |
 <!-- results:end -->
 
 ## Training Your Own Models

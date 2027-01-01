@@ -54,8 +54,132 @@
         },
         "called_fake_by_source": null
       },
-      "test": null,
-      "unseen": null
+      "test": {
+        "label": "StyleGAN faces, test",
+        "report": "reports/efficientnet_b0/gan140k_standard.json",
+        "dataset": "gan140k",
+        "split": "test",
+        "counts": {
+          "real": 10000,
+          "fake": 10000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+        "balanced_accuracy": 0.99575,
+        "auc": 0.999663,
+        "recall": 0.9963,
+        "false_positive_rate": 0.0048,
+        "equal_error_rate": 0.004,
+        "precision": 0.995205,
+        "f1": 0.995752,
+        "calibration_error": 0.001372,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.994756,
+            0.996593
+          ],
+          "auc": [
+            0.999393,
+            0.999864
+          ],
+          "recall": [
+            0.995026,
+            0.997487
+          ],
+          "false_positive_rate": [
+            0.003524,
+            0.006342
+          ],
+          "equal_error_rate": [
+            0.003196,
+            0.004997
+          ],
+          "precision": [
+            0.993716,
+            0.996521
+          ],
+          "f1": [
+            0.994785,
+            0.996572
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "unseen": {
+        "label": "DeepFakeFace, never trained on",
+        "report": "reports/efficientnet_b0/deepfakeface_unseen.json",
+        "dataset": "deepfakeface",
+        "split": "test",
+        "counts": {
+          "real": 6000,
+          "fake": 6000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+        "balanced_accuracy": 0.497667,
+        "auc": 0.4766,
+        "recall": 0.003,
+        "false_positive_rate": 0.007667,
+        "equal_error_rate": 0.5165,
+        "precision": 0.28125,
+        "f1": 0.005937,
+        "calibration_error": 0.496876,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.496355,
+            0.498956
+          ],
+          "auc": [
+            0.466311,
+            0.486027
+          ],
+          "recall": [
+            0.001652,
+            0.004394
+          ],
+          "false_positive_rate": [
+            0.005533,
+            0.009905
+          ],
+          "equal_error_rate": [
+            0.507091,
+            0.52511
+          ],
+          "precision": [
+            0.174586,
+            0.39395
+          ],
+          "f1": [
+            0.003273,
+            0.008694
+          ]
+        },
+        "called_fake_by_source": {
+          "inpainting": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.0005,
+            "auc_against_all_real": 0.468986
+          },
+          "insight": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.004,
+            "auc_against_all_real": 0.492814
+          },
+          "text2img": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.0045,
+            "auc_against_all_real": 0.467999
+          },
+          "wiki": {
+            "label": "real",
+            "images": 6000,
+            "called_fake": 0.007667
+          }
+        }
+      }
     },
     "efficientnet_b3": {
       "title": "EfficientNet-B3",
@@ -110,8 +234,132 @@
         },
         "called_fake_by_source": null
       },
-      "test": null,
-      "unseen": null
+      "test": {
+        "label": "StyleGAN faces, test",
+        "report": "reports/efficientnet_b3/gan140k_standard.json",
+        "dataset": "gan140k",
+        "split": "test",
+        "counts": {
+          "real": 10000,
+          "fake": 10000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb",
+        "balanced_accuracy": 0.99945,
+        "auc": 0.999997,
+        "recall": 0.9992,
+        "false_positive_rate": 0.0003,
+        "equal_error_rate": 0.0006,
+        "precision": 0.9997,
+        "f1": 0.99945,
+        "calibration_error": 0.000719,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.99905,
+            0.99975
+          ],
+          "auc": [
+            0.999993,
+            0.999999
+          ],
+          "recall": [
+            0.998587,
+            0.999701
+          ],
+          "false_positive_rate": [
+            0.0,
+            0.000705
+          ],
+          "equal_error_rate": [
+            0.000299,
+            0.000999
+          ],
+          "precision": [
+            0.999297,
+            1.0
+          ],
+          "f1": [
+            0.99905,
+            0.99975
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "unseen": {
+        "label": "DeepFakeFace, never trained on",
+        "report": "reports/efficientnet_b3/deepfakeface_unseen.json",
+        "dataset": "deepfakeface",
+        "split": "test",
+        "counts": {
+          "real": 6000,
+          "fake": 6000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb",
+        "balanced_accuracy": 0.499167,
+        "auc": 0.464042,
+        "recall": 0.0035,
+        "false_positive_rate": 0.005167,
+        "equal_error_rate": 0.526333,
+        "precision": 0.403846,
+        "f1": 0.00694,
+        "calibration_error": 0.499217,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.497974,
+            0.500372
+          ],
+          "auc": [
+            0.453581,
+            0.474589
+          ],
+          "recall": [
+            0.002028,
+            0.005157
+          ],
+          "false_positive_rate": [
+            0.003473,
+            0.007085
+          ],
+          "equal_error_rate": [
+            0.517169,
+            0.534596
+          ],
+          "precision": [
+            0.266641,
+            0.541667
+          ],
+          "f1": [
+            0.004033,
+            0.010199
+          ]
+        },
+        "called_fake_by_source": {
+          "inpainting": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.001,
+            "auc_against_all_real": 0.419619
+          },
+          "insight": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.007,
+            "auc_against_all_real": 0.520315
+          },
+          "text2img": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.0025,
+            "auc_against_all_real": 0.452193
+          },
+          "wiki": {
+            "label": "real",
+            "images": 6000,
+            "called_fake": 0.005167
+          }
+        }
+      }
     },
     "vit_b16": {
       "title": "ViT-B/16",
@@ -166,8 +414,132 @@
         },
         "called_fake_by_source": null
       },
-      "test": null,
-      "unseen": null
+      "test": {
+        "label": "StyleGAN faces, test",
+        "report": "reports/vit_b16/gan140k_standard.json",
+        "dataset": "gan140k",
+        "split": "test",
+        "counts": {
+          "real": 10000,
+          "fake": 10000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
+        "balanced_accuracy": 0.9993,
+        "auc": 0.999999,
+        "recall": 0.9989,
+        "false_positive_rate": 0.0003,
+        "equal_error_rate": 0.0007,
+        "precision": 0.9997,
+        "f1": 0.9993,
+        "calibration_error": 0.000396,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.9989,
+            0.999651
+          ],
+          "auc": [
+            0.999997,
+            1.0
+          ],
+          "recall": [
+            0.998191,
+            0.999501
+          ],
+          "false_positive_rate": [
+            0.0,
+            0.000697
+          ],
+          "equal_error_rate": [
+            0.000301,
+            0.001093
+          ],
+          "precision": [
+            0.999302,
+            1.0
+          ],
+          "f1": [
+            0.998899,
+            0.999652
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "unseen": {
+        "label": "DeepFakeFace, never trained on",
+        "report": "reports/vit_b16/deepfakeface_unseen.json",
+        "dataset": "deepfakeface",
+        "split": "test",
+        "counts": {
+          "real": 6000,
+          "fake": 6000
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
+        "balanced_accuracy": 0.504333,
+        "auc": 0.494497,
+        "recall": 0.015667,
+        "false_positive_rate": 0.007,
+        "equal_error_rate": 0.5145,
+        "precision": 0.691176,
+        "f1": 0.030639,
+        "calibration_error": 0.494221,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.502255,
+            0.506079
+          ],
+          "auc": [
+            0.483852,
+            0.504778
+          ],
+          "recall": [
+            0.012446,
+            0.018807
+          ],
+          "false_positive_rate": [
+            0.004996,
+            0.009309
+          ],
+          "equal_error_rate": [
+            0.505937,
+            0.523603
+          ],
+          "precision": [
+            0.6,
+            0.764719
+          ],
+          "f1": [
+            0.024412,
+            0.036739
+          ]
+        },
+        "called_fake_by_source": {
+          "inpainting": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.017,
+            "auc_against_all_real": 0.474039
+          },
+          "insight": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.026,
+            "auc_against_all_real": 0.560178
+          },
+          "text2img": {
+            "label": "fake",
+            "images": 2000,
+            "called_fake": 0.004,
+            "auc_against_all_real": 0.449274
+          },
+          "wiki": {
+            "label": "real",
+            "images": 6000,
+            "called_fake": 0.007
+          }
+        }
+      }
     }
   }
 }
