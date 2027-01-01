@@ -15,6 +15,7 @@ Public endpoints (no auth required) are listed in PUBLIC_PATHS.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
@@ -36,6 +37,9 @@ PUBLIC_PATHS = {
     "/openapi.json",
     "/redoc",
 }
+
+
+_running: set[asyncio.Task] = set()
 
 
 @dataclass
@@ -123,11 +127,12 @@ async def require_auth(
         ) from None
 
     # Background: update last_seen + usage (non-blocking, fire and forget)
-    import asyncio
     endpoint  = request.url.path
     bytes_in  = int(request.headers.get("content-length", 0))
-    asyncio.create_task(key_store.update_last_seen(key_id))
-    asyncio.create_task(key_store.record_usage(key_id, endpoint, bytes_in))
+    for work in (key_store.update_last_seen(key_id), key_store.record_usage(key_id, endpoint, bytes_in)):
+        task = asyncio.create_task(work)
+        _running.add(task)
+        task.add_done_callback(_running.discard)
 
     # In require_auth(), after computing rl_state:
     request.state.rl_state = rl_state

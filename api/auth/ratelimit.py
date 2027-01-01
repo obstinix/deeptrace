@@ -21,33 +21,14 @@ Keys:
 from __future__ import annotations
 
 import hashlib
-import os
 import time
 
 import redis
+from worker.redis_url import broker_url, with_database
 
+REDIS_URL = broker_url()
 
-def _sanitize_redis_url(val: str) -> str:
-    raw_val = val
-    val = (val or "").strip()
-    if not val:
-        return ""
-    if "redis://" in val:
-        val = val[val.find("redis://"):]
-    elif "rediss://" in val:
-        val = val[val.find("rediss://"):]
-    val = val.split()[0]
-    if "rediss://" not in val and ("--tls" in raw_val or "upstash.io" in val):
-        val = val.replace("redis://", "rediss://")
-    if val.startswith("rediss://") and "ssl_cert_reqs=" not in val:
-        separator = "&" if "?" in val else "?"
-        val = f"{val}{separator}ssl_cert_reqs=none"
-    return val.strip()
-
-REDIS_URL = _sanitize_redis_url(os.environ.get("CELERY_BROKER_URL")) or "redis://localhost:6379/0"
-
-# Use DB 2 for auth/rate-limit state (0=broker, 1=celery results)
-_AUTH_REDIS_URL = REDIS_URL.rsplit("/", 1)[0] + "/2"
+_AUTH_REDIS_URL = with_database(REDIS_URL, 2)
 
 
 def _r() -> redis.Redis:
@@ -172,7 +153,7 @@ def check_and_increment(
 
 def _cache_key(raw_key: str) -> str:
     """Hash the raw key for cache storage — never store the key itself."""
-    h = hashlib.sha256(raw_key.encode()).hexdigest()[:16]
+    h = hashlib.sha256(raw_key.encode()).hexdigest()
     return f"dt:auth:cache:{h}"
 
 

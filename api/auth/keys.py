@@ -172,9 +172,8 @@ async def create_key(
 
 async def get_key_by_id(key_id: str) -> dict[str, Any] | None:
     async with await _get_db() as db:
-        row = await db.execute_fetchone(
-            "SELECT * FROM api_keys WHERE id = ?", (key_id,)
-        )
+        cursor = await db.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,))
+        row = await cursor.fetchone()
     return dict(row) if row else None
 
 
