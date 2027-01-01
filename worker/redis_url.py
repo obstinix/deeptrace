@@ -9,7 +9,7 @@ def clean_redis_url(value: str | None) -> str:
     text = (value or "").strip()
     if not text:
         return ""
-    wants_tls = "--tls" in text or "upstash.io" in text
+    wants_tls = "--tls" in text
     for scheme in ("rediss://", "redis://"):
         if scheme in text:
             text = text[text.find(scheme):]

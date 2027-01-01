@@ -598,7 +598,7 @@ npm run dev
 ### Tests
 
 ```bash
-pip install -r requirements-dev.txt onnx==1.22.0 onnxruntime==1.32.0
+pip install -r requirements-deploy.txt -r requirements-dev.txt onnx==1.22.0 onnxruntime==1.32.0
 pytest
 cd site
 npm test
