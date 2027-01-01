@@ -7,9 +7,9 @@ export default defineConfig({
   site: "https://obstinix.github.io",
   base: "/deeptrace",
   integrations: [react(), mdx(), sitemap()],
+  markdown: { shikiConfig: { themes: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" }, defaultColor: false } },
   vite: {
     worker: { format: "es" },
-    // preprocess.json and the reports live outside site/
     server: { fs: { allow: [".."] } },
   },
 });

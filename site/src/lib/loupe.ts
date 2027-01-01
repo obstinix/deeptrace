@@ -1,5 +1,4 @@
-// The loupe: one small WebGL2 canvas that redraws the part of the picture under it.
-import { SPECTRUM_SIZE, spectrum, type Lens } from "../lib/lenses";
+import { SPECTRUM_SIZE, spectrum, type Lens } from "./lenses";
 
 const VERTEX = `#version 300 es
 in vec2 position; out vec2 at;
@@ -9,9 +8,9 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 at; out vec4 colour;
 uniform sampler2D photo, errors, bands, heat;
-uniform vec2 size;      // picture in pixels
-uniform vec2 centre;    // point under the loupe, in pixels
-uniform float reach;    // picture pixels from the middle to the rim
+uniform vec2 size;
+uniform vec2 centre;
+uniform float reach;
 uniform int lens;
 
 vec3 pixel(sampler2D s, vec2 p) { return texelFetch(s, ivec2(clamp(floor(p), vec2(0.0), size - 1.0)), 0).rgb; }
@@ -19,12 +18,11 @@ vec3 pixel(sampler2D s, vec2 p) { return texelFetch(s, ivec2(clamp(floor(p), vec
 void main() {
   float r = length(at);
   if (r > 1.0) discard;
-  // Glass bends the view a little near the rim
   vec2 bent = at * (1.0 + 0.10 * pow(r, 6.0));
   vec2 p = centre + vec2(bent.x, -bent.y) * reach;
   bool outside = any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size));
   vec3 c;
-  if (lens == 1) {                       // grain: the pixel minus its surroundings
+  if (lens == 1) {
     vec3 sum = vec3(0.0); float total = 0.0;
     for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
       float w = exp(-float(x * x + y * y) / 3.0);
@@ -36,15 +34,15 @@ void main() {
   } else if (lens == 3) {
     c = pixel(errors, p);
   } else if (lens == 4) {
-    vec4 h = texture(heat, p / size);    // r: towards fake, g: towards real, a: inside a face
+    vec4 h = texture(heat, p / size);
     float grey = dot(pixel(photo, p), vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(grey), mix(vec3(0.84, 0.20, 0.12), vec3(1.0, 0.86, 0.80), grey), h.r);
+    c = mix(vec3(grey), mix(vec3(0.80, 0.18, 0.10), vec3(1.0, 0.86, 0.80), grey), h.r);
     c = mix(c, c * 0.35, h.g);
     c = mix(vec3(grey) * 0.6 + 0.3, c, h.a);
   } else {
     c = pixel(photo, p);
   }
-  if (outside) c = vec3(0.94, 0.96, 0.957);
+  if (outside) c = vec3(0.90);
   float rim = smoothstep(0.90, 1.0, r);
   c *= 1.0 - 0.38 * rim;
   c += 0.16 * smoothstep(0.12, 0.0, abs(r - 0.93)) * max(0.0, dot(normalize(at + 1e-4), vec2(-0.6, 0.8)));

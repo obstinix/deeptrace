@@ -1,16 +1,18 @@
 ---
 import Break from "../components/Break";
 import Base from "../layouts/Base.astro";
+import { to } from "../lib/site";
 ---
-<Base title="Break the detector: DeepTrace" description="Damage a photo step by step and watch where DeepTrace changes its mind.">
-  <article>
-    <h1>Break the detector</h1>
-    <p>Pictures get compressed, shrunk and cropped as they travel. Damage one yourself and see when DeepTrace changes its mind. A detector that flips easily should not be trusted with that kind of picture.</p>
+<Base title="Break it" description="Damage a photo step by step and watch where DeepTrace changes its mind.">
+  <div class="wrap page">
+    <h1>Break it</h1>
+    <p class="lead">Pictures get compressed, shrunk and cropped as they travel. Damage one yourself and see where the answer flips. A detector that flips easily should not be trusted with that kind of picture.</p>
     <Break client:load />
-  </article>
+    <p class="after">This tests one face at a time. The <a href={to("results/#damage")}>results page</a> has the same kinds of damage measured on thousands of pictures.</p>
+  </div>
 </Base>
 <style>
-  article { padding: clamp(1rem, 3vw, 2.5rem) var(--page) 0; }
-  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
-  p { max-width: 60ch; font-size: 1.1875rem; margin-block: 1.2rem 2rem; }
+  .page { padding-top: clamp(2rem, 5vw, 4.5rem); min-height: 70vh; }
+  .lead { margin-block: 1.5rem 2.5rem; }
+  .after { margin-top: 6rem; max-width: 42em; }
 </style>

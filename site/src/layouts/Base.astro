@@ -1,65 +1,63 @@
 ---
 import "../styles/global.css";
+import Footer from "../components/shell/Footer.astro";
+import Header from "../components/shell/Header.astro";
+import Search from "../components/shell/Search.astro";
+import { to } from "../lib/site";
 
-interface Props { title: string; description: string }
-const { title, description } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const pages = [["", "Examine"], ["break-it/", "Break it"], ["results/", "Results"], ["how-it-works/", "How it works"], ["docs/", "Docs"]];
-const here = Astro.url.pathname.replace(base, "").replace(/\/?$/, "/").replace(/^\/$/, "");
-const canonical = new URL(Astro.url.pathname, Astro.site);
+interface Props { title: string; description: string; bare?: boolean }
+const { title, description, bare = false } = Astro.props;
+const full = title.startsWith("DeepTrace") ? title : `${title} | DeepTrace`;
+const address = new URL(Astro.url.pathname, Astro.site);
+const card = new URL(to("social.png"), Astro.site);
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
+    <title>{full}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href={`${base}icon.svg`} />
-    <meta property="og:title" content={title} />
+    <link rel="canonical" href={address} />
+    <link rel="icon" type="image/svg+xml" href={to("icon.svg")} />
+    <meta property="og:title" content={full} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    <meta property="og:url" content={address} />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content={new URL(`${base}social.png`, Astro.site)} />
-    <meta property="og:image:alt" content="DeepTrace: put a photo on the table" />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:alt" content="DeepTrace: look closely at a photo" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#f1f5f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#150c0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f6f6" />
+    <script is:inline>
+      (() => {
+        const dark = matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+          let chosen = null;
+          try { chosen = localStorage.getItem("theme"); } catch {}
+          const theme = chosen ?? (dark.matches ? "dark" : "light");
+          document.documentElement.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#121413" : "#f5f6f6";
+        };
+        apply();
+        dark.addEventListener("change", apply);
+      })();
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header>
-      <a class="brand" href={base} aria-label="DeepTrace, home">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <path d="M3 3h26v18l-8 8H3z" fill="currentColor" />
-          <path d="M7 8h18v10.500l-6 5.500H7z" fill="var(--table)" />
-          <path d="M29 21h-8v8z" fill="var(--pencil)" />
-        </svg>
-        <span>DeepTrace</span>
-      </a>
-      <nav aria-label="Pages">
-        {pages.map(([path, name]) => <a href={base + path} aria-current={here === path || (path === "docs/" && here.startsWith(path)) ? "page" : undefined}>{name}</a>)}
-        <a href="https://github.com/obstinix/deeptrace">Source code</a>
-      </nav>
-    </header>
-    <main id="main"><slot /></main>
-    <footer>
-      <p>DeepTrace gives an estimate, not proof. Do not use it alone to accuse anyone.</p>
-      <p>Made by <a href="https://github.com/obstinix">obstinix</a>. The model is for research use.</p>
-    </footer>
+    <Header />
+    <main id="main" tabindex="-1"><slot /></main>
+    {!bare && <Footer />}
+    <Search />
+    <script>
+      import { listen } from "../scripts/pencil";
+      listen();
+    </script>
   </body>
 </html>
 
 <style>
-  .skip { position: absolute; left: 1rem; top: -4rem; z-index: 20; padding: 0.6rem 1rem; background: var(--pencil); color: var(--pencil-ink); }
-  .skip:focus { top: 1rem; }
-  header, footer { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: center; justify-content: space-between; padding: 1rem var(--page); }
-  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 680; font-size: 1.2rem; letter-spacing: -0.02em; text-decoration: none; min-height: 44px; }
-  nav { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
-  nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-  nav a:hover { text-decoration: underline 3px var(--pencil); }
-  nav a[aria-current] { font-weight: 640; text-decoration: underline 3px var(--pencil); }
-  footer { margin-top: 5rem; padding-block: 1.6rem 2.4rem; border-top: 1px solid var(--table-edge); color: var(--faint); font-size: 0.9375rem; }
-  footer p { max-width: 60ch; }
+  .skip { position: fixed; left: 1rem; top: -5rem; z-index: 40; padding: 0.75rem 1rem; background: var(--ink); color: var(--paper); }
+  .skip:focus { top: 0.5rem; }
+  main:focus { outline: none; box-shadow: none; }
 </style>

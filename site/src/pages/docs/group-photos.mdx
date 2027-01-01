@@ -1,0 +1,37 @@
+---
+layout: ../../layouts/Docs.astro
+title: Group photos
+description: Score every face in a picture and decide how they add up.
+---
+import { to } from "../../lib/site";
+
+`POST /api/predict/group` is made for pictures with many people. It scores all faces in one go and returns one verdict by a strategy that you choose.
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/predict/group?strategy=majority&include_crops=false" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -F "file=@group.jpg;type=image/jpeg"
+```
+
+## Strategies
+
+| `strategy` | The picture counts as fake if |
+|---|---|
+| `any_fake` | one face scores above 0.5. This is the default and the strictest. |
+| `majority` | more than half of the faces score above 0.5. |
+| `weighted` | the average score is above 0.5, where larger faces count more. |
+| `confident` | one face reaches `confidence_threshold`, which is 0.7 unless you change it. |
+
+With many faces, `any_fake` raises more false alarms: every real face is another chance to be wrong. For a group of 20, prefer `confident` with a high threshold.
+
+## Small faces
+
+Faces under 40 pixels are always ignored, because there is too little to look at. Raise `min_face_fraction` to leave out more of the background: `0.01` ignores faces that cover less than 1% of the picture.
+
+`max_faces` stops after that many faces, the most clearly found ones first. The limit is 50.
+
+## Keep the answer small
+
+Every face crop is a picture of its own inside the JSON. Send `include_crops=false` if you only need scores. Heatmaps are off unless you ask for them with `include_explainability=true`.
+
+<p>See <a href={`${to("docs/api/examine/")}#post-predict-group`}>every parameter and a real answer</a>.</p>

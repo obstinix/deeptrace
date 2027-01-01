@@ -1,0 +1,108 @@
+---
+layout: ../../layouts/Docs.astro
+title: Webhooks
+description: Your server calls an address of yours when a job ends, and signs every message.
+---
+import { Code } from "astro:components";
+import Tabs from "../../components/docs/Tabs.astro";
+import Tester from "../../components/docs/Tester";
+import fastapi from "../../receivers/fastapi.py?raw";
+import express from "../../receivers/express.js?raw";
+import { webhooks } from "../../lib/api";
+import { to } from "../../lib/site";
+
+export const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" };
+export const delivered = webhooks.events["job.completed video"];
+
+Webhooks are sent by the DeepTrace server that you run. This website is static and sends nothing.
+
+## Turn them on
+
+The server needs a key to encrypt the signing secrets in its database. Make one and set it before you start the server:
+
+```bash
+export DEEPTRACE_WEBHOOK_KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+```
+
+Keep the same key from then on. With a new one, old webhooks can no longer be signed.
+
+## Create a webhook
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/webhooks" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/hooks/deeptrace", "events": ["job.completed", "job.failed"]}'
+```
+
+The answer contains a `secret` that starts with `whsec_`. It is shown only this once. Store it where your receiver can read it.
+
+Each key can have up to 10 webhooks, and sees only its own.
+
+## Events
+
+| Event | When it is sent |
+|---|---|
+| `job.completed` | A video or an explanation is ready. |
+| `job.failed` | It could not be done. `data.error` says why. |
+| `job.cancelled` | Somebody cancelled it. |
+| `webhook.test` | You asked for a test. |
+
+Here is a real delivery for a finished video:
+
+<pre tabindex="0"><code>{Object.entries(delivered.headers).map(([name, value]) => `${name}: ${value}`).join("\n")}{"\n\n"}{JSON.stringify(delivered.body, null, 2)}</code></pre>
+
+The message is small on purpose. Fetch the whole result from `data.poll_url`. Explanations have `"kind": "explanation"`.
+
+## Check the signature
+
+Anyone can send a request to your address, so check every one before you believe it:
+
+1. Take the raw body, before anything parses it.
+2. Put the timestamp, a full stop and the raw body together.
+3. Compute the HMAC-SHA256 of that with your secret and write it in hexadecimal after `sha256=`.
+4. Compare it with `X-DeepTrace-Signature`, using a comparison that always takes the same time.
+5. Refuse messages with a timestamp more than five minutes old, so that nobody can replay one.
+
+## Receivers to copy
+
+<Tabs group="receiver" names={["FastAPI", "Express"]}>
+  <div><Code code={fastapi} lang="python" themes={themes} defaultColor={false} /></div>
+  <div><Code code={express} lang="js" themes={themes} defaultColor={false} /></div>
+</Tabs>
+
+Both remember which deliveries they have seen. Use a database for that if your receiver restarts or runs more than once.
+
+## Try a signature
+
+The fields hold a real example. Change one character and check again.
+
+<Tester client:visible example={webhooks.example} />
+
+## Send a test
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/webhooks/WEBHOOK_ID/test" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+Then look at what happened:
+
+```bash
+curl "$DEEPTRACE_URL/api/webhooks/WEBHOOK_ID/deliveries" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+## When your receiver is down
+
+Any answer from 200 to 299 counts as received. Answer quickly and do slow work afterwards, because the server waits 10 seconds at most.
+
+Everything else is tried again after 10 seconds, 1 minute, 5 minutes, 30 minutes and 2 hours. After six attempts the delivery is marked `failed`. `X-DeepTrace-Delivery` stays the same for every attempt, while the timestamp and signature are new. The log of attempts is kept for 30 days.
+
+The same message can arrive twice, for example when your answer gets lost on the way. That is why the receivers above remember the delivery's id.
+
+## Which addresses are allowed
+
+Addresses must use https. Private, local and reserved networks are refused, and so are the addresses where cloud providers keep their servers' credentials. This is checked when you create the webhook and again for every connection. Redirects are not followed.
+
+To test on your own computer, start the server with `DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST=1`. Then `http://localhost` works too. Leave it off on a real server.
+
+<p>See <a href={to("docs/api/webhooks/")}>the webhook endpoints</a> with every parameter and recorded answers.</p>

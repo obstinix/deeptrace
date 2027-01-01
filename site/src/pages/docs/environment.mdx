@@ -1,0 +1,38 @@
+---
+layout: ../../layouts/Docs.astro
+title: Environment variables
+description: Every setting that the server and the worker read. All of them are optional.
+---
+| Variable | If you leave it out | What it does |
+|---|---|---|
+| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Redis for the queue, job results and request counters. |
+| `CELERY_RESULT_BACKEND` | database 1 of the same Redis | Where Celery keeps its own notes about tasks. |
+| `CORS_ORIGINS` | `http://localhost:8000` | Websites that may call the API from a browser, separated by commas. |
+| `DEEPTRACE_DB_PATH` | `data/deeptrace.db` | File with keys, usage, webhooks and deliveries. |
+| `METRICS_DB_PATH` | `/tmp/deeptrace_metrics.db` | File with the request counters. |
+| `DEEPTRACE_UPLOAD_DIR` | `/tmp/deeptrace_jobs` | Folder for uploaded videos. The API and the worker must see the same one. |
+| `DEEPTRACE_VIDEO_MAX_MB` | `2000` | Largest video for any key, in megabytes. |
+| `DEEPTRACE_JOB_TTL` | `86400` | How long job results are kept, in seconds. |
+| `DEEPTRACE_WEBHOOK_KEY` | webhooks are off | Encrypts webhook secrets in the database. |
+| `DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST` | `0` | `1` allows webhook addresses on the server itself. Only for development. |
+| `PUBLIC_API_BASE_URL` | empty | Returned by `/api/config`, for web pages that need to know the server's public address. |
+
+The API and the worker need the same values for the Redis address and the upload folder.
+
+## Set them
+
+Docker Compose reads a file called `.env` in the project folder. `.env.example` is a copy to start from. It passes on `CORS_ORIGINS`, `DEEPTRACE_JOB_TTL`, `DEEPTRACE_VIDEO_MAX_MB` and the two webhook settings, and sets the paths and Redis addresses itself.
+
+Without Docker, set them in the terminal before you start the server:
+
+```bash
+export CORS_ORIGINS=https://your-site.example
+```
+
+## Make a webhook key
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Keep `.env` private. Git ignores it.

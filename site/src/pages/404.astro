@@ -1,16 +1,25 @@
 ---
 import Base from "../layouts/Base.astro";
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+import { to } from "../lib/site";
 ---
-<Base title="Page not found: DeepTrace" description="This page does not exist.">
-  <div>
+<Base title="Page not found" description="This page does not exist.">
+  <div class="wrap page">
     <h1>This frame is blank</h1>
-    <p>There is no page at this address. It may have moved, or the link has a typing error.</p>
-    <p><a href={base}>Go to the table</a></p>
+    <p class="lead">There is no page at this address. It may have moved, or the link has a typing error.</p>
+    <ul>
+      <li><a href={to("")}>Examine a photo</a></li>
+      <li><a href={to("docs/")}>Read the docs</a></li>
+      <li><button type="button" data-search>Search the docs</button></li>
+    </ul>
   </div>
 </Base>
+<script>
+  document.querySelector("[data-search]")!.addEventListener("click", () => document.getElementById("find")!.click());
+</script>
 <style>
-  div { padding: clamp(1rem, 3vw, 2.5rem) var(--page); display: grid; gap: 1.2rem; }
-  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; }
-  p { max-width: 50ch; font-size: 1.1875rem; }
+  .page { padding-top: clamp(3rem, 9vw, 8rem); min-height: 50vh; }
+  .lead { margin-block: 1.5rem 2rem; }
+  li { border-top: 1px solid var(--line); max-width: 24rem; }
+  a, button { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.22em; }
+  a:hover, button:hover { text-decoration-color: currentColor; }
 </style>

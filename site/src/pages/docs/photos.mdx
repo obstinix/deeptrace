@@ -1,0 +1,59 @@
+---
+layout: ../../layouts/Docs.astro
+title: Photos
+description: Send one photo and read what comes back.
+---
+import { OPERATIONS } from "../../lib/api";
+import { to } from "../../lib/site";
+
+export const answer = OPERATIONS.find((o) => o.id === "post-predict-image").cases.find((c) => c.status === 200).body;
+export const face = answer.face_results[0];
+
+```python
+import os
+
+import requests
+
+with open("photo.jpg", "rb") as file:
+    answer = requests.post(
+        os.environ["DEEPTRACE_URL"] + "/api/predict/image",
+        headers={"X-API-Key": os.environ["DEEPTRACE_KEY"]},
+        files={"file": ("photo.jpg", file, "image/jpeg")},
+        timeout=120,
+    )
+answer.raise_for_status()
+result = answer.json()
+print(result["outcome"], result["p_fake"])
+for face in result["face_results"]:
+    print(face["face_idx"], face["outcome"], face["p_fake"], face["bbox"])
+```
+
+The server finds every face, turns it upright, scores it and adds a heatmap. Photos can be JPEG, PNG or WebP. The rotation stored in the file is respected.
+
+## Read the answer
+
+| Field | What it tells you |
+|---|---|
+| `outcome` | `likely_fake`, `inconclusive` or `likely_real`. With several faces, the most suspicious one decides. |
+| `p_fake` | The score behind it, from 0 to 1. |
+| `face_results` | One entry per face, with its own box, score, outcome and heatmap. |
+| `model` | Which model answered, the fingerprint of its file and its two limits. Keep these if you store results. |
+| `annotated_image` | The photo with a box around every face. |
+
+<p>A real answer for a picture with {answer.faces_detected} {answer.faces_detected === 1 ? "face" : "faces"} had this entry for the first one. Pictures are shortened here.</p>
+
+<pre class="answer" tabindex="0"><code>{JSON.stringify(Object.fromEntries(["face_idx", "bbox", "prediction", "outcome", "p_fake", "detection_confidence", "explainability_method", "explainability"].map((key) => [key, face[key]])), null, 2)}</code></pre>
+
+## Use the outcome, not the prediction
+
+`prediction` only says whether the score is above 0.5. `outcome` uses the limits that were chosen for the model and knows a third answer, `inconclusive`. Show that as "no answer".
+
+Above all, do not show `likely_real` as "this photo is real". It means that no traces of StyleGAN were found. Most other kinds of fakes get the same result.
+
+## When no face is found
+
+The server answers 422 with the code `no_face` and no score. Faces smaller than about 40 pixels are ignored. If your file already is an aligned face crop, send `face_detect=false`.
+
+## Pick a model
+
+<p>Add <code>model=vit_b16</code> for the most accurate model. <a href={to("docs/models/")}>Models and calibration</a> compares them. <a href={`${to("docs/api/examine/")}#post-predict-ensemble`}><code>/api/predict/ensemble</code></a> averages all three, and <a href={`${to("docs/api/examine/")}#post-compare`}><code>/api/compare</code></a> shows them side by side.</p>

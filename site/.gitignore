@@ -3,8 +3,6 @@ dist/
 .astro/
 test-results/
 playwright-report/
-# Copied from the packages and the Python code by scripts/copy-runtime.mjs
-public/runtime/
 
 # Made by tests/make_parity_fixtures.py
 tests/fixtures/parity/

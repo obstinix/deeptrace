@@ -1,0 +1,16 @@
+---
+interface Props { share: number; label: string; tone?: "ink" | "red" }
+const { share, label, tone = "ink" } = Astro.props;
+const filled = Array.from({ length: 100 }, (_, i) => Math.max(0, Math.min(1, share * 100 - i)));
+---
+<div class:list={["hundred", tone]} role="img" aria-label={label}>
+  {filled.map((part) => <i style={part > 0 && part < 1 ? `--part:${(part * 100).toFixed(0)}%` : undefined} class:list={[part === 1 && "full", part > 0 && part < 1 && "part"]}></i>)}
+</div>
+<style>
+  .hundred { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; }
+  i { aspect-ratio: 1; border: 1px solid var(--line-strong); }
+  .full { background: var(--ink); border-color: var(--ink); }
+  .part { background: linear-gradient(to right, var(--ink) var(--part), transparent var(--part)); }
+  .red .full { background: var(--red); border-color: var(--red); }
+  .red .part { background: linear-gradient(to right, var(--red) var(--part), transparent var(--part)); }
+</style>

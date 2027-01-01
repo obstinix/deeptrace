@@ -1,0 +1,37 @@
+---
+layout: ../../layouts/Docs.astro
+title: Explanations
+description: Three ways to see what moved a score, from instant to slow.
+---
+import { to } from "../../lib/site";
+
+## Heatmaps, at once
+
+Every answer about a photo has a heatmap in `explainability`, as a picture you can show directly. For the EfficientNet models it is Grad-CAM, for the ViT it is attention rollout. Both show where the model looked, not why.
+
+## LIME and SHAP, in the background
+
+These try many changed versions of the face and watch the score. They work with every model and take seconds to minutes, so they run as jobs. They need a pro or admin key.
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/explain?method=lime&lime_samples=500" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -F "file=@photo.jpg;type=image/jpeg"
+```
+
+Then ask for the result with the `job_id` from the answer:
+
+```bash
+curl "$DEEPTRACE_URL/api/explain/JOB_ID" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+- **LIME** cuts the face into parts, hides some of them and sees which ones matter. Fewer `lime_samples` are faster and less steady.
+- **SHAP** estimates how much each part adds to the score, compared with a neutral picture.
+
+<p>Both explain the largest face in the photo. Results are kept for 5 minutes. A <a href={to("docs/webhooks/")}>webhook</a> tells you when one is ready, and <a href={`${to("docs/api/explain/")}#post-explain-job-id-cancel`}>you can cancel</a> one you no longer need.</p>
+
+## Read them with care
+
+An explanation shows what a model reacted to. If the model is wrong, the explanation shows a wrong reason just as convincingly. It does not show where a picture was edited.
+
+Explanations run inside the API process, two at a time. With several API processes, ask the same one for the result, or run a single process as the Docker setup does.

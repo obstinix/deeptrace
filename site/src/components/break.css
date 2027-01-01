@@ -1,0 +1,30 @@
+.break .start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.break .status { min-height: 1.6em; margin-top: 1rem; color: var(--soft); }
+.break .problem { color: var(--red); }
+.break .lab { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 5rem); margin-top: 2rem; }
+.break .lab > * { min-width: 0; }
+.break figure canvas { width: 100%; height: auto; }
+.break figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin-top: 1rem; }
+.break figcaption b { font-size: var(--title); font-weight: 620; letter-spacing: -0.02em; }
+.break .likely_fake { color: var(--red); font-weight: 560; }
+.break legend { padding: 0; margin-bottom: 0.75rem; font-weight: 620; }
+.break fieldset { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; }
+.break fieldset label { position: relative; display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--soft); transition: color var(--quick); }
+.break fieldset label:hover { color: var(--ink); }
+.break fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.break fieldset span { padding-bottom: 2px; border-bottom: 3px solid transparent; }
+.break fieldset :checked + span { color: var(--ink); font-weight: 560; border-bottom-color: var(--pencil); }
+.break fieldset label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--pencil); }
+.break .strength { display: block; max-width: 34rem; margin-block: 1.5rem 1rem; }
+.break svg { width: 100%; height: auto; overflow: visible; }
+.break svg text { fill: var(--soft); font: 400 15px var(--text); }
+.break svg .axis { fill: none; stroke: var(--ink); }
+.break svg .zone { fill: var(--line); }
+.break svg .curve { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.break svg .dot { fill: var(--ink); }
+.break svg .here { fill: var(--sheet); stroke: var(--ink); stroke-width: 2.5; }
+.break svg .pencil { fill: none; stroke: var(--pencil); stroke-width: 4; stroke-linecap: round; }
+.break .verdict { min-height: 3.2em; margin-top: 1rem; }
+.break .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.break .worst { margin-top: 1.5rem; padding-left: 1rem; border-left: 3px solid var(--pencil); max-width: 42em; }
+@media (max-width: 52rem) { .break .lab { grid-template-columns: minmax(0, 1fr); } .break figure { max-width: 20rem; } }

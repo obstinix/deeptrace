@@ -33,6 +33,7 @@ from deepfake_recognition.evaluation import compute_metrics, git_state, write_re
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import to_input_batch
 
+FINDER = "blaze_face_short_range.onnx"
 MAX_DROP = 0.005  # balanced accuracy
 
 
@@ -124,10 +125,12 @@ def ship(source: Path, version: dict, checkpoint: Path, name: str, size: int) ->
     for old in folder.glob(f"{name}-*.onnx"):
         old.unlink()
     shutil.copyfile(source, target)
+    finder = folder / FINDER
     (folder / "manifest.json").write_text(json.dumps({
         "name": name, "file": target.name, "bytes": version["bytes"], "sha256": version["sha256"], "input_size": size,
         "checkpoint_sha256": sha256, "temperature": settings["temperature"]["temperature"],
         "thresholds": {k: settings["thresholds"][k] for k in ("real_below", "fake_above")},
+        "finder": {"file": finder.name, "bytes": finder.stat().st_size, "sha256": file_sha256(finder)},
     }, indent=2) + "\n", encoding="utf-8")
     print(f"shipped {target.name}")
 

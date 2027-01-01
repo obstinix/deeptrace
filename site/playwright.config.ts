@@ -1,6 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Tests run against the built site under its real base path, as GitHub Pages serves it.
 export default defineConfig({
   testDir: "e2e",
   timeout: 120_000,
@@ -11,7 +10,11 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "edge", use: { ...devices["Desktop Edge"], channel: "msedge" }, testMatch: /engine/ },
-    { name: "firefox", use: devices["Desktop Firefox"], testMatch: /engine/ },
-    { name: "webkit", use: devices["Desktop Safari"], testMatch: /engine/ },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"], launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true, "gfx.webrender.software": true } } },
+      grepInvert: /sends a real request|print with the scores/,
+    },
+    { name: "webkit", use: devices["Desktop Safari"], grepInvert: /sends a real request|print with the scores/ },
   ],
 });

@@ -1,0 +1,19 @@
+.console-open { margin-top: 1.5rem; }
+.console { display: grid; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.console h3 { font-size: var(--body); letter-spacing: 0; }
+.console .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+.console .mono { font-family: var(--mono); font-stretch: 78%; font-size: 0.875rem; line-height: 1.6; resize: vertical; }
+.console input[type="file"] { padding: 0.625rem 0.75rem; }
+.send { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.send p { flex: 1 1 12rem; }
+.console-problem { padding-left: 1rem; border-left: 3px solid var(--red); }
+.console-problem ul { display: grid; gap: 0.5rem; margin-top: 0.75rem; padding-left: 1.125rem; list-style: disc; }
+.console-answer { display: grid; gap: 0.75rem; }
+.console-answer .refused { color: var(--red); }
+.console-answer pre { padding: 1rem 1.25rem; border: 1px solid var(--line); background: var(--code); overflow: auto; line-height: 1.6; border-radius: 3px; }
+.console-answer dl { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+.console-answer dl > div { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
+.console-answer summary { cursor: pointer; }
+.tester { border-top: 0; padding-top: 0; }
+.tester code { overflow-wrap: anywhere; }
+.tester-good { padding-left: 1rem; border-left: 3px solid var(--pencil); }

@@ -1,13 +1,64 @@
 ---
-import Table, { type Reliability } from "../components/Table";
+import { Code } from "astro:components";
+import Bench, { type Sample } from "../components/bench/Bench";
+import samples from "../data/samples.json";
 import Base from "../layouts/Base.astro";
-import summary from "../../../reports/summary.json";
+import { models, reliability } from "../lib/reliability";
+import { percent, report } from "../lib/reports";
+import { to } from "../lib/site";
 
-// Every number about reliability comes from the evaluation reports
-const model = (summary.models as Record<string, any>).efficientnet_b0;
-const shares = (r: any) => (r ? { caught: r.recall, wronglyFlagged: r.false_positive_rate } : null);
-const reliability: Reliability = { trainedOn: shares(model?.test), neverSeen: shares(model?.unseen) };
+const { trainedOn, neverSeen } = reliability;
+const kinds = (models.efficientnet_b0 as any).unseen.called_fake_by_source;
+const check = report("check24.json").totals.efficientnet_b0;
+const request = `curl -X POST "$DEEPTRACE_URL/api/predict/image" \\
+  -H "X-API-Key: $DEEPTRACE_KEY" \\
+  -F "file=@photo.jpg;type=image/jpeg"`;
 ---
-<Base title="DeepTrace: look closely at a photo" description="Check a photo for an AI-generated face, in your browser. The photo never leaves your device.">
-  <Table client:load reliability={reliability} />
+<Base title="DeepTrace: look closely at a photo" description="Check a photo for a face made by StyleGAN, in your browser. The photo never leaves your device.">
+  <div class="wrap first">
+    <Bench client:load reliability={reliability} samples={samples.slice(0, 5) as Sample[]}>
+      <h1>Look closely at a photo</h1>
+      <p class="lead">DeepTrace finds the faces, scores them and shows you what moved the score.</p>
+    </Bench>
+  </div>
+
+  <div class="wrap sections">
+    <section>
+      <h2>What it catches</h2>
+      <div>
+        <p>Faces made by StyleGAN, the generator behind sites that show a new invented person on every visit. In a test with 20,000 pictures it had never seen, it caught {percent(trainedOn!.caught)} of them and wrongly flagged {percent(trainedOn!.wronglyFlagged)} of the real photos.</p>
+        <p>That test used the same StyleGAN that it learned from. Of six faces from a StyleGAN that somebody else had trained, it caught {check.stylegan}. <a href={to("results/#check")}>See those pictures</a>.</p>
+        <p>It copes well with the damage that pictures pick up online, such as compression and resizing. <a href={to("break-it/")}>Try to break it</a> with a photo of your own.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>What it misses</h2>
+      <div>
+        <p>Nearly every other kind of fake. It caught {percent(kinds.insight.called_fake, 2)} of face swaps, {percent(kinds.inpainting.called_fake, 2)} of inpainted pictures and {percent(kinds.text2img.called_fake, 2)} of pictures made from text. That is no better than guessing.</p>
+        <p>So a low score does not mean that a picture is real. It means that no traces of StyleGAN were found. <a href={to("results/")}>See all results</a>, for both kinds of test.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Run it yourself</h2>
+      <div>
+        <p>The same engine runs on your own server, with two larger models, video jobs and signed webhooks. There is no hosted version, and this website never receives your files.</p>
+        <div class="code"><Code code={request} lang="bash" themes={{ light: "github-light-high-contrast", dark: "github-dark-high-contrast" }} defaultColor={false} /></div>
+        <p class="links"><a href={to("docs/quick-start/")}>Quick start</a><a href={to("docs/api/")}>API reference</a><a href={to("docs/webhooks/")}>Webhooks</a></p>
+      </div>
+    </section>
+  </div>
 </Base>
+<style>
+  .first { padding-top: clamp(1rem, 2.4vw, 2rem); }
+  h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); }
+  .sections { margin-top: clamp(6rem, 10vw, 9rem); }
+  section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem 2rem; padding-block: clamp(3rem, 6vw, 5rem); border-top: 1px solid var(--line); }
+  section div { min-width: 0; display: grid; gap: 1rem; align-content: start; }
+  section p { max-width: 40em; }
+  .links { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .code :global(pre) { margin-block: 0.5rem; padding: 1.25rem 1.5rem; border: 1px solid var(--line); background: var(--code) !important; overflow-x: auto; line-height: 1.7; border-radius: 3px; }
+  @media (max-width: 52rem) { section { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -1,11 +1,15 @@
 // Messages between the page and the engine worker.
 import type { Face } from "./preprocess";
 
-export interface ModelInfo {
-  name: string;
+export interface ModelFile {
   file: string;
   bytes: number;
   sha256: string;
+}
+
+export interface ModelInfo extends ModelFile {
+  name: string;
+  finder: ModelFile;
   input_size: number;
   temperature: number;
   thresholds: { real_below: number; fake_above: number } | null;

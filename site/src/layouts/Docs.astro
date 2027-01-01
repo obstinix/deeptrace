@@ -1,0 +1,98 @@
+---
+import Side from "../components/docs/Side.astro";
+import { ALL_PAGES } from "../data/docs";
+import { base, to } from "../lib/site";
+import Base from "./Base.astro";
+
+interface Props { title?: string; description?: string; headings?: { depth: number; slug: string; text: string }[]; wide?: boolean; frontmatter?: { title: string; description: string } }
+const { headings = [], wide = false, frontmatter } = Astro.props;
+const title = Astro.props.title ?? frontmatter!.title;
+const description = Astro.props.description ?? frontmatter!.description;
+const here = Astro.url.pathname.replace(base, "").replace(/\/?$/, "/");
+const at = ALL_PAGES.findIndex((page) => page.path === here);
+const [before, after] = [ALL_PAGES[at - 1], ALL_PAGES[at + 1]];
+const contents = headings.filter((heading) => heading.depth === 2);
+---
+<Base title={title} description={description}>
+  <div class:list={["docs", "wrap", wide && "wide"]}>
+    <button class="button open" id="open-side" type="button" aria-expanded="false" aria-controls="side">All pages</button>
+    <div class="veil" id="veil" hidden></div>
+    <div class="side" id="side"><Side here={here} /></div>
+    <div class="text">
+      <h1>{title}</h1>
+      <p class="lead">{description}</p>
+      <div class="prose"><slot /></div>
+      <nav class="next" aria-label="Neighbouring pages">
+        {before && <a href={to(before.path)} rel="prev"><span class="small soft">Before</span>{before.title}</a>}
+        {after && <a href={to(after.path)} rel="next"><span class="small soft">Next</span>{after.title}</a>}
+      </nav>
+    </div>
+    {!wide && contents.length > 1 && (
+      <nav class="contents small" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>{contents.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+        <i aria-hidden="true"></i>
+      </nav>
+    )}
+  </div>
+</Base>
+
+<script>
+  import { drawer, spy, copyButtons } from "../scripts/docs";
+  drawer(document.getElementById("open-side")!, document.getElementById("side")!, document.getElementById("veil")!);
+  spy(document.querySelector<HTMLElement>(".contents"));
+  spy(document.querySelector<HTMLElement>("#side nav"));
+  copyButtons();
+</script>
+
+<style is:global>
+  .docs { display: grid; grid-template-columns: 15rem minmax(0, 43rem) minmax(11rem, 14rem); gap: clamp(2.5rem, 4.5vw, 5rem); justify-content: space-between; padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+  .docs.wide { grid-template-columns: 15rem minmax(0, 1fr); justify-content: stretch; }
+  .docs .open, .docs .veil { display: none; }
+  .side { position: sticky; top: 72px; align-self: start; max-height: calc(100dvh - 88px); overflow-y: auto; overscroll-behavior: contain; margin-left: -1rem; padding: 0.5rem 0.5rem 2rem 1rem; scrollbar-width: thin; }
+  .contents { position: sticky; top: 88px; align-self: start; max-height: calc(100dvh - 110px); overflow-y: auto; padding-left: 1.25rem; border-left: 1px solid var(--line); }
+  .contents h2 { font-size: var(--small); letter-spacing: 0; margin-bottom: 0.5rem; }
+  .contents a { display: block; padding-block: 0.3125rem; text-decoration: none; color: var(--soft); transition: color var(--quick); }
+  .contents a:hover, .contents a[aria-current] { color: var(--ink); }
+  .contents i { position: absolute; left: 0; top: 0; width: 3px; height: 1px; margin-left: -1px; background: var(--pencil); transform-origin: 0 0; opacity: 0; transition: transform var(--calm) var(--ease), opacity var(--quick); }
+  .text > h1 { font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem); }
+  .text > .lead { margin-block: 1rem 2.5rem; }
+
+  .prose > * + * { margin-top: 1.125rem; }
+  .prose > p, .prose > ul, .prose > ol { max-width: 41em; }
+  .prose > h2 { margin-top: 4rem; }
+  .prose > h3 { margin-top: 2.5rem; }
+  .prose > h2 + *, .prose > h3 + * { margin-top: 0.875rem; }
+  .prose > ul { list-style: none; display: grid; gap: 0.5rem; }
+  .prose > ul > li { padding-left: 1.25rem; text-indent: -1.25rem; }
+  .prose > ul > li::before { content: ""; display: inline-block; width: 0.5rem; height: 1px; margin-right: 0.75rem; vertical-align: 0.3em; background: var(--ink); }
+  .prose > ol { counter-reset: step; display: grid; gap: 0.75rem; }
+  .prose > ol > li { counter-increment: step; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
+  .prose > ol > li::before { content: counter(step) "."; font-weight: 560; }
+  .prose table { font-size: 1em; }
+  .prose strong { font-weight: 620; }
+
+  pre { position: relative; }
+  .prose pre, .code pre { padding: 1.25rem 1.5rem; border: 1px solid var(--line); background: var(--code) !important; overflow-x: auto; line-height: 1.7; tab-size: 4; border-radius: 3px; }
+  pre code { font-size: 1em; }
+  .copyable { position: relative; }
+  .copyable .copy { position: absolute; top: 0.5rem; right: 0.5rem; min-height: 32px; min-width: 32px; padding: 0 0.625rem; border: 1px solid var(--line); border-radius: 3px; background: var(--code); font-size: var(--small); color: var(--soft); opacity: 0; transition: opacity var(--quick), color var(--quick), border-color var(--quick); }
+  .copyable:hover .copy, .copyable:focus-within .copy { opacity: 1; }
+  .copyable .copy:hover { color: var(--ink); border-color: var(--line-strong); }
+  @media (hover: none) { .copyable .copy { opacity: 1; } }
+
+  .next { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 6rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  .next a { display: grid; text-decoration: none; font-size: var(--lead); font-weight: 560; }
+  .next a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .next [rel="next"] { grid-column: 2; text-align: right; }
+  .next span { font-weight: 400; }
+
+  @media (max-width: 76rem) { .docs { grid-template-columns: 14rem minmax(0, 1fr); } .contents { display: none; } }
+  @media (max-width: 58rem) {
+    .docs, .docs.wide { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .docs .open { display: inline-flex; justify-self: start; }
+    .side { position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(20rem, 86vw); max-height: none; margin: 0; padding: 1.5rem; background: var(--sheet); border-right: 1px solid var(--line-strong); transform: translateX(-102%); visibility: hidden; transition: transform var(--calm) var(--ease), visibility 0s var(--calm); }
+    .side.shown { transform: none; visibility: visible; transition: transform var(--calm) var(--ease); }
+    .docs .veil:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: color-mix(in srgb, var(--paper) 72%, transparent); }
+  }
+</style>

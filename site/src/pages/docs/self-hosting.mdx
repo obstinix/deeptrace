@@ -1,0 +1,83 @@
+---
+layout: ../../layouts/Docs.astro
+title: Self-hosting
+description: Run DeepTrace on a server of your own.
+---
+import { to } from "../../lib/site";
+
+## With Docker Compose
+
+```bash
+git lfs install
+git clone https://github.com/obstinix/deeptrace.git
+cd deeptrace
+python3 -c "import base64, os; print('DEEPTRACE_WEBHOOK_KEY=' + base64.urlsafe_b64encode(os.urandom(32)).decode())" > .env
+docker compose up --build -d
+docker compose exec api python scripts/create_admin_key.py --name "admin"
+```
+
+This starts three containers:
+
+| Container | Job |
+|---|---|
+| `api` | Answers requests on port 8000 and delivers webhooks. |
+| `worker` | Examines videos, one at a time. |
+| `redis` | Holds the queue, job results and request counters. It is not reachable from outside. |
+
+Keys, webhooks and uploads are in the volume `data`. Models come from the folder `checkpoints`. Change the port with `DEEPTRACE_PORT` in `.env`.
+
+Check that everything is ready. `redis_connected` and `webhooks_enabled` should be `true`:
+
+```bash
+curl http://localhost:8000/api/health
+```
+
+## Without Docker
+
+<p>Follow the <a href={to("docs/quick-start/")}>quick start</a>. For video jobs you also need Redis and a worker, started in the same folder with the same settings:</p>
+
+```bash
+celery -A celery_app worker --loglevel=info --concurrency=1 --queues=video,default
+```
+
+On Windows add `--pool=solo`.
+
+## Before you open it to the internet
+
+- **Use HTTPS.** Put a reverse proxy such as Caddy or nginx in front, and let only the proxy be reachable. Without HTTPS, keys travel in the open.
+- **Allow large uploads in the proxy**, or videos will be refused before they arrive.
+- **Name the websites** that may call the API in `CORS_ORIGINS`.
+- **Keep `DEEPTRACE_WEBHOOK_KEY` secret and safe.** If it is lost, every webhook has to be created again.
+- **Back up the key database.** It holds hashed keys and encrypted webhook secrets.
+
+With Caddy, the whole proxy is this:
+
+```text
+deeptrace.example.com {
+    reverse_proxy localhost:8000
+}
+```
+
+## Updates
+
+```bash
+git pull
+git lfs pull
+docker compose up --build -d
+```
+
+Let running videos finish first. A video that is cut off goes back into the queue, but it can take up to an hour until it starts again.
+
+## Watch the queue
+
+Flower shows the worker's tasks. It has no password, so it only listens on the server itself:
+
+```bash
+docker compose --profile monitoring up -d flower
+```
+
+Then open `http://localhost:5555`, for example through an SSH tunnel.
+
+## What it needs
+
+The processor is enough. The image takes about 4 GB on disk. One API process with all three models uses roughly 2 GB of memory. Each worker loads its own copy of the models that it uses.

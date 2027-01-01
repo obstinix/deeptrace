@@ -1,0 +1,42 @@
+---
+import type { Field } from "../../lib/api";
+interface Props { fields: Field[]; response?: boolean; inner?: boolean }
+const { fields, response = false, inner = false } = Astro.props;
+---
+<dl class:list={["fields", inner && "inner"]}>
+  {fields.map((field) => (
+    <div>
+      <dt>
+        <code>{field.name}</code>
+        <span class="small soft">{field.type}{!response && (field.required ? ", required" : "")}</span>
+      </dt>
+      <dd>
+        {field.description && <p>{field.description}</p>}
+        {!response && (field.default !== undefined || field.limits.length > 0 || field.choices) && (
+          <p class="small soft">
+            {field.choices && <span>One of {field.choices.map((choice, i) => <Fragment>{i > 0 && ", "}<code>{choice}</code></Fragment>)}. </span>}
+            {field.default !== undefined && <span>Default: <code>{field.default}</code>. </span>}
+            {field.limits.length > 0 && <span>{field.limits.join(", ").replace(/^./, (c) => c.toUpperCase())}.</span>}
+          </p>
+        )}
+        {response && field.choices && <p class="small soft">{field.choices.map((choice, i) => <Fragment>{i > 0 && ", "}<code>{choice}</code></Fragment>)}</p>}
+        {field.children && (
+          <details>
+            <summary class="small">{field.children.length} fields inside</summary>
+            <Astro.self fields={field.children} response={response} inner />
+          </details>
+        )}
+      </dd>
+    </div>
+  ))}
+</dl>
+<style>
+  .fields > div { padding-block: 0.875rem; border-top: 1px solid var(--line); }
+  .inner { margin-top: 0.5rem; padding-left: 1rem; border-left: 1px solid var(--line-strong); }
+  .inner > div:first-child { border-top: 0; }
+  dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+  dt code { font-weight: 560; }
+  dd { margin-top: 0.125rem; }
+  summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.22em; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+</style>

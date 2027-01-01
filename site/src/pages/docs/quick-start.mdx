@@ -1,0 +1,101 @@
+---
+layout: ../../layouts/Docs.astro
+title: Quick start
+description: From nothing to a first result on your own computer.
+---
+import Tabs from "../../components/docs/Tabs.astro";
+import { to } from "../../lib/site";
+
+You need [Git](https://git-scm.com) with [Git LFS](https://git-lfs.com), which holds the model files, and either Docker or Python 3.11 or 3.12. The download is about 250 MB for the models, and Python needs about 2 GB for its packages.
+
+## Get the code
+
+```bash
+git lfs install
+git clone https://github.com/obstinix/deeptrace.git
+cd deeptrace
+```
+
+## Start the server
+
+<Tabs group="system" names={["Docker", "Linux and macOS", "Windows PowerShell"]}>
+<div>
+
+```bash
+docker compose up --build -d
+docker compose exec api python scripts/create_admin_key.py --name "my key"
+```
+
+This starts the API, a worker for videos and Redis.
+
+</div>
+<div>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-deploy.txt
+export PYTHONPATH=src:.
+python scripts/create_admin_key.py --name "my key"
+uvicorn api.main:app --port 8000
+```
+
+On Linux without a desktop, install the graphics libraries first: `sudo apt install libgl1 libegl1 libgles2`.
+
+</div>
+<div>
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-deploy.txt
+$env:PYTHONPATH = "src;."
+python scripts/create_admin_key.py --name "my key"
+uvicorn api.main:app --port 8000
+```
+
+</div>
+</Tabs>
+
+The key starts with `dt_` and is shown once. Save it now, because the server only keeps a hash of it.
+
+## Examine a photo
+
+Open a second terminal. Put in your own key and the path of a photo with a face.
+
+<Tabs group="system" names={["Linux and macOS", "Windows PowerShell"]}>
+<div>
+
+```bash
+export DEEPTRACE_URL=http://localhost:8000
+export DEEPTRACE_KEY=dt_your_key
+curl -X POST "$DEEPTRACE_URL/api/predict/image" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -F "file=@photo.jpg;type=image/jpeg"
+```
+
+</div>
+<div>
+
+```powershell
+$env:DEEPTRACE_URL = "http://localhost:8000"
+$env:DEEPTRACE_KEY = "dt_your_key"
+curl.exe -X POST "$env:DEEPTRACE_URL/api/predict/image" `
+  -H "X-API-Key: $env:DEEPTRACE_KEY" `
+  -F "file=@photo.jpg;type=image/jpeg"
+```
+
+</div>
+</Tabs>
+
+The first photo takes a few seconds longer, because the model is loaded then. The answer is JSON. Look for these three fields first:
+
+```json
+{
+  "outcome": "likely_fake",
+  "p_fake": 0.9998,
+  "faces_detected": 1
+}
+```
+
+<p>Your numbers will differ. The <a href={to("docs/photos/")}>next guide</a> goes through the whole answer.</p>

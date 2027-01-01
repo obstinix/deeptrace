@@ -1,0 +1,52 @@
+---
+import { to } from "../../lib/site";
+const { check, title } = Astro.props;
+const KIND: Record<string, string> = { real: "Real photos", stylegan: "Made by StyleGAN", diffusion: "Made by Stable Diffusion XL" };
+const WORDS: Record<string, string> = { likely_real: "No StyleGAN traces", inconclusive: "Inconclusive", likely_fake: "Likely fake" };
+const groups = Object.entries(KIND).map(([kind, name]) => ({ kind, name, rows: check.pictures.filter((p: any) => p.kind === kind) }));
+const says = (row: any) => row.website.outcome;
+const right = (row: any) => (row.kind === "real" ? says(row) === "likely_real" : says(row) === "likely_fake");
+const shown = (row: any) => !(row.kind === "real" && says(row) === "likely_fake");
+const real = groups[0].rows;
+const people = Array.from(new Set(real.map((row: any) => row.photographer)));
+---
+<h2>{title}</h2>
+<p>A small check on pictures that are in none of the datasets: 12 real photos and 12 fakes that were generated for it. All were chosen before any model saw them, and none was swapped afterwards. Twenty-four pictures are far too few for a score, so this is an illustration and not a benchmark.</p>
+{groups.map(({ kind, name, rows }) => (
+  <div class="group">
+    <h3>{name}: {rows.filter((row: any) => says(row) === "likely_fake").length} of {rows.length} called fake</h3>
+    <ul>
+      {rows.map((row: any, i: number) => (
+        <li class={says(row)}>
+          {shown(row) ? <img src={to(`check/${row.file.replace(/\.\w+$/, ".jpg")}`)} alt={kind === "real" ? `Real photo ${i + 1}, a portrait` : `Generated face ${i + 1}`} width="240" height="240" loading="lazy" /> : <span class="hidden small">A real person, so not shown here</span>}
+          <p class="small"><span data-pencil="under" data-inset="0">{right(row) ? "" : kind === "real" ? "False alarm: " : "Missed: "}{right(row) ? WORDS[says(row)] : WORDS[says(row)].replace(/^[NIL](?=[a-z])/, (c) => c.toLowerCase())}</span><span class="soft">Score {row.website.p_fake > 0.9994 ? "over 99.9" : (row.website.p_fake * 100).toFixed(1)}%</span></p>
+        </li>
+      ))}
+    </ul>
+  </div>
+))}
+<details>
+  <summary>How it was done, and credits</summary>
+  <div class="small">
+    <p>The results are from this website's model. The API gave the same outcomes. EfficientNet-B3 called {check.totals.efficientnet_b3.stylegan} of 6 StyleGAN faces, {check.totals.efficientnet_b3.diffusion} of 6 diffusion faces and {check.totals.efficientnet_b3.real} of 12 real photos fake. For ViT-B/16 the numbers were {check.totals.vit_b16.stylegan}, {check.totals.vit_b16.diffusion} and {check.totals.vit_b16.real}.</p>
+    <p>Each picture was compared with all {check.novelty.images_compared.toLocaleString("en")} images of the two datasets, by exact copy, by visual fingerprint and by face. There were {check.novelty.exact_copies} exact copies. The closest matches were looked at one by one, and none showed the same picture.</p>
+    <p>The StyleGAN faces come from a StyleGAN that OpenMMLab trained on the same photos as the original, with new seeds. The other fakes come from Stable Diffusion XL. None of these people exist.</p>
+    <p>The real photos are free to use under CC0. They are by {people.join(", ")}, from StockSnap: {real.map((row: any, i: number) => <Fragment>{i > 0 && ", "}<a href={row.source}>{i + 1}</a></Fragment>)}.</p>
+  </div>
+</details>
+<style>
+  h2 { margin-bottom: 1rem; }
+  h2 + p { max-width: 42em; }
+  .group { margin-top: 2.5rem; }
+  h3 { margin-bottom: 1rem; }
+  ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+  img, .hidden { width: 100%; height: auto; aspect-ratio: 1; }
+  .hidden { display: grid; place-items: center; padding: 1rem; text-align: center; border: 1px solid var(--line-strong); color: var(--soft); }
+  li p { display: grid; justify-items: start; margin-top: 0.5rem; }
+  li p span:first-child { position: relative; font-weight: 560; }
+  .likely_fake p span:first-child { color: var(--red); }
+  details { margin-top: 2.5rem; border-top: 1px solid var(--line); }
+  summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 560; }
+  details > div { display: grid; gap: 0.75rem; max-width: 50em; }
+  @media (max-width: 52rem) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>

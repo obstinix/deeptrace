@@ -1,0 +1,77 @@
+---
+import { Code } from "astro:components";
+import { needs, type Operation } from "../../lib/api";
+import { LANGUAGES, example } from "../../lib/examples";
+import { to } from "../../lib/site";
+import Console from "./Console";
+import Fields from "./Fields.astro";
+import Tabs from "./Tabs.astro";
+
+interface Props { operation: Operation }
+const { operation: o } = Astro.props;
+const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
+const SYNTAX = { cURL: "bash", Python: "python", JavaScript: "js", Go: "go" } as const;
+const shorten = (text: string) => { const lines = text.split("\n"); return lines.length > 260 ? [...lines.slice(0, 260), "..."].join("\n") : text; };
+const good = o.cases.filter((c) => c.status < 400);
+const bad = o.cases.filter((c) => c.status >= 400);
+const { id, method, path, access, body, query, path_parameters } = o;
+---
+<section class="endpoint" id={id} aria-labelledby={`${id}-title`}>
+  <header>
+    <h2 id={`${id}-title`}>{o.title}</h2>
+    <p class="address"><span data-pencil data-inset="8"><code class={method.toLowerCase()}>{method}</code> <code>{path}</code></span></p>
+  </header>
+  <div class="about">
+    <p>{o.description}</p>
+    <p class="small"><strong>{needs(access)}</strong>{access !== "public" && <Fragment>, sent in <a href={to("docs/authentication/")}><code>X-API-Key</code></a></Fragment>}</p>
+
+    {path_parameters.length > 0 && <Fragment><h3>In the address</h3><Fields fields={path_parameters} /></Fragment>}
+    {query.length > 0 && <Fragment><h3>Query parameters</h3><Fields fields={query} /></Fragment>}
+    {body && <Fragment><h3>{body.kind === "file" ? "Form data" : "JSON body"}</h3><Fields fields={body.fields} /></Fragment>}
+    {o.response.length > 0 && <Fragment><h3>{path === "/api/models" ? "Answer, per model" : "Answer"}</h3><Fields fields={o.response} response /></Fragment>}
+
+    <h3>Errors</h3>
+    <table class="errors small">
+      <thead class="visually-hidden"><tr><th scope="col">Status</th><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>{o.errors.map((e) => <tr><td>{e.status}</td><td><a href={`${to("docs/errors/")}#${e.code}`}><code>{e.code}</code></a></td><td>{e.meaning}</td></tr>)}</tbody>
+    </table>
+  </div>
+  <div class="code">
+    <Tabs group="language" names={LANGUAGES}>
+      {LANGUAGES.map((language) => <div><Code code={example(o, language)} lang={SYNTAX[language]} themes={themes} defaultColor={false} /></div>)}
+    </Tabs>
+    <div class="recorded">
+      <h3>Recorded answers</h3>
+      {[...good, ...bad].map((c, i) => (
+        <details open={i === 0}>
+          <summary><span class="status">{c.status}</span> {c.name} <span class="soft small">{c.duration_ms} ms</span></summary>
+          <Code code={shorten(JSON.stringify(c.body, null, 2))} lang="json" themes={themes} defaultColor={false} />
+        </details>
+      ))}
+    </div>
+    <Console client:visible operation={{ id, method, path, access, body, query, path_parameters }} />
+  </div>
+</section>
+<style>
+  .endpoint { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.5rem clamp(2rem, 4vw, 4rem); padding-block: 4rem; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+  header { grid-column: 1 / -1; }
+  .address { margin-top: 0.75rem; }
+  .address span { display: inline-block; }
+  .address code { overflow-wrap: anywhere; }
+  .about h3 { margin: 2.5rem 0 0.75rem; font-size: var(--body); letter-spacing: 0; }
+  .about > p + p { margin-top: 0.75rem; }
+  .code { position: sticky; top: 88px; align-self: start; max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+  .code :global(pre) { max-height: 26rem; }
+  .recorded { margin-top: 2rem; }
+  .recorded h3 { font-size: var(--body); letter-spacing: 0; margin-bottom: 0.25rem; }
+  .recorded summary { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; border-top: 1px solid var(--line); list-style: none; }
+  .recorded summary::-webkit-details-marker { display: none; }
+  .recorded summary .small { margin-left: auto; }
+  .recorded details[open] { padding-bottom: 1rem; }
+  .status { font-weight: 620; }
+  .errors tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0 0.75rem; padding-block: 0.5rem; border-bottom: 1px solid var(--line); }
+  .errors td { padding: 0; border: 0; }
+  .errors td:last-child { grid-column: 2; color: var(--soft); }
+  code.get { color: var(--get); } code.post { color: var(--post); } code.delete { color: var(--delete); }
+  @media (max-width: 78rem) { .endpoint { grid-template-columns: minmax(0, 1fr); } .code { position: static; max-height: none; } }
+</style>

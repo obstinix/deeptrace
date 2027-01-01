@@ -1,145 +1,226 @@
 ---
-import Threshold from "../components/Threshold";
+import Check from "../components/results/Check.astro";
+import Hundred from "../components/results/Hundred.astro";
+import Threshold from "../components/results/Threshold";
 import Base from "../layouts/Base.astro";
-import { percent, report } from "../lib/reports";
+import { models } from "../lib/reliability";
+import { count, percent, range, report } from "../lib/reports";
+import { REPOSITORY, to } from "../lib/site";
 
-const summary = report("summary.json");
-const names = Object.entries(summary?.models ?? {}) as [string, any][];
-const [mainName, main] = names[0] ?? [];
-const standard = mainName ? report(mainName, "gan140k_standard.json") : null;
-const unseen = mainName ? report(mainName, "deepfakeface_unseen.json") : null;
-const stress = mainName ? report(mainName, "stress_gan140k.json") : null;
-const training = mainName ? report(mainName, "training_gan140k.json") : null;
-const data = report("data", "gan140k.json");
-
-const tests = [
-  { report: standard, title: "Fakes like the ones it was trained on", text: "StyleGAN faces and real photos from the same collection, in a part it never saw during training." },
-  { report: unseen, title: "Fakes of kinds it has never seen", text: "Face swaps, inpainting and text-to-image pictures from DeepFakeFace. This is closer to real life." },
-];
-const sources: Record<string, string> = { insight: "Face swap", inpainting: "Inpainting", text2img: "Text to image", wiki: "Real photos" };
-const conditions: Record<string, string> = {
-  clean: "Untouched", jpeg_70: "JPEG, quality 70", jpeg_30: "JPEG, quality 30", downscale_half: "Shrunk to half", downscale_quarter: "Shrunk to a quarter",
-  blur_sigma_2: "Blurred", noise_sigma_15: "Strong noise", darker_40pct: "Darker", brighter_40pct: "Brighter", crop_70pct: "Cropped tightly", greyscale: "Black and white",
+const names = Object.keys(models);
+const measuredCurve = (level: any) => {
+  const at = level.roc.threshold.findIndex((limit: number) => limit < level.threshold);
+  const insert = (values: number[], value: number) => [...values.slice(0, at), value, ...values.slice(at)];
+  return { threshold: insert(level.roc.threshold, level.threshold), true_positive_rate: insert(level.roc.true_positive_rate, level.recall), false_positive_rate: insert(level.roc.false_positive_rate, level.false_positive_rate) };
 };
-const interval = (level: any, key: string) => level.confidence_95[key].map((v: number) => percent(v)).join(" to ");
----
-<Base title="Results: DeepTrace" description="How often DeepTrace is right and wrong, including the tests it does badly on.">
-  <article>
-    <h1>How often it is wrong</h1>
-    <p class="lead">These numbers come straight from the evaluation reports in the repository. The hard test is shown as large as the easy one.</p>
+const standard = report("efficientnet_b0", "gan140k_standard.json");
+const unseen = report("efficientnet_b0", "deepfakeface_unseen.json");
+const data = report("data", "gan140k.json");
+const other = report("data", "deepfakeface.json");
+const check = report("check24.json");
+const log: any[] = report("experiments", "log.json") ?? [];
+const stress = Object.fromEntries(names.map((name) => [name, report(name, "stress_gan140k.json")]));
+const training = Object.fromEntries(names.map((name) => [name, report(name, "training_gan140k.json")]));
+const selection = report("ensemble", "selection_gan140k.json");
 
-    <div class="tests">
-      {tests.map(({ report: r, title, text }) => {
-        const level = r?.video_level ?? r?.image_level;
+const guessing = (r: any) => Math.abs(r.image_level.balanced_accuracy - 0.5) < 0.05;
+const tests = [
+  { r: standard, title: "StyleGAN faces", text: "The kind of fake it learned from, in pictures it had never seen. Half are real photos from the same collection." },
+  { r: unseen, title: "Other kinds of fakes", text: "Face swaps, inpainting and text-to-image pictures from DeepFakeFace. No model here has ever trained on them." },
+];
+const KINDS: Record<string, string> = { insight: "Face swaps (InsightFace)", inpainting: "Inpainting (Stable Diffusion)", text2img: "Text to image (Stable Diffusion)", wiki: "Real photos (IMDB-WIKI), wrongly flagged" };
+const DAMAGE: Record<string, string> = {
+  clean: "Untouched", jpeg_70: "JPEG, quality 70", jpeg_30: "JPEG, quality 30", downscale_half: "Half size", downscale_quarter: "Quarter size",
+  blur_sigma_1: "Slight blur", blur_sigma_2: "Blur", blur_sigma_3: "Strong blur", noise_sigma_5: "Slight noise", noise_sigma_15: "Strong noise",
+  darker_40pct: "40% darker", brighter_40pct: "40% brighter", greyscale: "Black and white", border_hidden_8pct: "Edges hidden", crop_85pct: "Cropped to 85%", crop_70pct: "Cropped to 70%",
+};
+const CHANGES: Record<string, string> = { "b0-1-baseline": "first version", "b0-2-noise": "stronger noise", "b0-3-framing": "tighter framing" };
+const sentence = (words: string[]) => words.map((word) => DAMAGE[word]?.toLowerCase() ?? word).join(", ");
+const sections = [["tests", "Two tests"], ["models", "All models"], ["kinds", "By kind of fake"], ["limit", "Move the limit"], ["damage", "Damaged pictures"], ...(check ? [["check", "24 new pictures"]] : []), ["wrong", "What it gets wrong"], ["training", "Training record"], ["card", "Model card"]];
+---
+<Base title="Results" description="How often DeepTrace is right: on the StyleGAN faces it learned from, and on other kinds of fakes, where it does no better than guessing.">
+  <div class="wrap page">
+    <header>
+      <h1>Results</h1>
+      <p class="lead">
+        On StyleGAN faces the website's model is right {percent(standard.image_level.balanced_accuracy)} of the time.
+        On other kinds of fakes it is right {percent(unseen.image_level.balanced_accuracy)} of the time{guessing(unseen) && ", which is no better than guessing"}.
+      </p>
+      <nav aria-label="On this page"><ul>{sections.map(([id, name]) => <li><a href={`#${id}`}>{name}</a></li>)}</ul></nav>
+    </header>
+
+    <section id="tests" class="tests">
+      {tests.map(({ r, title, text }) => {
+        const level = r.image_level;
         return (
-          <section>
-            <h2>{title}</h2>
+          <article>
+            <h2><span data-pencil="under" data-inset="0" class="marked">{title}</span></h2>
             <p>{text}</p>
-            {level ? (
-              <>
-                <p class="big">{percent(level.balanced_accuracy)}</p>
-                <p>balanced accuracy. The true value is likely between {interval(level, "balanced_accuracy")}.</p>
-                <table>
-                  <caption class="visually-hidden">What the model said about each kind of picture</caption>
-                  <thead><tr><td></td><th scope="col">Called real</th><th scope="col">Called fake</th></tr></thead>
-                  <tbody>
-                    <tr><th scope="row">{level.counts.real.toLocaleString("en")} real photos</th><td>{level.confusion_matrix.real_called_real.toLocaleString("en")}</td><td class="wrong">{level.confusion_matrix.real_called_fake.toLocaleString("en")}</td></tr>
-                    <tr><th scope="row">{level.counts.fake.toLocaleString("en")} fakes</th><td class="wrong">{level.confusion_matrix.fake_called_real.toLocaleString("en")}</td><td>{level.confusion_matrix.fake_called_fake.toLocaleString("en")}</td></tr>
-                  </tbody>
-                </table>
-                <p class="quiet">AUC {level.auc.toFixed(4)}, equal error rate {percent(level.equal_error_rate)}</p>
-                <Threshold client:visible roc={level.roc} start={level.threshold} label={title} />
-              </>
-            ) : <p class="big">Not measured yet</p>}
-          </section>
+            <div class="hundreds">
+              <h3>Of 100 fakes, it caught {(level.recall * 100).toFixed(1)}</h3>
+              <Hundred share={level.recall} label={`${percent(level.recall)} of the fakes were caught`} />
+              <h3>Of 100 real photos, it wrongly flagged {(level.false_positive_rate * 100).toFixed(1)}</h3>
+              <Hundred share={level.false_positive_rate} tone="red" label={`${percent(level.false_positive_rate)} of the real photos were wrongly flagged`} />
+            </div>
+            <dl class="figure">
+              <dt>Balanced accuracy</dt><dd>{percent(level.balanced_accuracy)} <span class="soft">({range(level.confidence_95.balanced_accuracy)})</span></dd>
+              <dt>AUC</dt><dd>{level.auc.toFixed(4)} <span class="soft">({level.confidence_95.auc.map((x: number) => x.toFixed(3)).join(" to ")})</span></dd>
+              <dt>Pictures</dt><dd>{count(level.counts.fake)} fake, {count(level.counts.real)} real</dd>
+            </dl>
+          </article>
         );
       })}
-    </div>
+      <p class="small soft foot">Brackets show the range that contains the true value with 95% certainty. Balanced accuracy is the average of fakes caught and real photos left alone, so guessing gives 50%. Each final model was scored once on each test, after every choice had been made on other pictures.</p>
+    </section>
 
-    {unseen?.called_fake_by_source && (
-      <section>
-        <h2>By kind of fake</h2>
-        <p>Share of pictures called fake. For real photos, lower is better.</p>
-        <ul class="bars">
-          {Object.entries(unseen.called_fake_by_source as Record<string, any>).map(([key, s]) => (
-            <li><span>{sources[key] ?? key}</span><i class={s.label} style={`--share:${s.called_fake}`}></i><b>{percent(s.called_fake)}</b></li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    {stress && (
-      <section>
-        <h2>Damaged pictures</h2>
-        <p>Pictures lose quality as they are saved and shared. Measured on validation pictures like the training data.</p>
+    <section id="models">
+      <h2>All models</h2>
+      <p>The website runs EfficientNet-B0 because it is small. The other two run on your own server. They are better on StyleGAN faces and just as blind to everything else.</p>
+      <div class="scroll" tabindex="0" role="group" aria-label="All models, scrolls sideways">
         <table>
-          <thead><tr><th scope="col">Damage</th><th scope="col">Fakes caught</th><th scope="col">Real photos wrongly flagged</th></tr></thead>
-          <tbody>{Object.entries(conditions).filter(([k]) => stress.conditions[k]).map(([k, name]) => (
-            <tr><th scope="row">{name}</th><td>{percent(stress.conditions[k].recall)}</td><td>{percent(stress.conditions[k].false_positive_rate)}</td></tr>
+          <thead>
+            <tr><th scope="col" rowspan="2">Model</th><th scope="colgroup" colspan="3">StyleGAN faces</th><th scope="colgroup" colspan="3">Other kinds of fakes</th></tr>
+            <tr><th scope="col">Balanced accuracy</th><th scope="col">Fakes caught</th><th scope="col">Real flagged</th><th scope="col">Balanced accuracy</th><th scope="col">Fakes caught</th><th scope="col">Real flagged</th></tr>
+          </thead>
+          <tbody>
+            {names.map((name) => {
+              const m = models[name] as any;
+              return (
+                <tr>
+                  <th scope="row"><span data-pencil data-inset="7">{m.title}</span></th>
+                  {[m.test, m.unseen].map((r) => <Fragment>
+                    <td>{percent(r?.balanced_accuracy, 2)}<small>{r && range(r.confidence_95.balanced_accuracy, 2)}</small></td>
+                    <td>{percent(r?.recall, 2)}<small>{r && range(r.confidence_95.recall, 2)}</small></td>
+                    <td>{percent(r?.false_positive_rate, 2)}<small>{r && range(r.confidence_95.false_positive_rate, 2)}</small></td>
+                  </Fragment>)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {selection && <p class="small soft">Averaging all three models was tried as well. On validation it was {(selection.difference_in_balanced_accuracy.value * 100).toFixed(2)} points better than the best single model, with a range from {(selection.difference_in_balanced_accuracy.confidence_95[0] * 100).toFixed(2)} to {(selection.difference_in_balanced_accuracy.confidence_95[1] * 100).toFixed(2)}. That is no clear gain, so it is not used.</p>}
+    </section>
+
+    <section id="kinds">
+      <h2>By kind of fake</h2>
+      <p>Share of pictures that each model called fake. None of these kinds were in its training.</p>
+      <div class="scroll" tabindex="0" role="group" aria-label="By kind of fake, scrolls sideways">
+        <table>
+          <thead><tr><th scope="col">Kind</th><th scope="col">Pictures</th>{names.map((name) => <th scope="col">{models[name].title}</th>)}</tr></thead>
+          <tbody>{Object.entries(KINDS).map(([kind, name]) => (
+            <tr><th scope="row">{name}</th><td>{count(unseen.called_fake_by_source[kind].images)}</td>{names.map((m) => <td>{percent((models[m] as any).unseen.called_fake_by_source[kind].called_fake, 2)}</td>)}</tr>
           ))}</tbody>
         </table>
-      </section>
-    )}
-
-    {names.length > 1 && (
-      <section>
-        <h2>All models</h2>
-        <table>
-          <thead><tr><th scope="col">Model</th><th scope="col">Familiar fakes</th><th scope="col">Unseen fakes</th></tr></thead>
-          <tbody>{names.map(([, m]) => <tr><th scope="row">{m.title}</th><td>{percent(m.test?.balanced_accuracy)}</td><td>{percent(m.unseen?.balanced_accuracy)}</td></tr>)}</tbody>
-        </table>
-        <p class="quiet">Balanced accuracy on the test sets. The website uses {main?.title}.</p>
-      </section>
-    )}
-
-    <section>
-      <h2>What went wrong before</h2>
-      <p>Earlier versions of this project claimed up to 100% accuracy on Celeb-DF v2. That was wrong. The test pictures were mostly drawings of circles and squares, and no Celeb-DF video had been used. Those numbers were withdrawn, the errors in the code were fixed and the models were trained again from the start.</p>
+      </div>
     </section>
 
-    <section>
-      <h2>Model card</h2>
-      <dl>
-        <dt>Trained on</dt>
-        <dd>{training && data ? `${(data.kept["train/real"] + data.kept["train/fake"]).toLocaleString("en")} pictures: photos from Flickr (FFHQ) and faces made by StyleGAN. ${data.dropped_duplicates.total_images_dropped.toLocaleString("en")} near copies were removed first.` : "not measured yet"}</dd>
-        <dt>Made for</dt><dd>A first look at a photo of a face, for research and curiosity. Not for evidence, moderation or decisions about people.</dd>
-        <dt>Known failures</dt><dd>Face swaps and pictures from other generators. Heavy make-up, retouched skin and strong coloured light can make real photos look fake. Microphones, sunglasses and turned heads can hide a fake.</dd>
-        <dt>Not tested</dt><dd>Whether it works equally well for people of every age, gender and skin colour. The data has no such labels.</dd>
-        <dt>Licence</dt><dd>The code has no licence yet. The training pictures are for non-commercial use, so treat the model the same way.</dd>
+    <section id="limit">
+      <h2>Move the limit</h2>
+      <p>Every detector trades missed fakes against false alarms. Move the limit and watch both tests. On the right, the curve follows the dashed line of pure guessing: no limit helps there.</p>
+      <Threshold client:visible start={standard.image_level.threshold} tests={tests.map(({ r, title }) => ({ name: title, roc: measuredCurve(r.image_level) }))} />
+    </section>
+
+    <section id="damage">
+      <h2>Damaged pictures</h2>
+      <p>Pictures lose quality as they are saved and shared. This is the balanced accuracy on StyleGAN validation pictures after each kind of damage. You can <a href={to("break-it/")}>try it on your own photo</a>.</p>
+      <div class="scroll" tabindex="0" role="group" aria-label="Damaged pictures, scrolls sideways">
+        <table>
+          <thead><tr><th scope="col">Damage</th>{names.map((name) => <th scope="col">{models[name].title}</th>)}</tr></thead>
+          <tbody>{Object.entries(DAMAGE).map(([key, name]) => <tr><th scope="row">{name}</th>{names.map((m) => <td>{percent(stress[m]?.conditions[key]?.balanced_accuracy)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+
+    {check && <section id="check"><Check check={check} title="24 new pictures" /></section>}
+
+    <section id="wrong">
+      <h2>What it gets wrong</h2>
+      <div class="columns">
+        <div>
+          <h3>Fakes it misses</h3>
+          <p>Almost everything that StyleGAN did not make, and some faces from StyleGANs that other people trained. Among StyleGAN faces, the ones it missed in validation often had glasses or sunglasses, a turned head, a microphone in front of the face, jewellery or a hat, or showed a child.</p>
+        </div>
+        <div>
+          <h3>Real photos it flags</h3>
+          <p>In validation these had heavy make-up, strongly coloured stage light, retouched skin or a plain white background.</p>
+        </div>
+      </div>
+      <p>The data has no labels for age, gender or skin colour, so nobody has checked whether it works equally well for everyone.</p>
+    </section>
+
+    <section id="training">
+      <h2>Training record</h2>
+      <p>All runs used one laptop with an {training.efficientnet_b0.device.replace("NVIDIA GeForce ", "").replace(" Laptop GPU", "")} graphics card and {count(data.kept["train/real"] + data.kept["train/fake"])} training pictures. {count(data.dropped_duplicates.total_images_dropped)} near copies were removed first, so that no picture appears on both sides of a test.</p>
+      <div class="scroll" tabindex="0" role="group" aria-label="Training runs, scrolls sideways">
+        <table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Parameters</th><th scope="col">Epochs</th><th scope="col">Best epoch</th><th scope="col">Batch</th><th scope="col">Time</th></tr></thead>
+          <tbody>{names.map((name) => { const t = training[name]; return t && <tr><th scope="row">{models[name].title}</th><td>{(t.parameters / 1e6).toFixed(1)} million</td><td>{t.epochs.length}</td><td>{t.best.epoch}</td><td>{t.training.batch_size}</td><td>{Math.round(t.training_minutes)} minutes</td></tr>; })}</tbody>
+        </table>
+      </div>
+      <h3>Experiments</h3>
+      <p>One thing was changed at a time. A change stayed only if validation improved by more than chance and nothing got clearly worse.</p>
+      <dl class="experiments">
+        {log.map((run) => (
+          <Fragment>
+            <dt>{(CHANGES[run.after] ?? run.after).replace(/^./, (c: string) => c.toUpperCase())}: {run.kept_by_rule ? "kept" : "not kept"}</dt>
+            <dd>{run.better_beyond_interval.length ? `Better on ${sentence(run.better_beyond_interval)}.` : "Nothing got clearly better."} {run.worse_beyond_interval.length ? `Worse on ${sentence(run.worse_beyond_interval)}.` : "Nothing got clearly worse."}</dd>
+          </Fragment>
+        ))}
       </dl>
     </section>
-  </article>
+
+    <section id="card">
+      <h2>Model card</h2>
+      <dl class="card">
+        <dt>Made for</dt><dd>A first look at a photo of a face, for research and curiosity. Not for evidence, moderation or decisions about people.</dd>
+        <dt>Trained on</dt><dd>Photos from Flickr (FFHQ) and faces made by StyleGAN, from the 140k Real and Fake Faces set.</dd>
+        <dt>Tested on</dt><dd>A held-back part of the same set, and DeepFakeFace, whose {count(other.outcome.wiki.kept)} real photos come from IMDB-WIKI.</dd>
+        <dt>Before 2027</dt><dd>Earlier versions of this project claimed up to 100% accuracy on Celeb-DF v2. That was wrong: most test pictures were drawings of circles and squares. Those numbers were withdrawn and the models were trained again from the start.</dd>
+        <dt>Licence</dt><dd>The code has no licence yet. The training pictures are for non-commercial use, so the models are for research only.</dd>
+        <dt>Raw reports</dt><dd>Every number here is read from a file in <a href={`${REPOSITORY}/tree/main/reports`}>the reports folder</a>.</dd>
+      </dl>
+    </section>
+  </div>
 </Base>
 
-<style is:global>
-  .threshold { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-top: 1.4rem; }
-  .threshold svg { width: 100%; overflow: visible; }
-  .threshold path { fill: none; stroke: var(--ink); stroke-width: 2; }
-  .threshold .chance { stroke-dasharray: 3 6; opacity: 0.6; }
-  .threshold .curve { stroke-width: 4; }
-  .threshold circle { fill: var(--pencil); stroke: var(--ink); stroke-width: 2.5; }
-  .threshold input { width: 100%; height: 44px; accent-color: var(--ink); }
-  @media (max-width: 560px) { .threshold { grid-template-columns: 1fr; } .threshold svg { max-width: 15rem; } }
-</style>
 <style>
-  article { padding: clamp(1rem, 3vw, 2.5rem) var(--page) 0; display: grid; gap: clamp(3rem, 6vw, 5rem); }
-  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
-  .lead { max-width: 58ch; font-size: 1.1875rem; margin-top: calc(-1 * clamp(2rem, 4.5vw, 3.8rem)); }
-  h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
-  section > p { max-width: 62ch; }
-  .tests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem clamp(2rem, 6vw, 6rem); }
-  .big { font-size: clamp(3rem, 7vw, 6rem); font-weight: 660; letter-spacing: -0.05em; line-height: 1.1; }
-  table { border-collapse: collapse; margin-top: 1.2rem; width: 100%; max-width: 46rem; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; font-weight: 400; padding: 0.55rem 1rem 0.55rem 0; border-bottom: 1px solid var(--table-edge); }
-  thead th { font-weight: 640; border-bottom: 2px solid var(--ink); vertical-align: bottom; }
-  .wrong { font-weight: 680; color: var(--safelight); }
-  .quiet { color: var(--faint); font-size: 0.9375rem; margin-top: 0.8rem; }
-  .bars { display: grid; gap: 0.7rem; margin-top: 1.2rem; max-width: 50rem; }
-  .bars li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 4.5rem; gap: 1rem; align-items: center; }
-  .bars i { height: 26px; background: linear-gradient(90deg, var(--ink) calc(var(--share) * 100%), transparent 0); box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .bars i.real { background: repeating-linear-gradient(115deg, var(--ink) 0 2px, transparent 2px 6px) 0 0 / calc(var(--share) * 100%) 100% no-repeat; }
-  .bars b { font-variant-numeric: tabular-nums; }
-  dl { display: grid; grid-template-columns: 9rem minmax(0, 62ch); gap: 0.8rem 1.5rem; }
-  dt { font-weight: 640; } dd { margin: 0; }
-  @media (max-width: 860px) { .tests { grid-template-columns: 1fr; } dl { grid-template-columns: 1fr; gap: 0.2rem; } dd { margin-bottom: 0.9rem; } .bars li { grid-template-columns: 6.5rem minmax(0, 1fr) 3.8rem; gap: 0.6rem; } }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(6rem, 9vw, 8rem); padding-top: clamp(2rem, 5vw, 4.5rem); }
+  header { display: grid; gap: 1.5rem; }
+  header nav ul { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-top: 0.5rem; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  section > h2 { margin-bottom: 1rem; }
+  section > h3 { margin: 3rem 0 0.75rem; }
+  section > p { max-width: 42em; margin-bottom: 2rem; }
+  section > p.small { margin: 1.5rem 0 0; }
+  .tests { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem clamp(3rem, 7vw, 7rem); }
+  .tests article { display: grid; grid-template-rows: subgrid; grid-row: span 4; gap: 1.25rem; }
+  .tests h2, .marked { justify-self: start; display: inline-block; }
+  .hundreds { display: grid; gap: 0.875rem; margin-top: 1rem; }
+  .hundreds h3 + div + h3 { margin-top: 1rem; }
+  .foot { grid-column: 1 / -1; max-width: 62em; }
+  dl { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.625rem 1.5rem; }
+  dt { font-weight: 560; }
+  dd { max-width: 42em; }
+  .tests dl { align-self: start; margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+  small { display: block; font-size: var(--small); color: var(--soft); }
+  th span[data-pencil] { display: inline-block; }
+  thead tr:first-child th[colspan] { border-bottom: 1px solid var(--line); }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem clamp(3rem, 7vw, 7rem); margin-bottom: 2rem; }
+  .columns h3 { margin-bottom: 0.5rem; }
+  .card { gap: 1.25rem 1.5rem; }
+  @media (max-width: 56rem) { .tests, .columns { grid-template-columns: minmax(0, 1fr); } .tests article { grid-row: auto; grid-template-rows: none; } .tests article + article { margin-top: 3rem; } }
+  @media (max-width: 36rem) { .card, .experiments { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; } .card dd, .experiments dd { margin-bottom: 1.25rem; } .tests dl { grid-template-columns: 9rem minmax(0, 1fr); } }
+</style>
+<style is:global>
+  .threshold > label { display: block; max-width: 38rem; margin-bottom: 2.5rem; }
+  .curves { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem clamp(3rem, 7vw, 7rem); }
+  .curves figure { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 2rem; align-items: center; }
+  .curves h3 { margin-bottom: 0.5rem; }
+  .curves path { fill: none; stroke: var(--ink); stroke-width: 1; }
+  .curves .chance { stroke: var(--line-strong); stroke-dasharray: 4 5; }
+  .curves .curve { stroke-width: 2.5; }
+  .curves circle { fill: var(--pencil); stroke: var(--ink); stroke-width: 1.5; }
+  @media (max-width: 72rem) { .curves figure { grid-template-columns: minmax(0, 15rem); gap: 1rem; } }
+  @media (max-width: 40rem) { .curves { grid-template-columns: 1fr; } }
 </style>

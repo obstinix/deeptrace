@@ -1,0 +1,65 @@
+---
+layout: ../../layouts/Docs.astro
+title: Troubleshooting
+description: What to check when something does not work.
+---
+import { to } from "../../lib/site";
+
+Start with the health check. It needs no key and shows most problems at a glance:
+
+```bash
+curl "$DEEPTRACE_URL/api/health"
+```
+
+## The model cannot be loaded
+
+The answer is 503 with the code `unavailable`. Usually the model files are missing, and small text files lie in their place, because Git LFS was not installed when the project was cloned:
+
+```bash
+git lfs install
+git lfs pull
+```
+
+## libGL or libEGL is missing
+
+The face finder needs graphics libraries, even without a graphics card. On Ubuntu and Debian:
+
+```bash
+sudo apt install libgl1 libegl1 libgles2
+```
+
+The Docker image has them already.
+
+## Video jobs stay pending
+
+No worker is taking them. Check that `redis_connected` is `true` in the health check, that a worker is running, and that it listens to the queue `video`. The API and the worker need the same `CELERY_BROKER_URL`.
+
+## A video job fails at once
+
+If the message says that the video is no longer on the server, the API and the worker use different upload folders. Give both the same `DEEPTRACE_UPLOAD_DIR`.
+
+## The browser blocks the request
+
+If a web page or the request console cannot reach your server, but curl can, the server does not know the page. Add its address to `CORS_ORIGINS` and restart. The address must match exactly, without a slash at the end.
+
+## Webhooks do not arrive
+
+Look at the webhook's deliveries first. They show the answer or the error of every attempt:
+
+```bash
+curl "$DEEPTRACE_URL/api/webhooks/WEBHOOK_ID/deliveries" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+- **The signature never fits:** check it against the raw body, before anything parses the JSON.
+- **The address is refused:** it must use https and be reachable from the public internet.
+- **The secure connection failed:** the receiver's certificate is not valid. Self-signed ones are refused.
+
+## "No face found" for a photo with a face
+
+The face may be smaller than 40 pixels, turned far to the side or mostly covered. Send a larger version of the photo or cut the picture down to the person.
+
+## Results differ between two servers
+
+Compare `model.sha256` in both answers. If they differ, the servers use different model files. Also check `calibration.calibrated`: without calibration the same model gives other scores.
+
+<p>Still stuck? <a href="https://github.com/obstinix/deeptrace/issues">Open an issue</a> with the health check's answer, the version and what you tried. Leave out your keys.</p>

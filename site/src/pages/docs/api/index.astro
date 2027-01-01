@@ -1,0 +1,31 @@
+---
+import { REFERENCE } from "../../../data/docs";
+import Docs from "../../../layouts/Docs.astro";
+import { VERSION, needs } from "../../../lib/api";
+import { to } from "../../../lib/site";
+---
+<Docs title="API reference" description="Every endpoint of the server, with its parameters, answers and errors." wide>
+  <p>These pages are generated from the server's own description, version {VERSION}. The answers were recorded from a running server: every endpoint was called with a good request and a bad one. In the examples, <code>DEEPTRACE_URL</code> is your server, such as <code>http://localhost:8000</code>, and <code>DEEPTRACE_KEY</code> is your key.</p>
+  {REFERENCE.map((group) => (
+    <section>
+      <h2><a href={to(group.path)}>{group.name}</a></h2>
+      <p class="soft">{group.text}</p>
+      <ul>
+        {group.operations.map((o) => (
+          <li><a data-pencil data-inset="3" href={`${to(group.path)}#${o.id}`}><code class={o.method.toLowerCase()}>{o.method}</code><code class="path">{o.path}</code><span>{o.title}</span><span class="small soft">{needs(o.access)}</span></a></li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</Docs>
+<style>
+  section { margin-top: 4rem; }
+  h2 a { text-decoration: none; }
+  h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  ul { margin-top: 1rem; }
+  li { border-top: 1px solid var(--line); }
+  li a { display: grid; grid-template-columns: 4rem minmax(0, 1.2fr) minmax(0, 1fr) 10rem; gap: 1rem; align-items: baseline; padding: 0.75rem 0.5rem; text-decoration: none; }
+  .path { overflow-wrap: anywhere; }
+  code.get { color: var(--get); } code.post { color: var(--post); } code.delete { color: var(--delete); }
+  @media (max-width: 62rem) { li a { grid-template-columns: 4rem minmax(0, 1fr); gap: 0.125rem 1rem; } li a span { grid-column: 2; } }
+</style>

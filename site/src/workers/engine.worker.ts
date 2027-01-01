@@ -1,19 +1,19 @@
 /// <reference lib="webworker" />
 // Finds faces and scores them. Everything runs here, inside the visitor's browser. After the model
 // has loaded, this file makes no network requests at all.
-import { FaceDetector, FilesetResolver } from "@mediapipe/tasks-vision";
 import type { InferenceSession, Tensor } from "onnxruntime-web";
 import {
-  CROP_SIZE, alignMatrix, detectionWindows, keepInWindow, mergeFaces, pFake, params, toInput, warp, type Face,
+  CROP_SIZE, alignMatrix, detectionWindows, keepInWindow, mergeFaces, pFake, params, toInput, warp, type Face, type Pixels,
 } from "../lib/preprocess";
-import type { Analysis, FaceResult, ModelInfo, Outcome, Reply, Request } from "../lib/protocol";
+import { FINDER_SIZE, finderInput, readFaces, type Found } from "../lib/blazeface";
+import type { Analysis, FaceResult, ModelFile, ModelInfo, Outcome, Reply, Request } from "../lib/protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
 const CACHE = "deeptrace-model";
 
 interface Engine {
   model: ModelInfo;
-  detector: FaceDetector;
+  find: (view: Pixels) => Promise<Found[]>;
   run: (input: Float32Array) => Promise<{ logits: Float32Array; cam: Float32Array }>;
 }
 let engine: Engine | undefined;
@@ -26,7 +26,7 @@ async function sha256(data: ArrayBuffer): Promise<string> {
 }
 
 /** The model file, from the cache if this exact version is there. Checks the hash either way. */
-async function fetchModel(url: string, model: ModelInfo, onProgress: (loaded: number) => void) {
+async function fetchModel(url: string, model: ModelFile, onProgress: (loaded: number) => void = () => undefined) {
   const key = `${url}?sha256=${model.sha256}`;
   const cache = await caches.open(CACHE).catch(() => undefined); // not available in some private modes
   const hit = await cache?.match(key);
@@ -46,7 +46,7 @@ async function fetchModel(url: string, model: ModelInfo, onProgress: (loaded: nu
     onProgress(loaded);
   }
   if ((await sha256(data.buffer)) !== model.sha256) throw new Error("The model file is damaged. Reload the page to try again.");
-  for (const old of (await cache?.keys()) ?? []) await cache?.delete(old);
+  for (const old of (await cache?.keys()) ?? []) if (new URL(old.url).pathname.split("/").pop()!.split("-")[0] === model.file.split("-")[0]) await cache?.delete(old);
   await cache?.put(key, new Response(data)).catch(() => undefined); // no room: work without a cache
   return { data: data.buffer, cached: false };
 }
@@ -77,13 +77,16 @@ async function startSession(data: ArrayBuffer, size: number, wasmOnly: boolean) 
   return open("wasm");
 }
 
-function startDetector(base: string): Promise<FaceDetector> {
-  return FilesetResolver.forVisionTasks(`${base}runtime`, true).then((files) =>
-    FaceDetector.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `${base}runtime/${params.detector.model}`, delegate: "CPU" },
-      runningMode: "IMAGE",
-      minDetectionConfidence: params.detector.min_confidence,
-    }));
+async function startFinder(data: ArrayBuffer): Promise<Engine["find"]> {
+  const ort = await import("onnxruntime-web/wasm");
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = "error";
+  const session = await ort.InferenceSession.create(new Uint8Array(data), { executionProviders: ["wasm"] });
+  return async (view) => {
+    const input = new ort.Tensor("float32", finderInput(view), [1, FINDER_SIZE, FINDER_SIZE, 3]);
+    const { regressors, classificators } = await session.run({ input });
+    return readFaces(regressors.data as Float32Array, classificators.data as Float32Array, view.width, view.height, params.detector.min_confidence);
+  };
 }
 
 /** fetch, with words a visitor can use when the connection fails. */
@@ -97,12 +100,12 @@ async function download(url: string): Promise<Response> {
 async function load(id: number, base: string, wasmOnly: boolean): Promise<void> {
   const response = await download(`${base}models/manifest.json`);
   const model = (await response.json()) as ModelInfo;
-  const [detector, { data, cached }] = await Promise.all([
-    startDetector(base),
+  const [finder, { data, cached }] = await Promise.all([
+    fetchModel(`${base}models/${model.finder.file}`, model.finder),
     fetchModel(`${base}models/${model.file}`, model, (loaded) => send({ type: "progress", id, loaded, total: model.bytes })),
   ]);
   const { backend, run } = await startSession(data, model.input_size, wasmOnly);
-  engine = { model, detector, run };
+  engine = { model, find: await startFinder(finder.data), run };
   send({ type: "loaded", id, model, backend, cached });
 }
 
@@ -112,19 +115,16 @@ function outcome(score: number, { thresholds }: ModelInfo): Outcome | null {
   return score < thresholds.real_below ? "likely_real" : "inconclusive";
 }
 
-function findFaces(context: OffscreenCanvasRenderingContext2D, detector: FaceDetector, width: number, height: number): Face[] {
+async function findFaces(context: OffscreenCanvasRenderingContext2D, find: Engine["find"], width: number, height: number): Promise<Face[]> {
   const found: Face[] = [];
   for (const window of detectionWindows(width, height)) {
     const [x1, y1, x2, y2] = window;
-    const view = context.getImageData(x1, y1, x2 - x1, y2 - y1);
-    for (const { boundingBox: box, categories, keypoints } of detector.detect(view).detections) {
-      if (!box || keypoints.length < 2) continue;
-      const left = x1 + box.originX;
-      const top = y1 + box.originY;
-      const at = (i: number) => [x1 + keypoints[i].x * view.width, y1 + keypoints[i].y * view.height];
-      const [[lx, ly], [rx, ry]] = [at(0), at(1)];
+    for (const one of await find(context.getImageData(x1, y1, x2 - x1, y2 - y1))) {
+      const [lx, ly, rx, ry] = one.eyes;
+      const [left, top] = [x1 + Math.round(one.x1), y1 + Math.round(one.y1)];
       const face: Face = {
-        x1: left, y1: top, x2: left + box.width, y2: top + box.height, confidence: categories[0].score, eyes: [lx, ly, rx, ry],
+        x1: left, y1: top, x2: left + Math.round(one.x2 - one.x1), y2: top + Math.round(one.y2 - one.y1),
+        confidence: one.confidence, eyes: [x1 + lx, y1 + ly, x1 + rx, y1 + ry],
       };
       if (keepInWindow(face, window, width, height)) found.push(face);
     }
@@ -134,7 +134,7 @@ function findFaces(context: OffscreenCanvasRenderingContext2D, detector: FaceDet
 
 async function analyse(id: number, image: ImageBitmap): Promise<void> {
   if (!engine) throw new Error("The model has not been loaded.");
-  const { model, detector, run } = engine;
+  const { model, find, run } = engine;
   const { width, height } = image;
   const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("This browser cannot read the picture.");
@@ -146,7 +146,7 @@ async function analyse(id: number, image: ImageBitmap): Promise<void> {
 
   const clock = [performance.now()];
   send({ type: "step", id, step: "find" });
-  const faces = findFaces(context, detector, width, height);
+  const faces = await findFaces(context, find, width, height);
   clock.push(performance.now());
 
   send({ type: "step", id, step: "align" });

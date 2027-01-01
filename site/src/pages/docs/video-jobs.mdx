@@ -1,0 +1,73 @@
+---
+layout: ../../layouts/Docs.astro
+title: Video jobs
+description: Send a video, follow the job and get the result.
+---
+import { to } from "../../lib/site";
+
+Videos take a while, so a worker examines them in the background. This needs Redis and a running worker. Docker Compose starts both for you.
+
+## Send a video
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/predict/video?sample_every_n_sec=2" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -F "file=@clip.mp4;type=video/mp4"
+```
+
+The answer comes at once and contains a `job_id`. MP4, MOV, WebM, MKV, AVI, FLV and M4V work.
+
+## Wait for the result
+
+<p>The best way is a <a href={to("docs/webhooks/")}>webhook</a>: the server tells you when the job has ended. You can also ask every few seconds:</p>
+
+```python
+import os
+import time
+
+import requests
+
+url = os.environ["DEEPTRACE_URL"]
+headers = {"X-API-Key": os.environ["DEEPTRACE_KEY"]}
+
+with open("clip.mp4", "rb") as file:
+    answer = requests.post(f"{url}/api/predict/video", headers=headers, files={"file": ("clip.mp4", file, "video/mp4")}, timeout=300)
+answer.raise_for_status()
+job = answer.json()
+
+while job["status"] in ("pending", "running"):
+    time.sleep(2)
+    job = requests.get(url + f"/api/jobs/{job['job_id']}", headers=headers, timeout=30).json()
+
+print(job["status"], job["result"])
+```
+
+| `status` | Meaning |
+|---|---|
+| `pending` | Waiting for a worker. |
+| `running` | Being examined. `progress` lists the steps, newest first. |
+| `done` | Finished. The result is in `result`. |
+| `error` | Failed. `result.error` says why, for example because no frame shows a face. |
+| `cancelled` | You cancelled it. |
+
+## How a video is scored
+
+The worker takes one frame every `sample_every_n_sec` seconds, up to `max_frames`. In each frame it scores the largest face. The raw outputs of all frames are averaged into one score, `p_fake`. `per_frame_probs` has the score of every frame, so you can see whether only a part stands out.
+
+This way of scoring has not been tested on a collection of videos. Treat the result as a hint about the frames, not about the video.
+
+## Cancel a job
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/jobs/JOB_ID/cancel" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+A waiting job never starts. A running one stops at its next step. The uploaded video is deleted when a job ends, whatever the reason.
+
+## How long results are kept
+
+Results stay for 24 hours. Change that with `DEEPTRACE_JOB_TTL`, in seconds.
+
+## Short clips without a worker
+
+`POST /api/predict/video/sync` examines up to 32 frames while you wait. It needs neither Redis nor a worker.

@@ -1,0 +1,41 @@
+---
+layout: ../../layouts/Docs.astro
+title: Introduction
+description: DeepTrace looks for faces made by StyleGAN in photos and videos. It runs in your browser or on your own server.
+---
+import { to } from "../../lib/site";
+import { reliability } from "../../lib/reliability";
+import { percent } from "../../lib/reports";
+
+There are two ways to use it, and they give the same scores.
+
+- **This website** examines photos and short videos on your own device. There is nothing to install, and nothing is sent anywhere.
+- **A server that you run** does the same over HTTP, with two larger models, long videos, explanations and webhooks.
+
+There is no hosted API. This website is a set of static files, so it cannot receive your requests. Every address in these docs, such as `http://localhost:8000`, means a server that you started yourself.
+
+## What a score means
+
+A score goes from 0 to 1. Higher means more like the StyleGAN faces that the models learned from. Each model has two limits, chosen on pictures with known answers, which turn the score into an outcome:
+
+| Outcome | Meaning |
+|---|---|
+| `likely_fake` | Strong traces of StyleGAN. Look closer. |
+| `inconclusive` | Too close to call. Treat it as no answer. |
+| `likely_real` | No traces of StyleGAN. **This does not mean that the picture is real.** |
+
+## What it cannot do
+
+<p>The models know one kind of fake. On StyleGAN faces they never saw, the website's model caught {percent(reliability.trainedOn.caught)}. On face swaps, inpainting and text-to-image pictures it caught {percent(reliability.neverSeen.caught)}, which is no better than guessing. The <a href={to("results/")}>results page</a> has the details.</p>
+
+- It only looks at faces. A picture without a face gets no score.
+- It has no trained model for voices.
+- It is for research and curiosity, not for evidence or decisions about people.
+
+## Where to go next
+
+<ul class="plain-list">
+  <li><a href={to("docs/quick-start/")}>Quick start</a> takes you to a first answer from your own server.</li>
+  <li><a href={to("docs/photos/")}>Photos</a> explains every part of that answer.</li>
+  <li><a href={to("docs/api/")}>API reference</a> lists every endpoint with real answers.</li>
+</ul>

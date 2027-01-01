@@ -6,14 +6,12 @@ import "./break.css";
 
 interface Limits { real_below: number; fake_above: number }
 type Curves = Record<string, number[]>;
-const WORDS: Record<Outcome, string> = { likely_real: "likely real", inconclusive: "inconclusive", likely_fake: "likely fake" };
+const WORDS: Record<Outcome, string> = { likely_real: "no StyleGAN traces", inconclusive: "inconclusive", likely_fake: "likely fake" };
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const percent = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 const verdict = (p: number, limits: Limits | null): Outcome | null =>
   !limits ? null : p >= limits.fake_above ? "likely_fake" : p < limits.real_below ? "likely_real" : "inconclusive";
-
-/** Index of the first level where the outcome is no longer the one for the untouched picture. */
 export function flipAt(scores: number[], limits: Limits | null): number {
   const first = verdict(scores[0], limits);
   return first ? scores.findIndex((p) => verdict(p, limits) !== first) : -1;
@@ -43,7 +41,7 @@ export default function Break() {
     const scores: number[] = [];
     for (const value of damage.levels) {
       const { pFake } = await engine.current!.score(await damage.apply(crop, value));
-      if (run.current !== job) return undefined; // another picture was chosen meanwhile
+      if (run.current !== job) return undefined;
       scores.push(pFake);
       const soFar = [...scores];
       setCurves((all) => ({ ...all, [damage.id]: soFar }));
@@ -114,8 +112,6 @@ export default function Break() {
       if (run.current === job) setStatus("");
     }
   };
-
-  // Show the damaged crop
   useEffect(() => {
     if (!face || !view.current) return;
     let gone = false;
@@ -167,10 +163,10 @@ export default function Break() {
   return (
     <div className="break">
       <div className="start">
-        <button className="add" onClick={() => picker.current?.click()}>Choose a photo</button>
-        <button onClick={() => void fetch(`${base}how/photo.png`).then((r) => r.blob()).then(open)}>Use a drawn face</button>
+        <button className="button primary" onClick={() => picker.current?.click()}>Choose a photo</button>
+        <button className="button" onClick={() => void fetch(`${base}samples/stylegan.jpg`).then((r) => r.blob()).then(open)}>Use the StyleGAN sample</button>
         <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void open(file); }} />
-        <p>Your photo never leaves this device.</p>
+        <p className="small soft">Your photo never leaves this device.</p>
       </div>
       <p className="status" role="status">{status && `${status}…`}</p>
       {error && <p className="problem" role="alert">{error}</p>}
@@ -197,7 +193,7 @@ export default function Break() {
             <svg ref={chart} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Score for each strength of ${chosen.name.toLowerCase()}. ${flip > 0 ? `The answer changes at ${chosen.label(chosen.levels[flip])}.` : "The answer does not change."}`}>
               {limits && <rect className="zone" x={x(0, n)} width={x(n - 1, n) - x(0, n)} y={y(limits.fake_above)} height={Math.max(1.5, y(limits.real_below) - y(limits.fake_above))} />}
               <path className="axis" d={`M${x(0, n)} ${y(1)}V${y(0)}H${x(n - 1, n)}`} />
-              <text x="0" y={y(1) + 12}>fake</text><text x="0" y={y(0)}>real</text>
+              <text x="0" y={y(1) + 12}>fake</text><text x="0" y={y(0)}>none</text>
               <text x={x(0, n)} y={H - 6}>untouched</text><text x={x(n - 1, n)} y={H - 6} textAnchor="end">{chosen.label(chosen.levels[n - 1])}</text>
               <path className="curve" d={scores.map((p, i) => `${i ? "L" : "M"}${x(i, n).toFixed(1)} ${y(p).toFixed(1)}`).join("")} />
               {scores.map((p, i) => <circle key={i} className={i === level ? "here" : "dot"} cx={x(i, n)} cy={y(p)} r={i === level ? 9 : 4} />)}
@@ -206,10 +202,10 @@ export default function Break() {
             <p className="verdict">{scores.length < n ? "" : flip > 0
               ? `The answer changes at ${chosen.label(chosen.levels[flip])}: from "${WORDS[verdict(scores[0], limits)!]}" to "${WORDS[verdict(scores[flip], limits)!]}".`
               : "The answer stays the same all the way."}</p>
-            <div className="tools">
-              <button onClick={() => void findWorst()} disabled={!!status}>Find the worst case</button>
-              <button onClick={saveCsv} disabled={!!status}>Save as CSV</button>
-              <button onClick={() => void savePng()} disabled={!!status}>Save the curve as PNG</button>
+            <div className="actions">
+              <button className="button" onClick={() => void findWorst()} disabled={!!status}>Find the worst case</button>
+              <button className="button" onClick={saveCsv} disabled={!!status}>Save as CSV</button>
+              <button className="button" onClick={() => void savePng()} disabled={!!status}>Save the curve as PNG</button>
             </div>
             {worst && <p className="worst" role="status">{worst}</p>}
           </div>

@@ -1,0 +1,14 @@
+---
+import Endpoint from "../../../components/docs/Endpoint.astro";
+import { REFERENCE } from "../../../data/docs";
+import Docs from "../../../layouts/Docs.astro";
+
+export const getStaticPaths = () => REFERENCE.map((group) => ({ params: { group: group.slug }, props: { group } }));
+const { group } = Astro.props;
+---
+<Docs title={group.name} description={group.text} wide>
+  <div class="endpoints">{group.operations.map((operation) => <Endpoint operation={operation} />)}</div>
+</Docs>
+<style>
+  .endpoints { margin-top: 3rem; }
+</style>

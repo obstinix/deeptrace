@@ -1,0 +1,49 @@
+---
+layout: ../../layouts/Docs.astro
+title: Models and calibration
+description: Three models, what their scores mean and how to change them.
+---
+import { models } from "../../lib/reliability";
+import { percent, report } from "../../lib/reports";
+import { to } from "../../lib/site";
+
+export const names = Object.keys(models);
+export const card = Object.fromEntries(names.map((name) => [name, { training: report(name, "training_gan140k.json"), calibration: report(name, "calibration_gan140k.json") }]));
+
+<div class="scroll" tabindex="0" role="group" aria-label="Models, scrolls sideways">
+<table>
+  <thead><tr><th scope="col">Name in the API</th><th scope="col">Parameters</th><th scope="col">StyleGAN faces</th><th scope="col">Other fakes</th><th scope="col">No traces below</th><th scope="col">Likely fake from</th></tr></thead>
+  <tbody>{names.map((name) => (
+    <tr><th scope="row"><code>{name}</code></th><td>{(card[name].training.parameters / 1e6).toFixed(1)} million</td><td>{percent(models[name].test.balanced_accuracy, 2)}</td><td>{percent(models[name].unseen.balanced_accuracy, 2)}</td><td>{card[name].calibration.thresholds.real_below}</td><td>{card[name].calibration.thresholds.fake_above}</td></tr>
+  ))}</tbody>
+</table>
+</div>
+
+The two accuracy columns are balanced accuracy on the two test sets. 50% is guessing.
+
+`efficientnet_b0` is the default and the one on this website. It is the fastest. `vit_b16` is the most accurate on StyleGAN faces, above all on blurred and tightly cropped ones, and the slowest. None of them recognises other kinds of fakes.
+
+## What calibration does
+
+Neural networks tend to be too sure or not sure enough. After training, one number per model, the temperature, was fitted on validation pictures so that a score of 0.9 is right about nine times out of ten, **for pictures like the training data**. On other kinds of fakes the score means nothing of the sort.
+
+## How the two limits were chosen
+
+<p>The limits were set on a different half of the validation pictures, damaged by compression, resizing, blur and noise. They are as close to 0.5 as possible while "likely" answers stay right {percent(card.efficientnet_b0.calibration.thresholds.precision_target)} of the time for the small model. Between them the outcome is <code>inconclusive</code>.</p>
+
+Limits and temperature belong to one exact model file. If the file changes, the server notices that the fingerprint differs, ignores both and answers with `outcome: null`.
+
+## Load and replace models
+
+Models are loaded when they are first used. An admin can load one early, so that the first photo is not slower:
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/model/load" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"architecture": "vit_b16"}'
+```
+
+After you replace a file in `checkpoints/`, call `POST /api/model/reload`. Running workers keep the old model until they restart.
+
+<p>Checkpoints without a label map and preprocessing settings are refused, so that labels and crops can never be mixed up. The <a href="https://github.com/obstinix/deeptrace#method">README</a> explains how to train your own. <a href={to("docs/api/models/")}>See all model endpoints</a>.</p>

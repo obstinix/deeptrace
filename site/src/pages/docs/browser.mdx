@@ -1,0 +1,42 @@
+---
+layout: ../../layouts/Docs.astro
+title: Use it in the browser
+description: What the website does without a server, and how to call your own server from a web page.
+---
+import manifest from "../../../public/models/manifest.json";
+import { to } from "../../lib/site";
+
+## Without a server
+
+<p>When you <a href={to("examine/")}>examine a photo</a> here, your browser downloads the model once ({(manifest.bytes / 1e6).toFixed(1)} MB) and does all the work itself. It uses the graphics card through WebGPU if it can, and the processor otherwise. Photos, videos and results stay on your device. After the first visit, the model comes from your browser's cache.</p>
+
+You need a current version of Chrome, Edge, Firefox or Safari. The loupe also needs WebGL2, which nearly all of them have. The browser reads JPEG, PNG and WebP. HEIC photos from iPhones have to be exported as JPEG first.
+
+The page also offers the engine in the browser's console, for trying things out:
+
+```js
+const engine = await deeptrace();
+const photo = await (await fetch("samples/chart.png")).blob();
+const { faces } = await engine.analyse(photo);
+console.log(faces.map((face) => face.pFake));
+```
+
+## Calling your server from a web page
+
+Browsers only let a page call another server if that server names the page's address. Set it before you start the server:
+
+```bash
+export CORS_ORIGINS=https://your-site.example
+```
+
+Several addresses are separated by commas. To use the request console in these docs with your own server, add this website:
+
+```bash
+export CORS_ORIGINS=https://obstinix.github.io
+```
+
+Never put a key into a public page, because every visitor can read it. Let your page call your own backend, and let the backend call DeepTrace.
+
+## Mixed addresses
+
+This website uses https. Browsers allow it to call `http://localhost`, but not other addresses that start with http. Some browsers also ask for permission before a website may reach devices in your own network.

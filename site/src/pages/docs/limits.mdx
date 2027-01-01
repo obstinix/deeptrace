@@ -1,0 +1,45 @@
+---
+layout: ../../layouts/Docs.astro
+title: Limits and tiers
+description: A key's tier decides how much it may send. Admins choose the tier when they create a key.
+---
+import { TIERS } from "../../lib/api";
+import { to } from "../../lib/site";
+
+<div class="scroll" tabindex="0" role="group" aria-label="Limits per tier, scrolls sideways">
+<table>
+  <thead><tr><th scope="col">Limit</th>{TIERS.map((t) => <th scope="col">{t.name}</th>)}</tr></thead>
+  <tbody>
+    {[["Requests per minute", "requests_per_minute"], ["Requests per hour", "requests_per_hour"], ["Requests per day", "requests_per_day"], ["Largest photo, MB", "max_image_mb"], ["Largest video, MB", "max_video_mb"], ["Unfinished jobs at a time", "max_concurrent_jobs"]].map(([name, key]) => (
+      <tr><th scope="row">{name}</th>{TIERS.map((t) => <td>{t[key].toLocaleString("en")}</td>)}</tr>
+    ))}
+    {[["All models at once", "can_use_ensemble"], ["LIME and SHAP", "can_use_explain"], ["Manage keys and models", "can_manage_keys"]].map(([name, key]) => (
+      <tr><th scope="row">{name}</th>{TIERS.map((t) => <td>{t[key] ? "yes" : "no"}</td>)}</tr>
+    ))}
+  </tbody>
+</table>
+</div>
+
+`DEEPTRACE_VIDEO_MAX_MB` sets one more limit for videos that applies to every key.
+
+Two endpoints also have a limit per address, whatever the key: `POST /api/predict/image` takes 30 requests a minute and `POST /api/predict/video/sync` takes 5.
+
+## See where you stand
+
+Every answer to a request with a key has headers like these, for `Minute`, `Hour` and `Day`:
+
+```http
+X-RateLimit-Minute-Limit: 60
+X-RateLimit-Minute-Used: 4
+X-RateLimit-Minute-Reset-In: 38
+```
+
+## When you reach a limit
+
+The server answers 429. For `rate_limited`, wait as many seconds as the `Retry-After` header says. For `too_many_jobs`, wait until one of your jobs has ended, or cancel one.
+
+Counting needs Redis if you run more than one server process. Without Redis each process counts for itself and starts again at zero when it restarts.
+
+## Change the limits
+
+The tiers are defined in one file, `api/auth/tiers.py`. Edit it and restart the server.

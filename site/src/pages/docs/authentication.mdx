@@ -1,0 +1,66 @@
+---
+layout: ../../layouts/Docs.astro
+title: Authentication
+description: Every request needs a key, except for the health check and a few public addresses.
+---
+import Tabs from "../../components/docs/Tabs.astro";
+import { to } from "../../lib/site";
+
+Send your key in the `X-API-Key` header:
+
+```bash
+curl "$DEEPTRACE_URL/api/keys/me/usage" -H "X-API-Key: $DEEPTRACE_KEY"
+```
+
+`GET /`, `/docs`, `/openapi.json`, `/api/health` and `/api/config` need no key.
+
+## The first key
+
+The first key is made on the server itself, because nobody can ask for it over the network yet.
+
+<Tabs group="system" names={["Docker", "Linux and macOS", "Windows PowerShell"]}>
+<div>
+
+```bash
+docker compose exec api python scripts/create_admin_key.py --name "admin"
+```
+
+</div>
+<div>
+
+```bash
+PYTHONPATH=src:. python scripts/create_admin_key.py --name "admin"
+```
+
+</div>
+<div>
+
+```powershell
+$env:PYTHONPATH = "src;."
+python scripts/create_admin_key.py --name "admin"
+```
+
+</div>
+</Tabs>
+
+It is an admin key, so keep it to yourself. Add `--tier free` or `--tier pro` for a key with fewer rights.
+
+## More keys
+
+Give every app its own key. Then you can see what each one does, and revoke one without stopping the others.
+
+```bash
+curl -X POST "$DEEPTRACE_URL/api/keys" \
+  -H "X-API-Key: $DEEPTRACE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my app", "tier": "free"}'
+```
+
+The answer contains `raw_key`. That is the only time you see it: the database holds a bcrypt hash. If a key is lost, make a new one and revoke the old one.
+
+<p>To revoke a key, call <a href={`${to("docs/api/keys/")}#delete-keys-key-id`}><code>DELETE /api/keys/&#123;key_id&#125;</code></a>. It stops working at once.</p>
+
+## What a key can see
+
+- Jobs, explanations and webhooks belong to the key that created them. Other keys get the same 404 as for something that does not exist.
+- Admin keys can read and cancel every job, and manage keys and models. Even they only see their own webhooks.

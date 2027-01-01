@@ -1,0 +1,18 @@
+---
+import Bench, { type Sample } from "../components/bench/Bench";
+import samples from "../data/samples.json";
+import Base from "../layouts/Base.astro";
+import { reliability } from "../lib/reliability";
+---
+<Base title="Examine" description="Examine a photo or a video in your browser with a loupe, five lenses and a model that knows StyleGAN faces.">
+  <div class="wrap">
+    <Bench client:load full reliability={reliability} samples={samples as Sample[]}>
+      <h1>Examine</h1>
+      <p class="lead">Photos, groups and short videos. Compare two pictures, read the file’s own details and save your notes as a PDF.</p>
+    </Bench>
+  </div>
+</Base>
+<style>
+  .wrap { padding-top: clamp(1rem, 2.4vw, 2rem); }
+  h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); }
+</style>

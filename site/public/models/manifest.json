@@ -9,5 +9,10 @@
   "thresholds": {
     "real_below": 0.1686,
     "fake_above": 0.6416
+  },
+  "finder": {
+    "file": "blaze_face_short_range.onnx",
+    "bytes": 418438,
+    "sha256": "fe236fd9acb1e8d4a8faadcf8c9bb14119a72c4d7462bd6d7afa7593d5c230e6"
   }
 }

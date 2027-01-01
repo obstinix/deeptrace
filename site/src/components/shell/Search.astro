@@ -1,0 +1,124 @@
+---
+import { to } from "../../lib/site";
+---
+<dialog id="search" aria-label="Search" data-index={to("search.json")}>
+  <form method="dialog">
+    <label><span class="visually-hidden">Search the docs and every endpoint</span>
+      <input id="query" type="search" placeholder="Search the docs and every endpoint" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" />
+    </label>
+    <button class="button" aria-label="Esc, close the search">Esc</button>
+  </form>
+  <ul id="found" role="listbox" aria-label="Search results"></ul>
+  <p id="search-status" class="small soft" role="status"></p>
+</dialog>
+<script>
+  import { rank, type Entry } from "../../scripts/search";
+
+  const dialog = document.getElementById("search") as HTMLDialogElement;
+  const input = document.getElementById("query") as HTMLInputElement;
+  const list = document.getElementById("found")!;
+  const status = document.getElementById("search-status")!;
+  let index: Promise<Entry[]> | undefined;
+  let chosen = 0;
+
+  const load = () => (index ??= fetch(dialog.dataset.index!).then((answer) => {
+    if (!answer.ok) throw new Error(String(answer.status));
+    return answer.json() as Promise<Entry[]>;
+  }).catch((error) => { index = undefined; throw error; }));
+
+  const choose = (next: number) => {
+    const options = Array.from(list.children);
+    if (!options.length) return;
+    chosen = (next + options.length) % options.length;
+    options.forEach((option, i) => option.setAttribute("aria-selected", String(i === chosen)));
+    options[chosen].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", options[chosen].id);
+  };
+
+  const show = async () => {
+    try {
+      const entries = await load();
+      const query = input.value.trim();
+      const found = query ? rank(entries, query).slice(0, 12) : entries.filter((entry) => entry.start);
+      list.replaceChildren(...found.map((entry, i) => {
+        const item = document.createElement("li");
+        item.id = `found-${i}`;
+        item.setAttribute("role", "option");
+        item.dataset.url = entry.url;
+        const title = document.createElement("span");
+        title.textContent = entry.title;
+        if (entry.method) {
+          const method = document.createElement("code");
+          method.className = entry.method.toLowerCase();
+          method.textContent = entry.method;
+          title.prepend(method, " ");
+        }
+        const place = document.createElement("small");
+        place.textContent = entry.place;
+        item.append(title, place);
+        item.addEventListener("pointermove", () => { if (chosen !== i) choose(i); });
+        return item;
+      }));
+      status.textContent = query && !found.length ? `Nothing found for "${query}". Try a shorter word.` : query ? `${found.length} found` : "";
+      choose(0);
+    } catch {
+      status.textContent = "The search index could not be loaded. Check your connection and try again.";
+    }
+  };
+
+  const visit = (item: HTMLElement | undefined, apart: boolean) => {
+    if (!item?.dataset.url) return;
+    if (apart) return void window.open(item.dataset.url, "_blank", "noopener");
+    dialog.close();
+    location.href = item.dataset.url;
+  };
+
+  const open = () => {
+    if (dialog.open) return;
+    dialog.showModal();
+    input.select();
+    void show();
+  };
+  document.getElementById("find")!.addEventListener("click", open);
+  input.addEventListener("input", () => void show());
+  addEventListener("keydown", (event: KeyboardEvent) => {
+    const typing = (event.target as Element).matches?.("input, textarea, select, [contenteditable]");
+    if ((event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) || (event.key === "/" && !typing)) {
+      event.preventDefault();
+      open();
+    }
+  });
+  input.addEventListener("keydown", (event: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) {
+      event.preventDefault();
+      choose(chosen + step);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      dialog.close();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      visit(list.children[chosen] as HTMLElement | undefined, event.ctrlKey || event.metaKey);
+    }
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+    else visit((event.target as Element).closest<HTMLElement>("li") ?? undefined, event.ctrlKey || event.metaKey);
+  });
+</script>
+<style is:global>
+  #search { width: min(44rem, calc(100vw - 2rem)); max-height: min(40rem, 80dvh); margin-top: 12vh; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--sheet); color: var(--ink); overflow: hidden; }
+  #search[open] { display: flex; flex-direction: column; }
+  #search::backdrop { background: color-mix(in srgb, var(--paper) 72%, transparent); }
+  #search form { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem; padding: 0.75rem 1rem 0.75rem 1.5rem; border-bottom: 1px solid var(--line); }
+  #search input { width: 100%; height: 48px; border: 0; background: none; font-size: var(--lead); outline: none; box-shadow: none; appearance: none; }
+  #search input::placeholder { color: var(--soft); opacity: 1; }
+  #search ul { overflow-y: auto; padding: 0.5rem; }
+  #search li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.625rem 1rem; cursor: pointer; border-left: 3px solid transparent; }
+  #search li[aria-selected="true"] { border-left-color: var(--pencil); background: var(--paper); }
+  #search small { font-size: var(--small); color: var(--soft); }
+  #search input::-webkit-search-cancel-button { display: none; }
+  #search p { padding: 0.75rem 1.5rem; border-top: 1px solid var(--line); }
+  #search p:empty { display: none; }
+  code.get { color: var(--get); } code.post { color: var(--post); } code.delete { color: var(--delete); }
+</style>

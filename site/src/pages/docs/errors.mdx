@@ -1,0 +1,49 @@
+---
+layout: ../../layouts/Docs.astro
+title: Errors
+description: Every refused request gets the same kind of answer.
+---
+import { ERRORS } from "../../lib/api";
+
+```json
+{
+  "error": {
+    "code": "no_face",
+    "message": "No face found. DeepTrace only scores faces, so this file was not scored.",
+    "hint": "Use a picture where a face is clearly visible, seen from the front and not very small."
+  }
+}
+```
+
+Use `code` in your program, because it does not change. Show `message` to people. `hint` says what to do about it. The HTTP status fits the code, so you can also go by that.
+
+## Every code
+
+<div class="scroll" tabindex="0" role="group" aria-label="Error codes, scrolls sideways">
+<table>
+  <thead><tr><th scope="col">Status</th><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+  <tbody>{ERRORS.map((e) => <tr id={e.code}><td>{e.status}</td><td><code>{e.code}</code></td><td>{e.meaning}</td></tr>)}</tbody>
+</table>
+</div>
+
+## What to try again
+
+- **429 and 503** can go away by themselves. Wait, then try again with longer and longer pauses.
+- **400, 413, 415 and 422** will fail again with the same request. Change it first.
+- **500** is a fault on the server. Look at its log. The answer never contains details of the fault.
+
+```python
+import time
+
+import requests
+
+
+def send(url, **request):
+    for pause in (1, 2, 4, 8, None):
+        answer = requests.post(url, timeout=120, **request)
+        if answer.status_code not in (429, 503) or pause is None:
+            return answer
+        time.sleep(float(answer.headers.get("Retry-After", pause)))
+```
+
+If you send a file this way, read it into memory first. A file that is open for reading is at its end after the first try.

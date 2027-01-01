@@ -1,4 +1,3 @@
-// Takes still frames from a video on this device. Nothing is uploaded.
 export const MAX_SECONDS = 60;
 export const MAX_FRAMES = 60;
 const MAX_SIDE = 1920;
@@ -31,7 +30,15 @@ async function seek(video: HTMLVideoElement, time: number): Promise<void> {
   await ready;
 }
 
-/** Two frames per second, at most 60, evenly spaced over the first 60 seconds. */
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function painted(context: CanvasRenderingContext2D): boolean {
+  const { width, height } = context.canvas;
+  const { data } = context.getImageData(0, height >> 1, width, 1);
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true;
+  return false;
+}
+
 export function frameTimes(duration: number): number[] {
   const length = Math.min(duration, MAX_SECONDS);
   const count = Math.max(1, Math.min(MAX_FRAMES, Math.ceil(length * 2)));
@@ -46,13 +53,16 @@ export class VideoReader {
   constructor(file: Blob) {
     this.#url = URL.createObjectURL(file);
     Object.assign(this.#video, { muted: true, playsInline: true, preload: "auto" });
+    this.#video.setAttribute("aria-hidden", "true");
+    this.#video.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    document.body.append(this.#video);
   }
 
   async open(): Promise<void> {
     const ready = happens(this.#video, "loadeddata");
     this.#video.src = this.#url;
     await ready;
-    if (!Number.isFinite(this.#video.duration)) await seek(this.#video, 1e7); // browser recordings do not state their length
+    if (!Number.isFinite(this.#video.duration)) await seek(this.#video, 1e7);
     this.duration = Number.isFinite(this.#video.duration) ? this.#video.duration : this.#video.currentTime;
     if (!this.#video.videoWidth || !(this.duration > 0)) throw new Error("This file has no picture track.");
   }
@@ -64,13 +74,20 @@ export class VideoReader {
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
-    canvas.getContext("2d", { willReadFrequently: true })!.drawImage(this.#video, 0, 0, canvas.width, canvas.height);
-    return { time, canvas };
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    for (let attempt = 0; attempt < 25; attempt++) {
+      context.drawImage(this.#video, 0, 0, canvas.width, canvas.height);
+      if (painted(context)) return { time, canvas };
+      if (attempt === 5) await this.#video.play().then(() => this.#video.pause(), () => undefined);
+      await pause(40);
+    }
+    throw new Error("This browser opened the video but does not hand out its frames. Try Chrome, Edge or Firefox.");
   }
 
   close(): void {
     this.#video.removeAttribute("src");
     this.#video.load();
+    this.#video.remove();
     URL.revokeObjectURL(this.#url);
   }
 }

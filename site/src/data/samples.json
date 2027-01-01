@@ -1,0 +1,102 @@
+[
+  {
+    "file": "stylegan.jpg",
+    "name": "StyleGAN face",
+    "note": "This person does not exist. StyleGAN made the face, the one kind of fake that the model knows.",
+    "lens": "pixels",
+    "spot": {
+      "x": 0.36,
+      "y": 0.47
+    },
+    "examine": true
+  },
+  {
+    "file": "diffusion.jpg",
+    "name": "Diffusion face",
+    "note": "This person does not exist either. Stable Diffusion XL made the picture, and the model misses it.",
+    "lens": "pixels",
+    "spot": {
+      "x": 0.42,
+      "y": 0.34
+    },
+    "examine": true
+  },
+  {
+    "file": "real.jpg",
+    "name": "Real photo",
+    "note": "A photo of a real person.",
+    "lens": "pixels",
+    "spot": {
+      "x": 0.38,
+      "y": 0.45
+    },
+    "examine": true,
+    "credit": {
+      "text": "Photo by Leroy Skalstad, CC0",
+      "url": "https://stocksnap.io/photo/cowboy-man-09YLYTDCOY"
+    }
+  },
+  {
+    "file": "stylegan-missed.jpg",
+    "name": "StyleGAN, missed",
+    "note": "StyleGAN made this face as well, but the model misses it.",
+    "lens": "pixels",
+    "spot": {
+      "x": 0.36,
+      "y": 0.47
+    },
+    "examine": true
+  },
+  {
+    "file": "pasted.jpg",
+    "name": "Pasted",
+    "note": "A piece of forest was copied into this drawing. The JPEG error lens shows its edges.",
+    "lens": "error",
+    "spot": {
+      "x": 0.68,
+      "y": 0.79
+    },
+    "credit": {
+      "text": "Drawn for this project"
+    }
+  },
+  {
+    "file": "retouched.jpg",
+    "name": "Retouched",
+    "note": "One area of this drawing was smoothed over. The noise lens shows where the grain is missing.",
+    "lens": "noise",
+    "spot": {
+      "x": 0.62,
+      "y": 0.5
+    },
+    "credit": {
+      "text": "Drawn for this project"
+    }
+  },
+  {
+    "file": "upscaled.jpg",
+    "name": "Enlarged",
+    "note": "The right half of this drawing was enlarged. Compare both sides with the frequency lens.",
+    "lens": "frequency",
+    "spot": {
+      "x": 0.75,
+      "y": 0.5
+    },
+    "credit": {
+      "text": "Drawn for this project"
+    }
+  },
+  {
+    "file": "chart.png",
+    "name": "Test chart",
+    "note": "Lines down to one pixel wide, to see what enlarging does.",
+    "lens": "pixels",
+    "spot": {
+      "x": 0.3,
+      "y": 0.5
+    },
+    "credit": {
+      "text": "Drawn for this project"
+    }
+  }
+]

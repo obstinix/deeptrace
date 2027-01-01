@@ -1,0 +1,57 @@
+---
+interface Props { names: string[]; group: string }
+const { names, group } = Astro.props;
+---
+<site-tabs data-group={group}>
+  <div role="tablist" aria-label="Choose one">
+    {names.map((name, i) => <button type="button" role="tab" aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{name}</button>)}
+  </div>
+  <slot />
+</site-tabs>
+<script>
+  class Tabs extends HTMLElement {
+    connectedCallback() {
+      const tabs = Array.from(this.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const panels = Array.from(this.children).slice(1) as HTMLElement[];
+      const group = this.dataset.group!;
+      const select = (index: number, focus = false) => {
+        tabs.forEach((tab, i) => {
+          tab.setAttribute("aria-selected", String(i === index));
+          tab.tabIndex = i === index ? 0 : -1;
+        });
+        panels.forEach((panel, i) => { panel.hidden = i !== index; });
+        if (focus) tabs[index].focus();
+      };
+      panels.forEach((panel, i) => {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-label", tabs[i]?.textContent ?? "");
+      });
+      const choose = (index: number) => {
+        select(index, true);
+        dispatchEvent(new CustomEvent("tab", { detail: { group, name: tabs[index].textContent, from: this } }));
+      };
+      tabs.forEach((tab, i) => tab.addEventListener("click", () => choose(i)));
+      this.addEventListener("keydown", (event) => {
+        const at = tabs.indexOf(event.target as HTMLButtonElement);
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (at >= 0 && step) choose((at + step + tabs.length) % tabs.length);
+      });
+      addEventListener("tab", (event) => {
+        const { detail } = event as CustomEvent<{ group: string; name: string; from: Element }>;
+        const index = tabs.findIndex((tab) => tab.textContent === detail.name);
+        if (detail.group === group && detail.from !== this && index >= 0) select(index);
+      });
+      const windows = group === "system" && /win/i.test(navigator.platform) ? tabs.findIndex((tab) => tab.textContent!.includes("Windows")) : -1;
+      select(Math.max(0, windows));
+    }
+  }
+  if (!customElements.get("site-tabs")) customElements.define("site-tabs", Tabs);
+</script>
+<style is:global>
+  site-tabs { display: block; }
+  site-tabs [role="tablist"] { display: flex; flex-wrap: wrap; gap: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+  site-tabs [role="tab"] { min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--soft); transition: color var(--quick); }
+  site-tabs [role="tab"]:hover { color: var(--ink); }
+  site-tabs [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 560; border-bottom-color: var(--pencil); }
+  site-tabs > [role="tabpanel"] > * + * { margin-top: 1rem; }
+</style>

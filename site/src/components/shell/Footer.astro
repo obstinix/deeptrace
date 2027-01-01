@@ -1,0 +1,29 @@
+---
+import { REPOSITORY, to } from "../../lib/site";
+---
+<footer>
+  <div class="wrap top">
+    <p>A result is an estimate and not proof. Do not use it alone to accuse anyone.</p>
+    <nav aria-label="More">
+      <a href={to("docs/")}>Docs</a>
+      <a href={to("results/")}>Results</a>
+      <a href={REPOSITORY}>GitHub</a>
+      <a href={`${REPOSITORY}/releases`}>Releases</a>
+      <a href={`${REPOSITORY}/issues`}>Issues</a>
+    </nav>
+  </div>
+  <div class="wrap"><canvas id="wordmark" role="img" aria-label="DeepTrace"></canvas></div>
+</footer>
+<script>
+  import { wordmark } from "../../scripts/wordmark";
+  wordmark(document.getElementById("wordmark") as HTMLCanvasElement);
+</script>
+<style>
+  footer { margin-top: clamp(6rem, 10vw, 9rem); overflow: hidden; }
+  .top { display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; justify-content: space-between; padding-block: 2rem; }
+  .top::before { content: ""; flex-basis: 100%; height: 1px; background: var(--line); margin-bottom: 0.5rem; }
+  p { max-width: 30em; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-top: -0.625rem; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  canvas { width: 100%; aspect-ratio: 5.1; color: var(--ink); font-family: var(--text); margin-block: 1rem 2rem; touch-action: pan-y; }
+</style>
