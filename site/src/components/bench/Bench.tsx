@@ -33,7 +33,10 @@ const first = (samples: Sample[]): Exhibit[] => samples.map((sample, i) => ({
 }));
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
-export default function Bench({ reliability, samples, full = false, children }: { reliability: Reliability; samples: Sample[]; full?: boolean; children?: React.ReactNode }) {
+interface Handover { files: File[]; lens?: Lens }
+declare global { interface Window { handover?: Handover | null } }
+
+export default function Bench({ reliability, samples, full = false, below = false, children }: { reliability: Reliability; samples: Sample[]; full?: boolean; below?: boolean; children?: React.ReactNode }) {
   const [exhibits, setExhibits] = useState<Exhibit[]>(() => first(samples));
   const [film, setFilm] = useState<File>();
   const [onFilm, setOnFilm] = useState(false);
@@ -49,6 +52,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
   const engine = useRef<Engine>(undefined);
   const nextId = useRef(1);
   const picker = useRef<HTMLInputElement>(null);
+  const bench = useRef<HTMLDivElement>(null);
   const exhibit = exhibits.find((e) => e.id === current);
   const getEngine = useCallback(() => (engine.current ??= new Engine()), []);
 
@@ -140,18 +144,43 @@ export default function Bench({ reliability, samples, full = false, children }: 
 
   useEffect(() => { Object.assign(window, { deeptrace: async () => getEngine() }); }, [getEngine]);
 
-  useEffect(() => { void fetchSample(exhibits[0]).catch(missing); }, []);
+  useEffect(() => {
+    const open = () => void fetchSample(exhibits[0]).catch(missing);
+    if (!below) return open();
+    const near = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      near.disconnect();
+      open();
+    }, { rootMargin: "100% 0px" });
+    near.observe(bench.current!);
+    return () => near.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!below) return;
+    const waiting = window.handover;
+    window.handover = null;
+    if (waiting?.lens) setLens(waiting.lens);
+    if (waiting?.files.length) void put(waiting.files);
+    const choose = (event: Event) => setLens((event as CustomEvent<Lens>).detail);
+    addEventListener("choose-lens", choose);
+    return () => removeEventListener("choose-lens", choose);
+  }, []);
 
   useEffect(() => {
     const files = (data: DataTransfer | null) => Array.from(data?.files ?? []);
+    const bring = (brought: File[]) => {
+      if (brought.length && below) bench.current!.parentElement!.closest("#examine")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      void put(brought);
+    };
     const over = (event: DragEvent) => { event.preventDefault(); setDragging(true); };
     const leave = (event: DragEvent) => { if (!event.relatedTarget) setDragging(false); };
     const drop = (event: DragEvent) => {
       event.preventDefault();
       setDragging(false);
-      void put(files(event.dataTransfer));
+      bring(files(event.dataTransfer));
     };
-    const paste = (event: ClipboardEvent) => void put(files(event.clipboardData));
+    const paste = (event: ClipboardEvent) => bring(files(event.clipboardData));
     const key = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]") || (event.target as HTMLElement).matches("input:not([type=radio]), textarea, select")) return;
       const chosen = LENSES[Number(event.key) - 1];
@@ -205,7 +234,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
   const compare = () => void Promise.all(exhibits.map(fetchSample)).then(() => setComparing(true), missing);
 
   return (
-    <div className={`bench${dragging ? " dragging" : ""}`}>
+    <div className={`bench${dragging ? " dragging" : ""}`} ref={bench}>
       <div className="opening">{children}</div>
       <div className="add">
         <button className="button primary" onClick={() => picker.current?.click()}>{full ? "Choose a photo or video" : "Choose a photo"}</button>
@@ -216,7 +245,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
       </div>
 
       <section className="stage" aria-label="The picture" hidden={!alone}>
-        <Loupe exhibit={exhibit} lens={lens} start={sample?.spot} onUnsupported={() => setNoLoupe(true)} />
+        <Loupe exhibit={exhibit} lens={lens} start={sample?.spot} later={below} onUnsupported={() => setNoLoupe(true)} />
         {(exhibit?.note || exhibit?.credit) && (
           <p className="note small">
             {exhibit.note}{" "}
@@ -257,7 +286,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
             return (
               <li key={e.id}>
                 <button className={chosen ? "chosen" : ""} aria-pressed={chosen} onClick={() => show(e)}>
-                  <img src={e.thumb} alt="" width="192" height="128" /><span className="small">{e.name}</span>
+                  <img src={e.thumb} alt="" width="192" height="128" loading={below ? "lazy" : undefined} /><span className="small">{e.name}</span>
                 </button>
               </li>
             );

@@ -11,10 +11,11 @@ interface Props {
   exhibit?: Exhibit;
   lens: Lens;
   start?: { x: number; y: number };
+  later?: boolean;
   onUnsupported: () => void;
 }
 
-export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
+export default function Loupe({ exhibit, lens, start, later = false, onUnsupported }: Props) {
   const photo = useRef<HTMLCanvasElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Glass>(undefined);
@@ -104,7 +105,7 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
     <div className="print" style={{ "--ratio": ratio } as React.CSSProperties} tabIndex={0} role="application" aria-roledescription="loupe"
       aria-label={`${exhibit?.name ?? "Picture"}. Move the loupe with the arrow keys, change its lens with keys 1 to ${LENSES.length}.`}
       onPointerMove={point} onPointerDown={point} onKeyDown={nudge}>
-      {exhibit?.source && !exhibit.canvas && <img className="waiting" src={exhibit.source.url} width={exhibit.source.width} height={exhibit.source.height} alt="" fetchPriority="high" />}
+      {exhibit?.source && !exhibit.canvas && <img className="waiting" src={exhibit.source.url} width={exhibit.source.width} height={exhibit.source.height} alt="" {...(later ? { loading: "lazy" } : { fetchPriority: "high" })} />}
       <canvas ref={photo} className="photo" style={{ aspectRatio: ratio }} />
       {exhibit?.analysis && (
         <svg className="marks" viewBox={`0 0 ${exhibit.analysis.width} ${exhibit.analysis.height}`} aria-hidden="true" key={exhibit.id}>
