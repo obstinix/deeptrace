@@ -4,9 +4,7 @@ dist/
 test-results/
 playwright-report/
 
-# Made by tests/make_parity_fixtures.py
 tests/fixtures/parity/
-# Interim models used while building
 public/models/interim.onnx
 
 .shot*.mjs

@@ -1,12 +1,8 @@
-// The browser copy of src/deepfake_recognition/preprocess.py and the geometry in face_pipeline.py.
-// Both read the same preprocess.json. tests/preprocess.test.ts checks this file against results
-// that the Python code produced, so change both together.
 import params from "../../../src/deepfake_recognition/preprocess.json";
 
 export { params };
 export const CROP_SIZE = params.crop.size;
 
-/** RGBA pixels, as a canvas gives them. */
 export interface Pixels {
   data: Uint8ClampedArray | Uint8Array;
   width: number;
@@ -19,15 +15,12 @@ export interface Face {
   x2: number;
   y2: number;
   confidence: number;
-  /** Eye on the left of an upright photo, then the one on the right. */
   eyes: [number, number, number, number];
 }
 
-/** [a, b, shiftX, shiftY]: x' = a x - b y + shiftX, y' = b x + a y + shiftY */
 export type Similarity = [number, number, number, number];
 export type Window = [number, number, number, number];
 
-/** Python's round(): halves go to the even neighbour. */
 export function pyRound(x: number): number {
   const floor = Math.floor(x);
   if (x - floor !== 0.5) return Math.round(x);
@@ -53,7 +46,6 @@ function reflect(index: number, n: number): number {
   return i >= n ? period - i : i;
 }
 
-/** Sample an RGB crop of size x size pixels. */
 export function warp(image: Pixels, [a, b, tx, ty]: Similarity, size = CROP_SIZE): Uint8Array {
   const det = a * a + b * b;
   const k = Math.max(1, Math.min(Math.floor(1 / Math.sqrt(det)), image.width, image.height));
@@ -62,7 +54,6 @@ export function warp(image: Pixels, [a, b, tx, ty]: Similarity, size = CROP_SIZE
   const { data } = image;
   const out = new Uint8Array(size * size * 3);
 
-  // Averages of k x k blocks, worked out only where they are needed.
   const blocks = k > 1 ? new Map<number, [number, number, number]>() : null;
   const read = (x: number, y: number, c: number): number => {
     if (!blocks) return data[(y * image.width + x) * 4 + c];
@@ -132,7 +123,6 @@ function resizeTaps(source: number, target: number): { first: Int32Array; weight
   return { first, weights, count };
 }
 
-/** Turn an RGB crop into normalised model input shaped (3, size, size). */
 export function toInput(crop: Uint8Array, size: number, source = CROP_SIZE): Float32Array {
   const { first, weights, count } = resizeTaps(source, size);
   const { mean, std } = params.input;
@@ -168,7 +158,6 @@ function starts(length: number, tile: number, overlap: number): number[] {
   return Array.from({ length: count }, (_, i) => pyRound((i * (length - tile)) / (count - 1)));
 }
 
-/** Regions to search: the whole photo, then overlapping tiles if it is large. */
 export function detectionWindows(width: number, height: number): Window[] {
   const d = params.detector;
   const windows: Window[] = [[0, 0, width, height]];
@@ -184,7 +173,6 @@ export function detectionWindows(width: number, height: number): Window[] {
   return windows;
 }
 
-/** Drop weak faces in tiles, and faces that a tile cuts off (the next tile has them whole). */
 export function keepInWindow(face: Face, [x1, y1, x2, y2]: Window, width: number, height: number): boolean {
   const d = params.detector;
   const isTile = x1 !== 0 || y1 !== 0 || x2 !== width || y2 !== height;
@@ -196,7 +184,6 @@ export function keepInWindow(face: Face, [x1, y1, x2, y2]: Window, width: number
   );
 }
 
-/** Clip to the photo, remove tiny faces and duplicates. Most confident first. */
 export function mergeFaces(found: Face[], width: number, height: number): Face[] {
   const d = params.detector;
   const area = (f: Face) => (f.x2 - f.x1) * (f.y2 - f.y1);
@@ -218,7 +205,6 @@ export function mergeFaces(found: Face[], width: number, height: number): Face[]
   return kept;
 }
 
-/** softmax(logits)[fake]; real is 0 and fake is 1. */
 export function pFake(logits: ArrayLike<number>, temperature = 1): number {
   return 1 / (1 + Math.exp((logits[0] - logits[1]) / temperature));
 }

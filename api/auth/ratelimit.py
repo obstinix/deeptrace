@@ -1,23 +1,3 @@
-"""
-api/auth/ratelimit.py
-
-Redis-backed token-bucket rate limiter for DeepTrace API keys.
-
-Uses a sliding-window counter per (key_id, window) — simpler than a
-true token bucket but sufficient for API rate limiting at this scale.
-Three windows are checked independently: per-minute, per-hour, per-day.
-
-All rate limit keys are prefixed "dt:rl:" and expire automatically.
-
-Auth cache: bcrypt is slow (~100ms). We cache validated key IDs in Redis
-for 60 seconds so each key only pays the bcrypt cost once per minute.
-
-Keys:
-  dt:rl:{key_id}:min:{epoch_minute}    TTL: 120s
-  dt:rl:{key_id}:hour:{epoch_hour}     TTL: 7200s
-  dt:rl:{key_id}:day:{epoch_day}       TTL: 172800s
-  dt:auth:cache:{key_prefix}:{suffix}  TTL: 60s   (bcrypt result cache)
-"""
 from __future__ import annotations
 
 import hashlib
@@ -54,19 +34,15 @@ def _ask(work: Callable[[redis.Redis], T], otherwise: T) -> T:
         return otherwise
 
 
-# ---------------------------------------------------------------------------
-# Rate limiting
-# ---------------------------------------------------------------------------
-
 class RateLimitExceeded(Exception):
     def __init__(self, window: str, limit: int, reset_in: int):
-        self.window   = window    # "minute" | "hour" | "day"
+        self.window   = window
         self.limit    = limit
-        self.reset_in = reset_in  # seconds until window resets
+        self.reset_in = reset_in
         super().__init__(f"Rate limit exceeded ({window}: {limit} req)")
 
 
-_IN_MEMORY_LIMITS = {}  # key: count
+_IN_MEMORY_LIMITS = {}
 
 
 def check_and_increment(
@@ -75,13 +51,6 @@ def check_and_increment(
     requests_per_hour:   int,
     requests_per_day:    int,
 ) -> dict:
-    """
-    Check all three rate limit windows and increment counters atomically.
-    Falls back gracefully to an in-memory dictionary if Redis is down.
-
-    Returns a dict of current window counts (for response headers).
-    Raises RateLimitExceeded if any window is exceeded.
-    """
     now         = time.time()
     epoch_min   = int(now // 60)
     epoch_hour  = int(now // 3600)
@@ -96,7 +65,6 @@ def check_and_increment(
     use_redis = counted is not None
     cur_min, cur_hour, cur_day = counted if use_redis else [_IN_MEMORY_LIMITS.get(name, 0) for name in names]
 
-    # Check before incrementing
     if cur_min >= requests_per_minute:
         reset_in = 60 - int(now % 60)
         raise RateLimitExceeded("minute", requests_per_minute, reset_in)
@@ -117,12 +85,10 @@ def check_and_increment(
     if use_redis:
         _ask(count, None)
     else:
-        # Save in-memory
         _IN_MEMORY_LIMITS[k_min] = cur_min + 1
         _IN_MEMORY_LIMITS[k_hour] = cur_hour + 1
         _IN_MEMORY_LIMITS[k_day] = cur_day + 1
 
-        # Simple cleanup of old keys to avoid memory leak
         cutoff = now - 172800
         for k in list(_IN_MEMORY_LIMITS.keys()):
             try:
@@ -149,12 +115,7 @@ def check_and_increment(
     }
 
 
-# ---------------------------------------------------------------------------
-# Auth cache
-# ---------------------------------------------------------------------------
-
 def _cache_key(raw_key: str) -> str:
-    """Hash the raw key for cache storage — never store the key itself."""
     h = hashlib.sha256(raw_key.encode()).hexdigest()
     return f"dt:auth:cache:{h}"
 

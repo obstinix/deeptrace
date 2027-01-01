@@ -1,12 +1,3 @@
-"""
-scripts/create_admin_key.py
-
-First-run bootstrap: create the initial admin API key.
-Run once before starting the server for the first time.
-
-    python scripts/create_admin_key.py --name "admin"
-    python scripts/create_admin_key.py --name "ci-bot" --tier pro
-"""
 import argparse
 import asyncio
 import sys
@@ -26,7 +17,6 @@ async def main():
 
     await init_db()
 
-    # Warn if admin key already exists
     existing = await list_keys()
     admin_keys = [k for k in existing if k["tier"] == "admin"]
     if admin_keys and args.tier == "admin":

@@ -1,4 +1,3 @@
-"""One label order everywhere, and no checkpoint loads unless it can be trusted."""
 import numpy as np
 import pytest
 import torch

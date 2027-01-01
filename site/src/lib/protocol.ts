@@ -1,4 +1,3 @@
-// Messages between the page and the engine worker.
 import type { Face } from "./preprocess";
 
 export interface ModelFile {
@@ -19,12 +18,10 @@ export type Outcome = "likely_real" | "inconclusive" | "likely_fake";
 
 export interface FaceResult {
   face: Face;
-  /** The aligned 320 px crop as RGB, exactly what the model saw before resizing. */
   crop: Uint8Array;
   logits: [number, number];
   pFake: number;
   outcome: Outcome | null;
-  /** 7 x 7 map. Positive regions push the score towards fake. */
   cam: Float32Array;
 }
 
@@ -32,7 +29,6 @@ export interface Analysis {
   width: number;
   height: number;
   faces: FaceResult[];
-  /** Milliseconds actually spent in each step. */
   timings: { find: number; align: number; score: number };
 }
 

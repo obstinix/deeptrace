@@ -1,8 +1,3 @@
-"""Metrics and evaluation reports.
-
-Every published number comes from a report that this module writes. The positive
-class is fake, so recall is the true positive rate. A case is called fake when p_fake >= threshold.
-"""
 from __future__ import annotations
 
 import json
@@ -28,13 +23,11 @@ def _ratio(a: float, b: float) -> float:
 
 
 class _Scored:
-    """Scores sorted once, so each bootstrap resample only needs new weights."""
-
     def __init__(self, labels: np.ndarray, scores: np.ndarray, threshold: float):
         self.order = np.argsort(-scores, kind="stable")
         ordered = scores[self.order]
         self.fake = labels[self.order] == FAKE
-        self.ends = np.append(np.flatnonzero(np.diff(ordered)), len(ordered) - 1)  # last item of each tie
+        self.ends = np.append(np.flatnonzero(np.diff(ordered)), len(ordered) - 1)
         self.called_fake = ordered >= threshold
 
     def metrics(self, weights: np.ndarray) -> dict[str, float]:
@@ -59,11 +52,9 @@ class _Scored:
             tpr = np.concatenate([[0.0], np.cumsum(w * self.fake)[self.ends] / fakes])
             fpr = np.concatenate([[0.0], np.cumsum(w * ~self.fake)[self.ends] / reals])
             out["auc"] = float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
-            # The best real threshold that keeps the limit. No interpolation between thresholds.
             out["tpr_at_1pct_fpr"] = float(tpr[fpr <= 0.01].max())
             out["tpr_at_0.1pct_fpr"] = float(tpr[fpr <= 0.001].max())
             out["fpr_at_95pct_tpr"] = float(fpr[tpr >= 0.95 - 1e-12].min())
-            # Where the false alarm rate meets the miss rate, between two ROC points.
             gap = fpr - (1 - tpr)
             i = int(np.argmax(gap >= 0))
             step = gap[i] - gap[i - 1]
@@ -84,7 +75,6 @@ def compute_metrics(
     resamples: int = RESAMPLES,
     seed: int = 0,
 ) -> dict[str, Any]:
-    """All metrics for p_fake scores. The 95% intervals resample whole groups (videos or images)."""
     labels, scores = np.asarray(labels), np.asarray(scores, dtype=np.float64)
     if len(labels) != len(scores) or not len(labels):
         raise ValueError("labels and scores must have the same length, above zero")
@@ -128,7 +118,6 @@ def compute_metrics(
 
 
 def outcomes(labels: np.ndarray, scores: np.ndarray, real_below: float, fake_above: float) -> dict[str, Any]:
-    """How the three outcomes work out. Precision counts real and fake as equally common."""
     fake, real = scores >= fake_above, scores < real_below
     def share(mask): return round(float(mask.mean()), 6)
     precision = {}
@@ -145,7 +134,6 @@ def outcomes(labels: np.ndarray, scores: np.ndarray, real_below: float, fake_abo
 
 
 def video_scores(logits: np.ndarray, labels: np.ndarray, videos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Average the frame logits of each video. Returns (labels, p_fake), one per video."""
     _, first, index = np.unique(videos, return_index=True, return_inverse=True)
     if not (labels == labels[first][index]).all():
         raise ValueError("a video has frames with different labels")
@@ -155,7 +143,6 @@ def video_scores(logits: np.ndarray, labels: np.ndarray, videos: np.ndarray) -> 
 
 
 def roc_points(labels: np.ndarray, scores: np.ndarray, limit: int = 200) -> dict[str, list[float]]:
-    """A thinned ROC curve for the website."""
     from sklearn.metrics import roc_curve
 
     fpr, tpr, thresholds = roc_curve(labels == FAKE, scores)

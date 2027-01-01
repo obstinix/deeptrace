@@ -1,9 +1,3 @@
-"""Write the results that the TypeScript preprocessing must reproduce.
-
-    python tests/make_browser_fixtures.py
-
-Run it again whenever preprocess.py, face_pipeline.py or preprocess.json changes.
-"""
 from __future__ import annotations
 
 import json
@@ -27,7 +21,6 @@ from deepfake_recognition.utils.face_pipeline import (
 
 def main() -> None:
     rng = np.random.default_rng(0)
-    # A smooth picture with detail, small enough to store as numbers
     y, x = np.mgrid[0:90, 0:120]
     image = np.stack([127 + 90 * np.sin(x / 7 + c) * np.cos(y / (5 + c)) for c in range(3)], axis=-1)
     image = np.clip(image + rng.normal(0, 12, image.shape), 0, 255).astype(np.uint8)

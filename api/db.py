@@ -1,4 +1,3 @@
-"""Minimal SQLite-backed metrics store."""
 from __future__ import annotations
 
 import os
@@ -8,7 +7,6 @@ from pathlib import Path
 DB_PATH = Path(os.getenv("METRICS_DB_PATH", "/tmp/deeptrace_metrics.db"))
 
 def init_db():
-    # Ensure directory exists
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("""
@@ -33,5 +31,4 @@ def get_all() -> dict:
         rows = conn.execute("SELECT key, value FROM metrics").fetchall()
     return {row[0]: row[1] for row in rows}
 
-# Initialize database on import
 init_db()

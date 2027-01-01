@@ -1,35 +1,3 @@
-"""
-api/auth/keys.py
-
-API key store backed by SQLite (async via aiosqlite).
-
-Keys are stored as bcrypt hashes — the raw key is shown once on creation
-and never stored. Validation requires a full bcrypt compare (~100ms),
-cached in Redis to avoid checking the DB + bcrypt on every request.
-
-Schema:
-  api_keys(
-    id          TEXT PRIMARY KEY,     -- UUID
-    name        TEXT NOT NULL,        -- human label ("production", "ci-bot")
-    key_hash    TEXT NOT NULL,        -- bcrypt hash of the raw key
-    key_prefix  TEXT NOT NULL,        -- first 8 chars of raw key (for display)
-    tier        TEXT NOT NULL,        -- "free" | "pro" | "admin"
-    created_at  REAL NOT NULL,        -- unix timestamp
-    last_seen   REAL,                 -- unix timestamp of last successful auth
-    is_active   INTEGER DEFAULT 1,    -- 0 = revoked
-    created_by  TEXT,                 -- key_id of admin who created this key
-    notes       TEXT                  -- free-text notes
-  )
-
-  key_usage(
-    key_id      TEXT NOT NULL,
-    date        TEXT NOT NULL,        -- YYYY-MM-DD UTC
-    endpoint    TEXT NOT NULL,
-    requests    INTEGER DEFAULT 0,
-    bytes_in    INTEGER DEFAULT 0,
-    PRIMARY KEY (key_id, date, endpoint)
-  )
-"""
 from __future__ import annotations
 
 import os
@@ -45,10 +13,8 @@ import bcrypt
 
 DB_PATH = os.environ.get("DEEPTRACE_DB_PATH", "data/deeptrace.db")
 
-# Raw key format: dt_ prefix + 32 hex chars = 35 chars total
-# Example: dt_a3f8c2e1b4d9f0e7a2c5b8d3e6f1a4b7
-KEY_PREFIX_LEN = 8   # chars shown in key listings (after "dt_")
-KEY_BYTES      = 16  # 16 random bytes = 32 hex chars
+KEY_PREFIX_LEN = 8
+KEY_BYTES      = 16
 
 
 def _generate_raw_key() -> str:
@@ -93,12 +59,7 @@ def _get_db() -> AsyncDBContext:
     return AsyncDBContext(DB_PATH)
 
 
-# ---------------------------------------------------------------------------
-# Schema init
-# ---------------------------------------------------------------------------
-
 async def init_db() -> None:
-    """Create tables if they don't exist. Safe to call on every startup."""
     async with await _get_db() as db:
         await db.executescript("""
             CREATE TABLE IF NOT EXISTS api_keys (
@@ -129,23 +90,16 @@ async def init_db() -> None:
         await db.commit()
 
 
-# ---------------------------------------------------------------------------
-# Key CRUD
-# ---------------------------------------------------------------------------
-
 async def create_key(
     name:       str,
     tier:       str = "free",
     created_by: str | None = None,
     notes:      str = "",
 ) -> dict[str, Any]:
-    """
-    Create a new API key. Returns the record including the raw key (shown once).
-    """
     raw_key    = _generate_raw_key()
     key_id     = str(uuid.uuid4())
     key_hash   = _hash_key(raw_key)
-    key_prefix = raw_key[3 : 3 + KEY_PREFIX_LEN]   # after "dt_"
+    key_prefix = raw_key[3 : 3 + KEY_PREFIX_LEN]
     now        = time.time()
 
     async with await _get_db() as db:
@@ -160,7 +114,7 @@ async def create_key(
     return {
         "id":         key_id,
         "name":       name,
-        "raw_key":    raw_key,        # ← shown ONCE; not stored
+        "raw_key":    raw_key,
         "key_prefix": key_prefix,
         "tier":       tier,
         "created_at": now,
@@ -211,7 +165,6 @@ async def record_usage(
     endpoint: str,
     bytes_in: int = 0,
 ) -> None:
-    """Upsert usage stats for today."""
     from datetime import datetime
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     async with await _get_db() as db:
@@ -241,19 +194,8 @@ async def get_usage(key_id: str, days: int = 30) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-# ---------------------------------------------------------------------------
-# Validation (used by middleware)
-# ---------------------------------------------------------------------------
-
 async def validate_raw_key(raw_key: str) -> dict[str, Any] | None:
-    """
-    Validate a raw API key string. Returns the key record (without hash)
-    if valid and active, else None.
-
-    bcrypt compare is ~100ms. Cache the result in Redis — see ratelimit.py.
-    """
     async with await _get_db() as db:
-        # Find candidate rows by prefix (avoids scanning all keys with bcrypt)
         prefix = raw_key[3 : 3 + KEY_PREFIX_LEN] if raw_key.startswith("dt_") else ""
         cur    = await db.execute(
             "SELECT * FROM api_keys WHERE key_prefix = ? AND is_active = 1",

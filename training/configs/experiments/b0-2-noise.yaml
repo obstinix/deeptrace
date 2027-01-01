@@ -1,6 +1,3 @@
-# Experiment 2: like efficientnet_b0.yaml, with stronger and more frequent noise.
-# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
-# and src/deepfake_recognition/data/augment.py
 model:
   architecture: efficientnet_b0
   dropout: 0.2
@@ -11,8 +8,8 @@ data:
 
 training:
   epochs: 15
-  batch_size: 64  # images per optimiser step
-  accumulate: 1  # parts each batch is split into; doubles by itself if memory runs out
+  batch_size: 64
+  accumulate: 1
 
 augmentation:
   noise:

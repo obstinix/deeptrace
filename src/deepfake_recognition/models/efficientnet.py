@@ -1,4 +1,3 @@
-"""EfficientNet-B3 fine-tuned for deepfake detection."""
 from __future__ import annotations
 
 import timm
@@ -13,7 +12,7 @@ class DeepfakeEfficientNet(nn.Module):
         self.backbone = timm.create_model(
             "efficientnet_b3", pretrained=pretrained, num_classes=0
         )
-        feat_dim = self.backbone.num_features   # 1536 for B3
+        feat_dim = self.backbone.num_features
         self.head = nn.Sequential(
             nn.Dropout(dropout),
             nn.Linear(feat_dim, 512),

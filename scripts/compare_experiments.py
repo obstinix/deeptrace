@@ -1,4 +1,10 @@
-"""Compare experiments on VALIDATION: clean pictures and every kind of damage.
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+DESCRIPTION = """Compare experiments on VALIDATION: clean pictures and every kind of damage.
 
     python scripts/compare_experiments.py b0-1-baseline b0-2-noise
 
@@ -6,17 +12,12 @@ Prints both, marks differences larger than the 95% intervals, and records the co
 reports/experiments/log.json. A change is kept only if something improves beyond the intervals
 and nothing gets worse beyond them.
 """
-from __future__ import annotations
-
-import argparse
-import json
-from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parents[1] / "reports" / "experiments"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("before")
     parser.add_argument("after")
     parser.add_argument("--change", default="", help="what was changed, in words")

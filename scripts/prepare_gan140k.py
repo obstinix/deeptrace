@@ -1,16 +1,3 @@
-"""Turn the 140k Real and Fake Faces download into aligned crops and a manifest.
-
-    python scripts/prepare_gan140k.py --parquet-dir <folder with the parquet files>
-
-The provided train/validation/test split is kept. Images that appear again, exactly
-or nearly, in another split are dropped from the larger split, never from test.
-Safe to stop and restart: finished parts are kept.
-
-Writes (all under data/, which is not committed, except the summary):
-    data/gan140k/<split>/...jpg       face crops
-    data/manifests/gan140k.csv        path, label, source, video_id, identity_ids, split
-    reports/data/gan140k.json         counts, duplicates and class-balance checks
-"""
 from __future__ import annotations
 
 import argparse
@@ -34,14 +21,25 @@ from deepfake_recognition.data.manifest import Row, read_manifest, write_manifes
 from deepfake_recognition.labels import CLASS_NAMES, FAKE, LABEL_MAP, REAL
 from deepfake_recognition.preprocess import PARAMS, load_image, save_crop
 
+DESCRIPTION = """Turn the 140k Real and Fake Faces download into aligned crops and a manifest.
+
+    python scripts/prepare_gan140k.py --parquet-dir <folder with the parquet files>
+
+The provided train/validation/test split is kept. Images that appear again, exactly
+or nearly, in another split are dropped from the larger split, never from test.
+Safe to stop and restart: finished parts are kept.
+
+Writes (all under data/, which is not committed, except the summary):
+    data/gan140k/<split>/...jpg       face crops
+    data/manifests/gan140k.csv        path, label, source, video_id, identity_ids, split
+    reports/data/gan140k.json         counts, duplicates and class-balance checks
+"""
+
 DATASET = "gan140k"
 SOURCES = {"real": "ffhq", "fake": "stylegan"}
 SPLIT_NAMES = {"train": "train", "validation": "val", "test": "test"}
 THUMB = 32
 HASH_BITS = 64
-# Many StyleGAN images here are the same generated person with different fine noise.
-# Checked by eye on pairs between train and test: above 0.92 correlation most pairs are
-# such copies, below it they are different people. A wrong match only costs a training image.
 MAX_HASH_DISTANCE = 16
 MIN_CORRELATION = 0.92
 
@@ -49,7 +47,6 @@ _pipeline = None
 
 
 def perceptual_hash(gray: np.ndarray) -> np.ndarray:
-    """64 bits: which low DCT frequencies of a 32 x 32 grey image exceed their median."""
     import cv2
 
     low = cv2.dct(gray.astype(np.float32))[:8, :8].ravel()
@@ -57,7 +54,6 @@ def perceptual_hash(gray: np.ndarray) -> np.ndarray:
 
 
 def process_part(task: tuple[str, int, str, str, str]) -> dict:
-    """Detect, crop and fingerprint every image in one parquet row group."""
     global _pipeline
     import cv2
     import pyarrow.parquet as pq
@@ -100,7 +96,6 @@ def process_part(task: tuple[str, int, str, str, str]) -> dict:
 
 
 def near_pairs(hash_a, thumb_a, hash_b, thumb_b, same: bool = False, block: int = 4000) -> list[tuple[int, int]]:
-    """Index pairs that are near duplicates. Compares everything with everything on the GPU if there is one."""
     import torch
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -130,7 +125,6 @@ def near_pairs(hash_a, thumb_a, hash_b, thumb_b, same: bool = False, block: int 
 
 
 def separation(labels: np.ndarray, values: np.ndarray) -> float:
-    """AUC of one side measurement used alone as a detector. 0.5 means it gives nothing away."""
     from sklearn.metrics import roc_auc_score
 
     return round(float(roc_auc_score(labels == FAKE, values)), 4)
@@ -143,7 +137,6 @@ def build(parts: list[Path], data_dir: Path, report_path: Path) -> None:
     failures = Counter(f"{part['split']}/{label}" for part in loaded for label in part["failed"][:, 0])
     count = len(split)
 
-    # Drop from train first, then val. Test stays as provided.
     dropped = np.zeros(count, dtype=bool)
     exact, near = {}, {}
     index = {s: np.flatnonzero(split == s) for s in ("train", "val", "test")}
@@ -208,7 +201,7 @@ def build(parts: list[Path], data_dir: Path, report_path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--parquet-dir", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--report", type=Path, default=ROOT / "reports" / "data" / f"{DATASET}.json")
@@ -218,7 +211,6 @@ def main() -> None:
 
     import pyarrow.parquet as pq
 
-    # Crops depend on the preprocessing, so parts made with other settings are not reused.
     version = hashlib.sha256(json.dumps(PARAMS, sort_keys=True).encode()).hexdigest()[:12]
     part_dir = args.data_dir / DATASET / "parts" / version
     part_dir.mkdir(parents=True, exist_ok=True)

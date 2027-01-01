@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""How a model holds up when validation pictures are damaged the way the internet damages them.
-
-    python training/stress_test.py --checkpoint runs/efficientnet_b0-gan140k/best.pth --manifest data/manifests/gan140k.csv
-
-Damage is applied to the 320 px crop. Writes reports/<model>/stress_<dataset>.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +20,13 @@ from deepfake_recognition.evaluation import compute_metrics, git_state, write_re
 from deepfake_recognition.labels import p_fake_from_logits
 from evaluate import predict_logits
 
+DESCRIPTION = """How a model holds up when validation pictures are damaged the way the internet damages them.
+
+    python training/stress_test.py --checkpoint runs/efficientnet_b0-gan140k/best.pth --manifest data/manifests/gan140k.csv
+
+Damage is applied to the 320 px crop. Writes reports/<model>/stress_<dataset>.json.
+"""
+
 Damage = Callable[[np.ndarray, np.random.Generator], np.ndarray]
 
 
@@ -45,7 +46,6 @@ def downscale(factor: float) -> Damage:
 
 
 def crop(share: float) -> Damage:
-    """Keep the middle part and enlarge it, as a tighter framing would."""
     def apply(x, rng):
         h, w = x.shape[:2]
         ch, cw = round(h * share), round(w * share)
@@ -79,7 +79,6 @@ CONDITIONS: dict[str, Damage] = {
     "noise_sigma_15": lambda x, rng: _clip(x + rng.normal(0, 15, x.shape)),
     "darker_40pct": lambda x, rng: _clip(x * 0.6),
     "brighter_40pct": lambda x, rng: _clip(x * 1.4),
-    # Not damage, but a check on what the model relies on
     "greyscale": lambda x, rng: cv2.cvtColor(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB),
     "border_hidden_8pct": hide_border(0.08),
     "crop_85pct": crop(0.85),
@@ -95,7 +94,7 @@ class DamagedLoader(CropLoader):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--name", help="report name; default is the architecture")

@@ -1,4 +1,3 @@
-// The page's side of the engine worker.
 import type { Analysis, ModelInfo, Outcome, Reply, Request, Step } from "./protocol";
 
 export const MAX_PIXELS = 50_000_000;
@@ -56,16 +55,13 @@ export class Engine {
     });
   }
 
-  /** Downloads the model once. Later calls return the same promise, unless it failed. */
   load(listeners: Listeners = {}): Promise<Loaded> {
     if (typeof OffscreenCanvas === "undefined") {
       return Promise.reject(new Error("This browser is too old to examine photos. Safari 17 or a current Chrome, Edge or Firefox can."));
     }
     const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
-    // ?backend=wasm turns WebGPU off, for tests and for visitors whose graphics driver misbehaves
     const wasmOnly = new URLSearchParams(location.search).get("backend") === "wasm";
     this.#loading ??= this.#ask<Loaded>({ type: "load", base, wasmOnly }, listeners).catch((error) => {
-      // Start again with a clean worker, so that nothing half loaded is left behind
       this.#loading = undefined;
       this.#worker.terminate();
       this.#start();
@@ -86,7 +82,6 @@ export class Engine {
   }
 }
 
-/** Decode as the Python code does: upright, and without colour profile conversion. */
 export async function decode(file: Blob): Promise<ImageBitmap> {
   let image: ImageBitmap;
   try {

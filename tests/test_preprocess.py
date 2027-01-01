@@ -1,4 +1,3 @@
-"""The shared preprocessing: geometry, resizing, decoding and face detection."""
 import hashlib
 import io
 
@@ -31,7 +30,6 @@ def test_warp_mirrors_at_the_border():
 
 
 def test_warp_averages_when_shrinking():
-    """One-pixel stripes must become grey, not alias into solid black or white."""
     image = np.zeros((1200, 1200, 3), dtype=np.uint8)
     image[:, ::2] = 255
     small = pre.warp(image, np.array([[0.1, 0, 0], [0, 0.1, 0]]), 120)

@@ -1,13 +1,3 @@
-"""Face detection and aligned crops.
-
-Uses the MediaPipe Tasks face detector with the same model file as the browser.
-All settings come from preprocess.json; the geometry lives in preprocess.py.
-
-    photo -> detect() -> list[FaceDetection] -> crop() -> 320 x 320 aligned face
-
-If no face is found the lists are empty. Callers must report that, and must not
-score the whole photo instead.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -26,13 +16,8 @@ from deepfake_recognition.preprocess import CROP_SIZE, PARAMS, align_matrix, out
 _DETECTOR = PARAMS["detector"]
 
 
-# ---------------------------------------------------------------------------
-# Data classes
-# ---------------------------------------------------------------------------
-
 @dataclass
 class Keypoints:
-    """Facial landmarks returned by MediaPipe, in pixels."""
     right_eye:     tuple[float, float] = (0.0, 0.0)
     left_eye:      tuple[float, float] = (0.0, 0.0)
     nose_tip:      tuple[float, float] = (0.0, 0.0)
@@ -42,23 +27,15 @@ class Keypoints:
 
 @dataclass
 class FaceDetection:
-    """
-    All data about a single detected face.
-    Coordinates are in absolute pixels of the source image.
-    """
-    # Bounding box
     x1: float
     y1: float
     x2: float
     y2: float
 
-    # Detection confidence
     confidence: float
 
-    # 5-point landmarks in absolute pixel coords
     keypoints: Keypoints = field(default_factory=Keypoints)
 
-    # Face index (0-based) in multi-face images
     face_idx: int = 0
 
     @property
@@ -100,29 +77,13 @@ class FaceDetection:
         }
 
 
-# ---------------------------------------------------------------------------
-# NMS and size filtering
-# ---------------------------------------------------------------------------
-
 def nms(
     detections: list[FaceDetection],
     iou_threshold: float = 0.45,
 ) -> list[FaceDetection]:
-    """
-    Non-Maximum Suppression — remove duplicate / heavily-overlapping detections.
-    Keeps the highest-confidence box when two boxes overlap above iou_threshold.
-
-    Args:
-        detections:    List of FaceDetection, sorted by confidence descending.
-        iou_threshold: Boxes with IoU above this are considered duplicates.
-
-    Returns:
-        Filtered list, still sorted by confidence descending.
-    """
     if len(detections) <= 1:
         return detections
 
-    # Sort by confidence descending
     dets = sorted(detections, key=lambda d: d.confidence, reverse=True)
     keep = []
 
@@ -135,7 +96,6 @@ def nms(
                 remaining.append(d)
         dets = remaining
 
-    # Re-index
     for i, f in enumerate(keep):
         f.face_idx = i
 
@@ -143,7 +103,6 @@ def nms(
 
 
 def _overlap(a: FaceDetection, b: FaceDetection) -> float:
-    """Shared area as a share of the smaller box. High when one box is inside the other."""
     width = min(a.x2, b.x2) - max(a.x1, b.x1)
     height = min(a.y2, b.y2) - max(a.y1, b.y1)
     if width <= 0 or height <= 0:
@@ -152,7 +111,6 @@ def _overlap(a: FaceDetection, b: FaceDetection) -> float:
 
 
 def _iou(a: FaceDetection, b: FaceDetection) -> float:
-    """Intersection-over-Union for two FaceDetection bounding boxes."""
     ix1 = max(a.x1, b.x1)
     iy1 = max(a.y1, b.y1)
     ix2 = min(a.x2, b.x2)
@@ -176,18 +134,6 @@ def filter_by_size(
     min_face_fraction: float = 0.03,
     min_face_pixels: int = 40,
 ) -> list[FaceDetection]:
-    """
-    Remove faces that are too small to carry meaningful deepfake artefacts.
-
-    A face is kept if BOTH conditions hold:
-      - Its shorter side >= min_face_pixels (absolute)
-      - Its area >= min_face_fraction * image area (relative)
-
-    Args:
-        min_face_fraction: Minimum ratio of face area to image area.
-                           0.03 = face must be at least 3% of the image.
-        min_face_pixels:   Minimum side length in pixels (absolute).
-    """
     image_area = image_width * image_height
     kept = []
     for det in detections:
@@ -195,15 +141,10 @@ def filter_by_size(
         face_frac  = det.area / (image_area + 1e-6)
         if short_side >= min_face_pixels and face_frac >= min_face_fraction:
             kept.append(det)
-    # Re-index
     for i, f in enumerate(kept):
         f.face_idx = i
     return kept
 
-
-# ---------------------------------------------------------------------------
-# FacePipeline
-# ---------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
 def _model_bytes() -> bytes:
@@ -215,7 +156,6 @@ def _model_bytes() -> bytes:
 
 
 def _starts(length: int, tile: int, overlap: float) -> list[int]:
-    """Evenly spaced tile positions that cover the whole length."""
     if tile >= length:
         return [0]
     count = math.ceil((length - tile) / (tile * (1 - overlap))) + 1
@@ -223,11 +163,6 @@ def _starts(length: int, tile: int, overlap: float) -> list[int]:
 
 
 def detection_windows(width: int, height: int) -> list[tuple[int, int, int, int]]:
-    """Regions (x1, y1, x2, y2) to search: the whole photo, then tiles if it is large.
-
-    The detector shrinks its input to 128 px, so on its own it misses faces narrower
-    than about a tenth of the photo.
-    """
     windows = [(0, 0, width, height)]
     for fraction in _DETECTOR["tile_fractions"]:
         tile = round(max(width, height) * fraction)
@@ -240,11 +175,6 @@ def detection_windows(width: int, height: int) -> list[tuple[int, int, int, int]
 
 
 class FacePipeline:
-    """Finds and crops faces. Create one per process and reuse it; it is thread-safe.
-
-    The arguments only filter detections. How a face is cropped is fixed.
-    """
-
     def __init__(
         self,
         min_detection_confidence: float = _DETECTOR["min_confidence"],
@@ -279,7 +209,6 @@ class FacePipeline:
                 self._detector.close()
                 self._detector = None
 
-    # ---------------------------------------------------------------- detect
 
     def _detect_window(self, pixels: np.ndarray, window: tuple[int, int, int, int]) -> list[FaceDetection]:
         import mediapipe as mp
@@ -292,13 +221,11 @@ class FacePipeline:
         is_tile = window != (0, 0, width, height)
         faces = []
         for det in found.detections:
-            # Searching many tiles gives many chances for a false face, so ask for more certainty.
             if is_tile and det.categories[0].score < _DETECTOR["tile_min_confidence"]:
                 continue
             box = det.bounding_box
             left, top = x1 + box.origin_x, y1 + box.origin_y
             right, bottom = left + box.width, top + box.height
-            # A face cut off by a tile is found whole in the next tile.
             if (
                 (x1 > 0 and left < x1 + margin) or (x2 < width and right > x2 - margin)
                 or (y1 > 0 and top < y1 + margin) or (y2 < height and bottom > y2 - margin)
@@ -309,7 +236,6 @@ class FacePipeline:
                 x1=max(0.0, float(left)), y1=max(0.0, float(top)),
                 x2=min(float(width), float(right)), y2=min(float(height), float(bottom)),
                 confidence=float(det.categories[0].score),
-                # MediaPipe gives one mouth point; both mouth fields hold it.
                 keypoints=Keypoints(
                     right_eye=points[0], left_eye=points[1], nose_tip=points[2],
                     mouth_right=points[3], mouth_left=points[3],
@@ -318,7 +244,6 @@ class FacePipeline:
         return faces
 
     def detect(self, image: Image.Image) -> list[FaceDetection]:
-        """All faces in an RGB photo, most confident first. Empty if there are none."""
         pixels = np.asarray(image.convert("RGB"))
         height, width = pixels.shape[:2]
         faces: list[FaceDetection] = []
@@ -336,58 +261,38 @@ class FacePipeline:
             face.face_idx = i
         return faces
 
-    # ------------------------------------------------------------------ crop
 
     @staticmethod
     def matrix(face: FaceDetection) -> np.ndarray:
         return align_matrix(face.keypoints.right_eye, face.keypoints.left_eye)
 
     def crop(self, image: Image.Image, face: FaceDetection) -> Image.Image:
-        """The aligned crop of one face."""
         return Image.fromarray(warp(np.asarray(image.convert("RGB")), self.matrix(face)))
 
     def outside_fraction(self, image: Image.Image, face: FaceDetection) -> float:
         return outside_fraction(self.matrix(face), image.width, image.height)
 
-    # --------------------------------------------------------------- process
 
     def process(
         self,
         image: Image.Image,
     ) -> tuple[list[FaceDetection], list[Image.Image]]:
-        """
-        Full pipeline: detect all faces, crop and align each one.
-
-        Returns:
-            (detections, crops)
-            detections: list of FaceDetection (may be empty)
-            crops:      parallel list of aligned face crops
-                        Empty if no faces found.
-        """
         detections = self.detect(image)
         crops      = [self.crop(image, det) for det in detections]
         return detections, crops
 
-    # ----------------------------------------------------------- draw_boxes
 
     @staticmethod
     def draw_boxes(
         image: Image.Image,
         detections: list[FaceDetection],
-        verdicts: dict | None = None,      # {face_idx: "fake"|"real"}
-        color_fake: tuple[int,int,int] = (255, 77, 77),    # red
-        color_real: tuple[int,int,int] = (0, 212, 160),    # teal
-        color_unknown: tuple[int,int,int] = (0, 212, 255), # cyan (default)
+        verdicts: dict | None = None,
+        color_fake: tuple[int,int,int] = (255, 77, 77),
+        color_real: tuple[int,int,int] = (0, 212, 160),
+        color_unknown: tuple[int,int,int] = (0, 212, 255),
         thickness: int = 2,
         draw_keypoints: bool = True,
     ) -> Image.Image:
-        """
-        Draw bounding boxes (and optionally keypoints) on a PIL image.
-        Returns a new PIL image — does not modify the original.
-
-        If verdicts is provided, boxes are coloured by prediction:
-          fake → red, real → teal, unknown → cyan.
-        """
         img_np = np.array(image.convert("RGB"))
 
         for det in detections:

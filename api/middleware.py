@@ -1,4 +1,3 @@
-"""API middleware for tracking request metrics."""
 from __future__ import annotations
 
 import time

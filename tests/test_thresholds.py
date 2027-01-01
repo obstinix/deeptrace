@@ -1,4 +1,3 @@
-"""The three outcomes: decided cases must be right often enough, and the zone as small as possible."""
 import numpy as np
 import pytest
 from training.calibrate import first_half, outcome_thresholds
@@ -11,7 +10,7 @@ from deepfake_recognition.labels import FAKE, REAL
 @pytest.fixture
 def scored():
     rng = np.random.default_rng(0)
-    labels = np.repeat([REAL, FAKE], [8000, 2000])  # unequal on purpose
+    labels = np.repeat([REAL, FAKE], [8000, 2000])
     return labels, np.clip(rng.normal(0.3 + 0.4 * labels, 0.2), 0, 1)
 
 

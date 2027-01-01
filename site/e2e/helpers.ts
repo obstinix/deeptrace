@@ -7,7 +7,6 @@ export interface FaceScore {
   pFake: number;
 }
 
-/** Send a file through the engine of the open page. */
 export async function analyse(page: Page, path: string): Promise<{ faces: FaceScore[]; backend: string }> {
   await page.waitForFunction(() => "deeptrace" in window);
   const type = path.endsWith("png") ? "image/png" : "image/jpeg";

@@ -1,4 +1,3 @@
-"""FastAPI inference server for deepfake detection."""
 import io
 import os
 import sys
@@ -24,13 +23,10 @@ if TYPE_CHECKING:
 
 limiter = Limiter(key_func=get_remote_address)
 
-# ── API auth imports ─────────────────────────────────────────────────────────
 import base64
 
 import redis
 from celery.result import AsyncResult
-
-# ── Celery + async job queue imports ─────────────────────────────────────────
 from celery_app import celery_app as _celery_app
 from kombu.exceptions import OperationalError
 from worker import events
@@ -59,7 +55,6 @@ from deepfake_recognition.utils.outcomes import load_thresholds as _load_thresho
 from deepfake_recognition.utils.outcomes import outcome as _outcome
 
 
-# ── Lazy Proxy Implementation ────────────────────────────────────────────────
 class LazyProxy:
     def __init__(self, init_fn):
         self._init_fn = init_fn
@@ -79,7 +74,6 @@ class LazyProxy:
         else:
             setattr(self._get_obj(), name, value)
 
-# ── Lazy Singletons ──────────────────────────────────────────────────────────
 def _init_audio_pipeline():
     import torch
 
@@ -135,25 +129,21 @@ FACE_PIPELINE = LazyProxy(_init_face_pipeline)
 EXPLAIN_CACHE = ExplainCache(max_workers=2, ttl_seconds=300)
 
 
-# Shared directory between API and Celery worker for uploaded video files
 VIDEO_UPLOAD_DIR = Path(os.environ.get("DEEPTRACE_UPLOAD_DIR",
                                         "/tmp/deeptrace_jobs"))
 VIDEO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-# Registry of supported architectures and their active states
 MODEL_REGISTRY: dict = {
     arch: {"model": None, "loaded": False, "checkpoint": ckpt, "params": 0, "error": None,
            "sha256": None, "thresholds": None}
     for arch, ckpt in SUPPORTED_ARCHITECTURES.items()
 }
 
-# ── Calibration registry — per-architecture temperature scalers ──────────────
 CALIBRATION_REGISTRY: dict = {
     arch: None for arch in SUPPORTED_ARCHITECTURES
 }
 
 def _load_calibration(arch: str) -> bool:
-    """Attempt to load temperature.json for the given architecture. Returns True on success."""
     from deepfake_recognition.utils.calibration import TemperatureScaler
     ckpt = MODEL_REGISTRY.get(arch, {}).get("checkpoint", "")
     if not ckpt:
@@ -174,7 +164,6 @@ def _load_calibration(arch: str) -> bool:
         return False
 
 def _calibrated_softmax(logits: Any, arch: str) -> Any:
-    """Apply calibrated softmax (temperature scaling) if available, else raw softmax."""
     import torch
     scaler = CALIBRATION_REGISTRY.get(arch)
     if scaler is not None:
@@ -182,7 +171,6 @@ def _calibrated_softmax(logits: Any, arch: str) -> Any:
     return torch.softmax(logits, dim=1)
 
 def _collect_member_probs(crop: Any) -> dict[str, float]:
-    """Calibrated p_fake of one aligned face crop from every loaded model."""
     import torch
 
     from deepfake_recognition.labels import p_fake
@@ -199,16 +187,12 @@ def _collect_member_probs(crop: Any) -> dict[str, float]:
     return results
 
 
-
-
-
 def _model_info(arch: str) -> dict:
     entry = MODEL_REGISTRY[arch]
     return {"architecture": arch, "sha256": entry["sha256"], "thresholds": entry["thresholds"]}
 
 
 def _load_arch(architecture: str, checkpoint_path: str | None = None) -> bool:
-    """Load or reload a single architecture into the registry. Returns True on success."""
     from deepfake_recognition.checkpoint import CheckpointError, file_sha256, load_model
     from deepfake_recognition.utils.model_factory import count_parameters
     arch  = architecture.lower()
@@ -227,7 +211,6 @@ def _load_arch(architecture: str, checkpoint_path: str | None = None) -> bool:
     return True
 
 def _ensure_model_loaded(architecture: str) -> None:
-    """Load the model on first use. Raises 400 for an unknown name, 503 if it cannot be loaded."""
     arch = architecture.lower()
     entry = MODEL_REGISTRY.get(arch)
     if entry is None:
@@ -252,7 +235,6 @@ async def lifespan(app: FastAPI):
     sender = _webhooks.Dispatcher(lambda: redis.Redis.from_url(broker_url(), decode_responses=True))
     sender.start()
 
-    # Check if the checkpoint for the default model exists to satisfy tests
     ckpt = SUPPORTED_ARCHITECTURES.get(DEFAULT_MODEL)
     if ckpt and Path(ckpt).exists():
         app.state.predictor = True
@@ -272,15 +254,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 
 class RateLimitHeadersMiddleware(BaseHTTPMiddleware):
-    """
-    Inject X-RateLimit-* headers into every authenticated response.
-    The headers are set by reading the rl_state stored on the request state
-    by the require_auth dependency.
-    """
     async def dispatch(self, request, call_next):
         response = await call_next(request)
-        # Middleware cannot access FastAPI dependency return values directly.
-        # We use request.state to pass headers set in the dependency.
         rl = getattr(request.state, "rl_state", None)
         if rl:
             for window, info in rl.items():
@@ -303,15 +278,11 @@ app.middleware("http")(track_metrics)
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
-# ── Inference / Prediction Endpoints ──────────────────────────────────────────
-
-
 
 from PIL import Image as PILImage
 
 
 def crop_to_tensor(crop: PILImage.Image, arch: str) -> Any:
-    """Shared preprocessing: an aligned crop to a (1, 3, size, size) tensor on DEVICE."""
     from deepfake_recognition.preprocess import to_tensor
     return to_tensor(crop, IMAGE_SIZES[arch]).unsqueeze(0).to(DEVICE)
 
@@ -331,10 +302,6 @@ NO_FACE_DETAIL = errors.problem(
 
 
 def find_faces(image: PILImage.Image, max_faces: int, face_detect: bool = True) -> tuple[list, list]:
-    """Detections and aligned crops. Raises 422 if there is no face.
-
-    face_detect=False means the caller says the image already is an aligned crop.
-    """
     if not face_detect:
         from deepfake_recognition.utils.face_pipeline import FaceDetection
         return [FaceDetection(0.0, 0.0, float(image.width), float(image.height), 1.0)], [image]
@@ -345,7 +312,6 @@ def find_faces(image: PILImage.Image, max_faces: int, face_detect: bool = True) 
 
 
 def image_to_base64(img: PILImage.Image, fmt: str = "JPEG") -> str:
-    """Encode a PIL image as a base64 data-URI string."""
     buf = io.BytesIO()
     img.save(buf, format=fmt, quality=85)
     mime = "image/jpeg" if fmt == "JPEG" else "image/png"
@@ -360,13 +326,6 @@ def _run_batched_inference(
     include_explainability: bool = False,
     explain_method: str = "auto",
 ) -> list:
-    """
-    Run inference on all face crops in a SINGLE forward pass (batched).
-    Dramatically faster than serial inference for 4+ faces.
-
-    Falls back to serial inference for explainability maps (Grad-CAM /
-    Attention Rollout require individual inputs).
-    """
     import torch
 
     from deepfake_recognition.labels import p_fake
@@ -379,8 +338,8 @@ def _run_batched_inference(
 
     t0 = time.perf_counter()
     with torch.no_grad():
-        logits_batch = net(tensors)                       # (N, 2)
-        probs_batch  = _calibrated_softmax(logits_batch, arch) # (N, 2)
+        logits_batch = net(tensors)
+        probs_batch  = _calibrated_softmax(logits_batch, arch)
     total_ms = (time.perf_counter() - t0) * 1000
 
     results = []
@@ -393,7 +352,6 @@ def _run_batched_inference(
         explainability_method = "grad_cam" if supports_gradcam(arch) else "attention_rollout"
         explainability_meta   = {}
         if include_explainability:
-            # Explainability requires individual tensor — run separately
             try:
                 t = crop_to_tensor(crop, arch)
                 explainability, explainability_meta = get_explanation(
@@ -454,7 +412,6 @@ async def predict_image(
     ),
     auth: AuthContext = Depends(require_auth),
 ):
-    # Backward compatibility with test_predict_no_model_503
     if request.app.state.predictor is None:
         raise HTTPException(503, "The model files are missing. Run: git lfs pull")
     t0_total = time.perf_counter()
@@ -481,7 +438,6 @@ async def predict_image(
     if _explain_method != "auto" and (_explain_method == "attention_rollout") != (arch == "vit_b16"):
         raise HTTPException(400, f"{_explain_method} does not work with {arch}. Use auto.")
 
-    # Read and decode the uploaded image
     pil_image = decode_image(contents)
 
     detections, crops = find_faces(pil_image, max_faces, face_detect)
@@ -490,7 +446,6 @@ async def predict_image(
         net, arch, crops, detections, include_explainability=True, explain_method=_explain_method,
     )
 
-    # Aggregate verdict: fake if ANY face is fake
     any_fake     = any(r["prediction"] == "fake" for r in face_results)
     agg_verdict  = "fake" if any_fake else "real"
     agg_conf     = max(r["confidence"] for r in face_results)
@@ -499,7 +454,6 @@ async def predict_image(
 
     elapsed_ms = round((time.perf_counter() - t0_total) * 1000, 1)
 
-    # Calibration metadata
     cal = CALIBRATION_REGISTRY.get(arch)
     cal_meta = {
         "calibrated": cal is not None,
@@ -508,10 +462,8 @@ async def predict_image(
     }
 
     return {
-        # Top-level aggregate — backward compatible
         "label":       agg_verdict,
         "prediction":  agg_verdict,
-        # The most suspicious face decides, as for "prediction"
         "outcome":     _outcome(max(r["p_fake"] for r in face_results), entry["thresholds"]),
         "p_fake":      max(r["p_fake"] for r in face_results),
         "model":       _model_info(arch),
@@ -520,7 +472,6 @@ async def predict_image(
         "processing_ms": elapsed_ms,
         "inference_time_ms": elapsed_ms,
 
-        # Face-level detail
         "mode":            "face_detect" if face_detect else "pre_cropped",
         "faces_detected":  len(detections),
         "faces_analysed":  len(face_results),
@@ -528,10 +479,8 @@ async def predict_image(
         "face_results":    face_results,
         "annotated_image": annotated_b64,
 
-        # Calibration
         "calibration":           cal_meta,
 
-        # Backward-compat: first face explainability at top level
         "gradcam_image":         face_results[0]["explainability"],
         "explainability":        face_results[0]["explainability"],
         "explainability_method": face_results[0]["explainability_method"],
@@ -556,7 +505,6 @@ async def predict_ensemble(
     max_faces: int = Query(default=5, ge=1, le=50, description="The most faces to score. The ones found most clearly come first."),
     auth: AuthContext = Depends(require_feature("can_use_ensemble")),
 ):
-    # Decode image
     contents = await file.read()
     if len(contents) > auth.tier.max_image_mb * 1024 * 1024:
         raise HTTPException(413, f"File too large. Max {auth.tier.max_image_mb}MB.")
@@ -568,17 +516,14 @@ async def predict_ensemble(
     if not per_face_probs[0]:
         raise HTTPException(503, "No model could be loaded. Run: git lfs pull")
 
-    # Every face gets its own result. The top-level verdict is the most suspicious face.
     face_scores = [ENSEMBLE.score(probs) for probs in per_face_probs]
     top = max(range(len(crops)), key=lambda i: face_scores[i]["ensemble_fake_prob"])
     member_probs, result = per_face_probs[top], face_scores[top]
 
-    # Apply custom threshold
     ensemble_p  = result["ensemble_fake_prob"]
     verdict     = "fake" if ensemble_p >= threshold else "real"
     confidence  = max(ensemble_p, 1 - ensemble_p)
 
-    # Per-model detail (for transparency)
     per_model = {}
     for arch, fake_p in member_probs.items():
         entry = MODEL_REGISTRY.get(arch, {})
@@ -592,12 +537,10 @@ async def predict_ensemble(
         }
 
     return {
-        # Top-level verdict — backward compatible
         "prediction":  verdict,
         "confidence":  round(float(confidence), 4),
         "mode":        "ensemble",
 
-        # Faces
         "faces_detected": len(detections),
         "top_face_idx":   detections[top].face_idx,
         "face_results": [
@@ -611,18 +554,15 @@ async def predict_ensemble(
             for det, score, probs in zip(detections, face_scores, per_face_probs)
         ],
 
-        # Ensemble detail
         "ensemble": {
             **result,
             "threshold": threshold,
-            "verdict":   verdict,           # re-apply threshold
+            "verdict":   verdict,
             "confidence": round(float(confidence), 4),
         },
 
-        # Per-model breakdown
         "per_model": per_model,
 
-        # Metadata
         "n_models_loaded": len(member_probs),
         "calibration_applied": all(
             CALIBRATION_REGISTRY.get(a) is not None
@@ -645,7 +585,6 @@ async def predict_group(
 
     model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the faces."),
 
-    # Face detection params
     min_confidence: float = Query(
         default=0.5, ge=0.1, le=1,
         description="How sure the face finder must be.",
@@ -664,7 +603,6 @@ async def predict_group(
         description="The most faces to score. The ones found most clearly come first.",
     ),
 
-    # Verdict aggregation
     strategy: Literal["any_fake", "majority", "weighted", "confident"] = Query(
         default="any_fake",
         description="How the faces decide the verdict. any_fake: one fake is enough. majority: more than half. "
@@ -675,7 +613,6 @@ async def predict_group(
         description="Only for the confident strategy.",
     ),
 
-    # Response size controls
     include_crops: bool = Query(
         default=True,
         description="Add every face crop to the answer.",
@@ -689,7 +626,6 @@ async def predict_group(
     from deepfake_recognition.utils.face_pipeline import FacePipeline
     from deepfake_recognition.utils.multi_face import build_group_response
 
-    # ── Model lookup ────────────────────────────────────────────────────────
     arch  = model.lower()
     _ensure_model_loaded(arch)
     entry = MODEL_REGISTRY.get(arch)
@@ -701,7 +637,6 @@ async def predict_group(
         )
     net = entry["model"]
 
-    # ── Image decode ────────────────────────────────────────────────────────
     contents = await file.read()
     if len(contents) > auth.tier.max_image_mb * 1024 * 1024:
         raise HTTPException(413, f"File too large. Max {auth.tier.max_image_mb}MB.")
@@ -709,7 +644,6 @@ async def predict_group(
 
     img_w, img_h = pil_image.size
 
-    # ── Face detection with per-request params ───────────────────────────────
     pipeline = FacePipeline(
         min_detection_confidence=min_confidence,
         max_faces=max_faces,
@@ -725,18 +659,15 @@ async def predict_group(
     if not detections:
         raise HTTPException(status_code=422, detail=NO_FACE_DETAIL)
 
-    # ── Batched inference ───────────────────────────────────────────────────
     face_results = _run_batched_inference(
         net, arch, crops, detections,
         include_explainability=include_explainability,
     )
 
-    # ── Annotated image with verdict-coloured boxes ─────────────────────────
     verdicts_map = {r["face_idx"]: r["prediction"] for r in face_results}
     annotated    = FacePipeline.draw_boxes(pil_image, detections, verdicts=verdicts_map)
     annotated_b64 = image_to_base64(annotated)
 
-    # ── Build response ──────────────────────────────────────────────────────
     res = build_group_response(
         face_results=face_results,
         detections=detections,
@@ -837,12 +768,10 @@ async def predict_video_sync(
         if not preds:
             raise HTTPException(status_code=422, detail=NO_FACE_DETAIL)
 
-        # Same rule as evaluation: average the frame logits, then convert to a probability.
         mean_logits = torch.cat(all_logits).mean(dim=0, keepdim=True)
         avg_fake = float(p_fake(_calibrated_softmax(mean_logits, arch))[0])
         avg_label = "fake" if avg_fake > 0.5 else "real"
 
-        # ── Audio analysis ─────────────────────────────────────────────────
         audio_result: AudioResult | None = None
         if AUDIO_PIPELINE.loaded:
             try:
@@ -850,7 +779,6 @@ async def predict_video_sync(
             except Exception as e:
                 print(f"[audio] analysis failed: {e}")
 
-        # ── Fusion ──────────────────────────────────────────────────────────
         audio_spoof_prob = audio_result.spoof_prob if (
             audio_result and audio_result.has_audio and not audio_result.error
         ) else None
@@ -864,9 +792,7 @@ async def predict_video_sync(
         fake_frames = sum(1 for p in preds if p["label"] == "fake")
         real_frames = sum(1 for p in preds if p["label"] == "real")
 
-        # ── Response ─────────────────────────────────────────────────────────
         return {
-            # Top-level fused verdict — backward compatible field names
             "prediction":   fusion["verdict"],
             "label":        fusion["verdict"],
             "confidence":   fusion["confidence"],
@@ -875,7 +801,6 @@ async def predict_video_sync(
             "processing_ms": round((time.time() - t0) * 1000, 1),
             "frame_predictions": preds,
 
-            # Visual sub-result (existing fields, now nested)
             "visual_result": {
                 "prediction":       avg_label,
                 "fake_prob":        round(avg_fake, 4),
@@ -885,13 +810,11 @@ async def predict_video_sync(
                 "real_frames":      real_frames,
             },
 
-            # Audio sub-result
             "audio_result": audio_result.to_dict() if audio_result else {
                 "has_audio": None,
                 "error": "Not analysed: no audio checkpoint is installed.",
             },
 
-            # Fusion metadata
             "fusion": fusion,
             "_auth": {
                 "key_id": auth.key_id,
@@ -904,7 +827,6 @@ async def predict_video_sync(
         except Exception:
             pass
 
-# ── Async Video Job Endpoints ─────────────────────────────────────────────────
 
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv", ".m4v"}
 VIDEO_MAX_SIZE_MB = int(os.environ.get("DEEPTRACE_VIDEO_MAX_MB", "2000"))
@@ -942,7 +864,6 @@ async def predict_video_async(
         description="Average all models instead of using one. Slower, and on validation not clearly better than the ViT alone."),
     auth: AuthContext = Depends(require_auth),
 ):
-    # Validate extension
     ext = Path(file.filename or "upload.mp4").suffix.lower()
     if ext not in VIDEO_EXTENSIONS:
         raise HTTPException(
@@ -1054,8 +975,6 @@ def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     return {"job_id": job_id, "status": "cancelled"}
 
 
-# ── Model Registry & Compare Endpoints ───────────────────────────────────────
-
 @app.get("/api/models", tags=["Models"],
           summary='List models',
           description='Every model with its state, file, fingerprint and calibration. Models are loaded when they are first used.',
@@ -1136,12 +1055,10 @@ async def compare_models(
     if len(contents) > auth.tier.max_image_mb * 1024 * 1024:
         raise HTTPException(413, f"File too large. Max {auth.tier.max_image_mb}MB.")
 
-    # Read and decode the uploaded image
     pil_image = decode_image(contents)
 
     from deepfake_recognition.utils.model_factory import supports_gradcam
 
-    # Detect once — share crops across all models
     detections, crops = find_faces(pil_image, max_faces, face_detect)
 
     _load_every_model()
@@ -1155,10 +1072,8 @@ async def compare_models(
 
         model_faces = _run_batched_inference(net, arch, crops, detections)
 
-        # Aggregate per-model
         any_fake  = any(r["prediction"] == "fake" for r in model_faces)
         agg_conf  = max(r["confidence"] for r in model_faces) if model_faces else 0.0
-        # Calculate P(fake) and P(real) for model aggregation
         fake_prob = sum(r["probabilities"]["fake"] for r in model_faces) / len(model_faces) if model_faces else 0.5
         results[arch] = {
             "prediction":           "fake" if any_fake else "real",
@@ -1173,18 +1088,14 @@ async def compare_models(
                                        else "attention_rollout"),
         }
 
-    # Consensus
     verdicts = [v["prediction"] for v in results.values() if "prediction" in v]
     consensus = max(set(verdicts), key=verdicts.count) if verdicts else "unknown"
 
-    # Annotated image (shared across models)
     annotated_b64 = None
     if face_detect:
         annotated = FACE_PIPELINE.draw_boxes(pil_image, detections)
         annotated_b64 = image_to_base64(annotated)
 
-    # ── Ensemble verdict ─────────────────────────────────────────────────────
-    # Collect calibrated fake probs from compare results
     member_probs_compare = {
         arch: r["probabilities"]["fake"]
         for arch, r in results.items()
@@ -1194,7 +1105,6 @@ async def compare_models(
     if member_probs_compare:
         ensemble_result = ENSEMBLE.score(member_probs_compare)
 
-    # Return
     return {
         "models":          results,
         "consensus":       consensus,
@@ -1247,7 +1157,6 @@ async def predict_audio(
 
     contents = await file.read()
 
-    # Temporarily override aggregate mode if requested
     original_aggregate       = AUDIO_PIPELINE.aggregate
     AUDIO_PIPELINE.aggregate = aggregate
     try:
@@ -1259,7 +1168,7 @@ async def predict_audio(
         raise HTTPException(status_code=422, detail=result.error)
 
     return {
-        "prediction":    result.prediction,    # "spoof" | "bonafide"
+        "prediction":    result.prediction,
         "confidence":    result.confidence,
         "mode":          "audio_only",
         "audio_result":  result.to_dict(),
@@ -1269,8 +1178,6 @@ async def predict_audio(
         },
     }
 
-
-# ── Async Explainability Endpoints ────────────────────────────────────────────
 
 @app.post("/api/explain", tags=["Explain"],
           summary='Ask for an explanation',
@@ -1307,12 +1214,10 @@ async def submit_explain_job(
     net   = entry["model"]
     dev   = DEVICE
 
-    # Explain the largest face, on the same crop that is scored
     detections, crops = find_faces(pil_image, max_faces=20)
     pil_image = crops[max(range(len(crops)), key=lambda i: detections[i].area)]
     tensor = crop_to_tensor(pil_image, arch)
 
-    # Capture everything the job needs — avoid closure over request objects
     _arch       = arch
     _pil        = pil_image.copy()
     _net        = net
@@ -1411,8 +1316,6 @@ async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
         raise HTTPException(status_code=500, detail="The ensemble weights could not be loaded.") from e
 
 
-# ── System / Health / Config Endpoints ────────────────────────────────────────
-
 @app.get("/api/health", tags=["System"],
           summary='Check the server',
           description='Whether the server, the model, Redis and webhooks are ready. Needs no key.',
@@ -1473,7 +1376,6 @@ async def config():
         "version": VERSION,
     }
 
-# ── Key management ─────────────────────────────────────────────────────────
 
 @app.post("/api/keys", tags=["Keys"],
           summary='Create a key',

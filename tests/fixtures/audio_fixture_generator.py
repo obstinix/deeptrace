@@ -1,11 +1,3 @@
-"""
-tests/fixtures/audio_fixture_generator.py
-
-Generate synthetic audio fixtures for CI — no real voices, no copyright.
-Produces simple sine-wave tones that are valid WAV files the pipeline
-can process without error (though the model will return near-random predictions
-on synthetic audio — that's expected and is not what we're testing here).
-"""
 import math
 import struct
 import wave

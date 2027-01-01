@@ -1,4 +1,3 @@
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,26 +6,20 @@ build/
 .venv/
 venv/
 
-# Data and checkpoints (best.pth tracked via Git LFS)
 checkpoints/*/last.pth
 /data/
 *.pth.tar
 
-# Metrics DB
 deeptrace_metrics.db
 *.db
 
-# Env
 .env
 .env.*
 !.env.example
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Training runs
 /runs/
 
-# Exported models before they are chosen for the site
 /models/

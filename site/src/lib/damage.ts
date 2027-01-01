@@ -1,14 +1,10 @@
-// Ways a picture gets damaged on its way through the internet, applied to an aligned RGB crop.
-// Everything is repeatable: the same strength always gives the same picture.
 import { CROP_SIZE } from "./preprocess";
 
 export type Crop = Uint8Array;
 export interface Damage {
   id: string;
   name: string;
-  /** From untouched to worst. */
   levels: number[];
-  /** What a level means, in words. */
   label: (level: number) => string;
   apply: (crop: Crop, level: number) => Promise<Crop> | Crop;
 }

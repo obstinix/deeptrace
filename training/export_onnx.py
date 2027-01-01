@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Export EfficientNet-B0 for the browser and choose the smallest version that is accurate enough.
-
-    python training/export_onnx.py --checkpoint checkpoints/efficientnet_b0/best.pth --manifest data/manifests/gan140k.csv
-
-Outputs of the graph, for input shaped (N, 3, 224, 224) from the shared preprocessing:
-    logits     (N, 2)     real, fake
-    cam        (N, 7, 7)  how much each region pushes the score towards fake. Its mean plus the
-                          bias difference is exactly logits[fake] - logits[real]
-    embedding  (N, 1280)  features before the last layer
-
-The choice between fp32, fp16 and int8 is made on VALIDATION images, never on the test set.
-Writes models/onnx/<model>-<version>.onnx and reports/<model>/onnx.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -33,13 +20,25 @@ from deepfake_recognition.evaluation import compute_metrics, git_state, write_re
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import to_input_batch
 
+DESCRIPTION = """Export EfficientNet-B0 for the browser and choose the smallest version that is accurate enough.
+
+    python training/export_onnx.py --checkpoint checkpoints/efficientnet_b0/best.pth --manifest data/manifests/gan140k.csv
+
+Outputs of the graph, for input shaped (N, 3, 224, 224) from the shared preprocessing:
+    logits     (N, 2)     real, fake
+    cam        (N, 7, 7)  how much each region pushes the score towards fake. Its mean plus the
+                          bias difference is exactly logits[fake] - logits[real]
+    embedding  (N, 1280)  features before the last layer
+
+The choice between fp32, fp16 and int8 is made on VALIDATION images, never on the test set.
+Writes models/onnx/<model>-<version>.onnx and reports/<model>/onnx.json.
+"""
+
 FINDER = "blaze_face_short_range.onnx"
-MAX_DROP = 0.005  # balanced accuracy
+MAX_DROP = 0.005
 
 
 class ExportModel(nn.Module):
-    """The classifier with its heatmap computed in the graph, so no gradients are needed."""
-
     def __init__(self, model: nn.Module):
         super().__init__()
         self.model = model
@@ -77,7 +76,6 @@ def make_fp16(source: Path, target: Path) -> None:
     import onnx
     from onnxruntime.transformers.float16 import convert_float_to_float16
 
-    # Inputs and outputs stay float32, so callers do not need to care
     onnx.save(convert_float_to_float16(onnx.load(str(source)), keep_io_types=True), str(target))
 
 
@@ -106,13 +104,11 @@ def make_int8(source: Path, target: Path, calibration: list[np.ndarray]) -> None
 
 
 def pick(dataset: ManifestDataset, count: int, seed: int) -> list[int]:
-    """The same number of real and fake images."""
     rng, targets = np.random.default_rng(seed), dataset.targets()
     return sorted(int(i) for t in (REAL, FAKE) for i in rng.choice(np.flatnonzero(targets == t), count // 2, replace=False))
 
 
 def ship(source: Path, version: dict, checkpoint: Path, name: str, size: int) -> None:
-    """Copy the file into the site, with the temperature and thresholds of this exact checkpoint."""
     sha256 = file_sha256(checkpoint)
     settings = {}
     for file in ("temperature", "thresholds"):
@@ -136,7 +132,7 @@ def ship(source: Path, version: dict, checkpoint: Path, name: str, size: int) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--images", type=int, default=4000, help="validation images to compare the versions on")

@@ -1,16 +1,3 @@
-"""Prepare DeepFakeFace as an UNSEEN test set. Never train on it, and never choose settings with it.
-
-    python scripts/prepare_deepfakeface.py --zip-dir <folder with dff-wiki.zip, dff-insight.zip, ...>
-
-Real photos are from IMDB-WIKI. Fakes were made from them in three ways: face swap (InsightFace),
-inpainting and text to image (both Stable Diffusion).
-
-As published, every fake is 512 x 512 at one JPEG setting and hardly any real photo is. So that a
-score cannot come from that, small faces are left out in both classes and every crop goes through
-the same JPEG step (quality 75) before it is stored.
-
-Writes data/deepfakeface/, data/manifests/deepfakeface.csv and reports/data/deepfakeface.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -33,6 +20,20 @@ from deepfake_recognition.checkpoint import file_sha256
 from deepfake_recognition.data.manifest import Row, write_manifest
 from deepfake_recognition.preprocess import load_image, save_crop
 from deepfake_recognition.utils.face_pipeline import FacePipeline
+
+DESCRIPTION = """Prepare DeepFakeFace as an UNSEEN test set. Never train on it, and never choose settings with it.
+
+    python scripts/prepare_deepfakeface.py --zip-dir <folder with dff-wiki.zip, dff-insight.zip, ...>
+
+Real photos are from IMDB-WIKI. Fakes were made from them in three ways: face swap (InsightFace),
+inpainting and text to image (both Stable Diffusion).
+
+As published, every fake is 512 x 512 at one JPEG setting and hardly any real photo is. So that a
+score cannot come from that, small faces are left out in both classes and every crop goes through
+the same JPEG step (quality 75) before it is stored.
+
+Writes data/deepfakeface/, data/manifests/deepfakeface.csv and reports/data/deepfakeface.json.
+"""
 
 DATASET = "deepfakeface"
 KINDS = {"wiki": "real", "insight": "fake", "inpainting": "fake", "text2img": "fake"}
@@ -61,7 +62,7 @@ def process(task: tuple[str, bytes, str, Path]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--zip-dir", type=Path, required=True)
     parser.add_argument("--real", type=int, default=6000, help="crops to keep; each kind of fake gets a third")
     parser.add_argument("--threads", type=int, default=5)

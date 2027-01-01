@@ -45,7 +45,6 @@ jobs:
       - name: API reference matches the API
         run: python scripts/export_openapi.py --check
 
-      # Lists what is left without failing: the older modules still have about 80 type errors
       - name: Type check
         continue-on-error: true
         run: mypy src/deepfake_recognition api worker --ignore-missing-imports

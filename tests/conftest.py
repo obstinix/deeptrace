@@ -1,12 +1,9 @@
-"""Shared fixtures: drawn faces and a tiny model. No real person appears in any test."""
 from __future__ import annotations
 
 import os
 import tempfile
 from pathlib import Path
 
-# Before anything imports the API: tests must never touch the real key and metrics databases,
-# and test runs in parallel must not share one.
 _DB_DIR = tempfile.TemporaryDirectory(prefix="deeptrace-tests-", ignore_cleanup_errors=True)
 os.environ["DEEPTRACE_DB_PATH"] = str(Path(_DB_DIR.name) / "keys.db")
 os.environ["METRICS_DB_PATH"] = str(Path(_DB_DIR.name) / "metrics.db")
@@ -23,15 +20,13 @@ from deepfake_recognition.utils.face_pipeline import FacePipeline
 
 ARCH = "efficientnet_b0"
 
-torch.set_num_threads(min(4, os.cpu_count() or 1))  # parallel test runs would fight over the CPU
+torch.set_num_threads(min(4, os.cpu_count() or 1))
 
 
-# Centres of the six drawn faces in group_6face.jpg, which the detector finds reliably.
 _FACE_CENTRES = [(133, 170), (400, 170), (667, 170), (133, 470), (400, 470), (667, 470)]
 
 
 def drawn_photo(index: int, fake: bool, size: int = 640) -> Image.Image:
-    """A photo-like image with one drawn face. "Fakes" have a faint checked pattern over them."""
     rng = np.random.default_rng(index)
     x, y = _FACE_CENTRES[index % 6]
     canvas = np.full((size, size, 3), 230)
@@ -46,8 +41,6 @@ def drawn_photo(index: int, fake: bool, size: int = 640) -> Image.Image:
 
 
 class TinyNet(nn.Module):
-    """Small enough to memorise 20 images in seconds on a CPU."""
-
     def __init__(self):
         super().__init__()
         self.features = nn.Sequential(
@@ -63,7 +56,6 @@ class TinyNet(nn.Module):
 
 @pytest.fixture
 def tiny_factory(monkeypatch):
-    """Make the model factory build TinyNet, so checkpoints go through the real loading code."""
     monkeypatch.setattr(model_factory, "build_model", lambda *args, **kwargs: TinyNet())
 
 
@@ -76,7 +68,6 @@ def faces():
 
 @pytest.fixture
 def toy_video(tmp_path):
-    """Writes a short clip that repeats one image."""
     def write(image: Image.Image, name: str = "clip.mp4") -> bytes:
         path = tmp_path / name
         writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 10.0, image.size)

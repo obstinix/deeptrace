@@ -1,4 +1,3 @@
-"""No video, and no person where the dataset names them, may cross splits."""
 from pathlib import Path
 
 import numpy as np
@@ -87,9 +86,9 @@ def test_sample_weights_balance_classes_and_sources(tmp_path):
 @pytest.mark.skipif(not MANIFESTS, reason="no dataset has been prepared on this machine")
 @pytest.mark.parametrize("path", MANIFESTS, ids=[p.stem for p in MANIFESTS])
 def test_prepared_datasets_do_not_leak(path):
-    rows = read_manifest(path)  # raises LeakageError on any overlap
+    rows = read_manifest(path)
     by_split = {s: {r.video_id for r in rows if r.split == s} for s in ("train", "val", "test")}
-    if path.stem == "deepfakeface":  # the unseen set may only ever be a test set
+    if path.stem == "deepfakeface":
         assert not by_split["train"] and not by_split["val"]
     else:
         assert all(by_split.values())

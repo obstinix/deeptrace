@@ -1,7 +1,3 @@
-"""Make tests/fixtures/two_faces.webm, a three second clip of the drawn two-face picture.
-
-    python tests/make_video_fixture.py
-"""
 from pathlib import Path
 
 import cv2

@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Train one model on a manifest.
-
-    python training/train.py --config training/configs/efficientnet_b0.yaml
-    python training/train.py --config training/configs/efficientnet_b0.yaml --resume
-
-Everything goes to runs/<model>-<dataset>/, which is not committed. When the run is finished,
---publish copies the best checkpoint to checkpoints/<model>/best.pth and the training record to
-reports/<model>/training_<dataset>.json. Test results come from training/evaluate.py, never from here.
-"""
 from __future__ import annotations
 
 import argparse
@@ -24,9 +15,19 @@ sys.path.insert(0, str(ROOT / "src"))
 from deepfake_recognition.checkpoint import read_checkpoint
 from deepfake_recognition.training.trainer import Trainer
 
+DESCRIPTION = """Train one model on a manifest.
+
+    python training/train.py --config training/configs/efficientnet_b0.yaml
+    python training/train.py --config training/configs/efficientnet_b0.yaml --resume
+
+Everything goes to runs/<model>-<dataset>/, which is not committed. When the run is finished,
+--publish copies the best checkpoint to checkpoints/<model>/best.pth and the training record to
+reports/<model>/training_<dataset>.json. Test results come from training/evaluate.py, never from here.
+"""
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, help="use another manifest than the config names")
     parser.add_argument("--run-dir", type=Path)
@@ -52,7 +53,6 @@ def main() -> None:
             shutil.copyfile(source, destination)
             print(f"wrote {destination}")
         if args.half:
-            # Calibrate and test the published file afterwards, not the original
             data = read_checkpoint(target)
             data["model_state_dict"] = {k: v.half() if v.is_floating_point() else v for k, v in data["model_state_dict"].items()}
             torch.save(data, target)

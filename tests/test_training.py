@@ -1,4 +1,3 @@
-"""The training loop: repeatable augmentation, exact resuming, and safe settings."""
 import copy
 import json
 
@@ -23,8 +22,6 @@ from tests.conftest import ARCH, TinyNet, drawn_photo
 
 
 class DropoutNet(TinyNet):
-    """TinyNet with dropout, so a wrong random state after resuming changes the weights."""
-
     def forward(self, x):
         return self.classifier(nn.functional.dropout(self.features(x), 0.3, self.training))
 
@@ -60,8 +57,6 @@ def same_state(a, b):
     return a.keys() == b.keys() and all(torch.equal(a[k], b[k]) for k in a)
 
 
-# ---------------------------------------------------------------- resuming
-
 def test_a_killed_run_resumes_to_exactly_the_same_result(config, tmp_path, monkeypatch):
     whole = trainer(config, tmp_path / "whole")
     whole.fit()
@@ -70,7 +65,7 @@ def test_a_killed_run_resumes_to_exactly_the_same_result(config, tmp_path, monke
     step, last_step = killed.train_step, 2 * killed.steps_per_epoch + 1
 
     def die(images, targets):
-        if killed.step == last_step:  # in the middle of epoch 3
+        if killed.step == last_step:
             raise KeyboardInterrupt
         return step(images, targets)
 
@@ -78,7 +73,7 @@ def test_a_killed_run_resumes_to_exactly_the_same_result(config, tmp_path, monke
     with pytest.raises(KeyboardInterrupt):
         killed.fit()
 
-    torch.manual_seed(12345)  # a new process starts with some other random state
+    torch.manual_seed(12345)
     resumed = trainer(config, tmp_path / "killed")
     resumed.resume()
     assert (resumed.epoch, resumed.step) == (2, 2 * resumed.steps_per_epoch)
@@ -108,8 +103,6 @@ def test_resume_refuses_changed_settings_or_data(config, tmp_path, manifest):
         trainer(changed, tmp_path / "run").resume()
 
 
-# ------------------------------------------------- choosing the best epoch
-
 def test_best_epoch_is_chosen_on_auc_and_patience_stops_the_run(config, tmp_path, monkeypatch):
     config["training"].update(epochs=20, patience=2)
     run = trainer(config, tmp_path / "run")
@@ -126,8 +119,6 @@ def test_best_epoch_is_chosen_on_auc_and_patience_stops_the_run(config, tmp_path
     record = json.loads((tmp_path / "run" / "history.json").read_text())
     assert record["dataset"] == "toy" and len(record["epochs"]) == 4
 
-
-# ------------------------------------------------------------------ memory
 
 def test_running_out_of_memory_splits_the_batch_and_keeps_the_gradient(config, tmp_path):
     class Limited(nn.Module):
@@ -158,8 +149,6 @@ def test_running_out_of_memory_splits_the_batch_and_keeps_the_gradient(config, t
     with pytest.raises(torch.cuda.OutOfMemoryError):
         run.train_step(images, targets)
 
-
-# ---------------------------------------------------- schedule and settings
 
 def test_schedule_is_continuous():
     total, warmup = 1000, 100
@@ -210,8 +199,6 @@ def test_unknown_settings_are_errors(config, tmp_path):
     with pytest.raises(ValueError, match="jpeg.qualty"):
         merged({"jpeg": {"qualty": [1, 2]}})
 
-
-# ---------------------------------------------------- sampling, augmentation
 
 def test_epochs_are_repeatable_balanced_and_different():
     weights = np.array([1 / 900] * 900 + [1 / 100] * 100)

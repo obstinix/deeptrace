@@ -1,5 +1,3 @@
-# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
-# and src/deepfake_recognition/data/augment.py
 model:
   architecture: vit_b16
   dropout: 0.1
@@ -9,14 +7,14 @@ data:
   threads: 8
 
 training:
-  epochs: 10  # EfficientNet-B0 stopped improving after about nine
-  batch_size: 32  # images per optimiser step
-  accumulate: 2  # parts each batch is split into; doubles by itself if memory runs out
+  epochs: 10
+  batch_size: 32
+  accumulate: 2
   lr_backbone: 2.0e-5
   lr_backbone_first: 2.0e-6
   weight_decay: 0.05
 
 augmentation:
-  noise:  # stronger than the default, see reports/experiments/log.json
+  noise:
     p: 0.35
     sigma: [1.0, 22.0]

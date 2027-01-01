@@ -1,7 +1,3 @@
-"""Draw the test exposures on the website's film strip. No photos and no people: everything is computed.
-
-Each one shows what a lens of the loupe is for. Run: python scripts/make_test_exposures.py
-"""
 from __future__ import annotations
 
 import io
@@ -16,7 +12,6 @@ Y, X = np.mgrid[0:H, 0:W].astype(np.float64)
 
 
 def landscape(seed: int, grain: float = 3.0) -> np.ndarray:
-    """Layers of hills in mist with film grain."""
     rng = np.random.default_rng(seed)
     t = Y[..., None] / H
     image = (1 - t) * np.array([176, 196, 202]) + t * np.array([226, 222, 206])
@@ -42,7 +37,6 @@ def jpeg(image: Image.Image, quality: int) -> Image.Image:
 
 
 def chart() -> Image.Image:
-    """Siemens star, line pairs and a grey scale: for looking at single pixels."""
     a = np.full((H, W, 3), 236.0)
     r, angle = np.hypot(X - 300, Y - 320), np.arctan2(Y - 320, X - 300)
     a[r < 250] = np.where(np.sin(angle * 48)[r < 250, None] > 0, 24, 236)
@@ -56,7 +50,6 @@ def chart() -> Image.Image:
 
 
 def pasted() -> Image.Image:
-    """A scene saved twice, with a piece of forest copied from the untouched original over it."""
     original = to_image(landscape(4))
     scene = jpeg(jpeg(original, 60), 60)
     patch = original.crop((90, 455, 330, 600))
@@ -67,7 +60,6 @@ def pasted() -> Image.Image:
 
 
 def upscaled() -> Image.Image:
-    """Left half as exposed, right half enlarged the way simple generators do, which leaves a grid."""
     a = landscape(6, grain=6)
     small = a[::2, ::2]
     grid = np.zeros_like(a)
@@ -77,7 +69,6 @@ def upscaled() -> Image.Image:
 
 
 def smoothed() -> Image.Image:
-    """Film grain everywhere except one area that was retouched."""
     image = to_image(landscape(2, grain=9))
     soft = image.filter(ImageFilter.GaussianBlur(1.3))
     mask = Image.fromarray(((np.hypot((X - 610) / 1.35, Y - 330) < 120) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(10))

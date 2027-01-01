@@ -28,8 +28,6 @@ def get_gradcam_target_layer(model: nn.Module, architecture: str) -> nn.Module |
 
 
 def supports_gradcam(architecture: str) -> bool:
-    """Return True if this architecture uses Grad-CAM for explainability.
-    ViT uses AttentionRollout instead."""
     return "vit" not in architecture.lower()
 
 

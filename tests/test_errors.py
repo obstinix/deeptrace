@@ -1,4 +1,3 @@
-"""Every kind of failure answers in the same form, and none gives away server details."""
 import io
 import json
 from pathlib import Path

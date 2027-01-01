@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Study a model's mistakes on the VALIDATION split.
-
-    python training/analyse.py --checkpoint runs/efficientnet_b0-gan140k/best.pth --manifest data/manifests/gan140k.csv
-
-Writes reports/<model>/validation_<dataset>.json, and contact sheets of the most confident
-mistakes to data/errors/, which is not committed. It cannot read the test split.
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +19,14 @@ from deepfake_recognition.evaluation import write_report
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from evaluate import evaluate, predict_logits
 
+DESCRIPTION = """Study a model's mistakes on the VALIDATION split.
+
+    python training/analyse.py --checkpoint runs/efficientnet_b0-gan140k/best.pth --manifest data/manifests/gan140k.csv
+
+Writes reports/<model>/validation_<dataset>.json, and contact sheets of the most confident
+mistakes to data/errors/, which is not committed. It cannot read the test split.
+"""
+
 
 def error_sheet(dataset: ManifestDataset, indices: np.ndarray, scores: np.ndarray, path: Path, size: int = 180) -> None:
     sheet = Image.new("RGB", (10 * size, max(1, -(-len(indices) // 10)) * (size + 14)))
@@ -40,7 +41,7 @@ def error_sheet(dataset: ManifestDataset, indices: np.ndarray, scores: np.ndarra
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--name", help="report name; default is the architecture")

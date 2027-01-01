@@ -1,9 +1,3 @@
-"""
-src/deepfake_recognition/audio/audio_model.py
-
-Official AASIST-L architecture (Jung et al., 2022) with defaults
-matching ASVspoof 2019/2021 pre-trained weights.
-"""
 from __future__ import annotations
 
 import random
@@ -386,8 +380,6 @@ class AASIST(nn.Module):
         self.out_layer = nn.Linear(5 * gat_dims[1], 2)
 
     def forward(self, x, Freq_aug=False):
-        # x is (B, 1, T)
-        # SincNet expects (B, 1, T)
         x = self.conv_time(x, mask=Freq_aug)
         x = x.unsqueeze(dim=1)
         x = F.max_pool2d(torch.abs(x), (3, 3))

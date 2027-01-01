@@ -1,5 +1,3 @@
-// What the lenses of the loupe show. All of it is computed from the picture itself, before any model
-// has loaded.
 export type Lens = "pixels" | "noise" | "frequency" | "error" | "model";
 
 export const LENSES: { id: Lens; name: string; meaning: string }[] = [
@@ -12,7 +10,6 @@ export const LENSES: { id: Lens; name: string; meaning: string }[] = [
 
 export const NOT_PROOF = "None of these is proof on its own.";
 
-/** Difference between the picture and itself saved again as JPEG, amplified. */
 export async function errorLevel(source: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   const { width, height } = source;
   const blob = await new Promise<Blob | null>((resolve) => source.toBlob(resolve, "image/jpeg", 0.9));
@@ -26,7 +23,6 @@ export async function errorLevel(source: HTMLCanvasElement): Promise<HTMLCanvasE
   again.close();
   const saved = context.getImageData(0, 0, width, height);
   const original = source.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, width, height).data;
-  // Brighten so that the strongest one percent is white: pictures differ a lot in how much they change
   const counts = new Uint32Array(256);
   for (let i = 0; i < original.length; i += 4) for (let c = 0; c < 3; c++) counts[Math.abs(saved.data[i + c] - original[i + c])]++;
   let strongest = 255;
@@ -73,7 +69,6 @@ function fft(re: Float32Array, im: Float32Array, offset: number, stride: number)
   }
 }
 
-/** Log spectrum of the 128 px square around a point, as grey RGBA pixels with zero in the middle. */
 export function spectrum(context: CanvasRenderingContext2D, x: number, y: number): Uint8Array {
   const { width, height } = context.canvas;
   const left = Math.max(0, Math.min(width - N, Math.round(x - N / 2)));

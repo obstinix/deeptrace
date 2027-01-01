@@ -1,17 +1,3 @@
-"""
-src/deepfake_recognition/utils/explainability/router.py
-
-Unified explainability router for DeepTrace.
-All four methods are exposed through a single interface.
-
-Method selection logic:
-  - grad_cam:          Fast (~50ms). CNN-only (ResNet-18, EfficientNet-B0).
-  - attention_rollout: Fast (~80ms). ViT-B/16 only.
-  - lime:              Slow (3–8s). Model-agnostic.
-  - shap:              Slow (8–20s). Model-agnostic.
-  - auto (default):    grad_cam for CNNs, attention_rollout for ViT.
-                       Equivalent to the pre-this-doc behaviour.
-"""
 from __future__ import annotations
 
 import base64
@@ -28,16 +14,12 @@ from deepfake_recognition.utils.model_factory import (
     supports_gradcam,
 )
 
-ExplainMethod = str   # "auto" | "grad_cam" | "attention_rollout" | "lime" | "shap"
+ExplainMethod = str
 
 FAST_METHODS = {"grad_cam", "attention_rollout", "auto"}
 SLOW_METHODS = {"lime", "shap"}
 ALL_METHODS  = FAST_METHODS | SLOW_METHODS
 
-
-# ---------------------------------------------------------------------------
-# PIL → base64 helper
-# ---------------------------------------------------------------------------
 
 def _encode(img: Image.Image) -> str:
     buf = io.BytesIO()
@@ -45,20 +27,11 @@ def _encode(img: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-# ---------------------------------------------------------------------------
-# numpy array model_fn builder for LIME
-# (LIME passes uint8 numpy arrays; we need to normalise and batch them)
-# ---------------------------------------------------------------------------
-
 def _build_numpy_model_fn(
     model:  nn.Module,
     device: torch.device,
     image_size: int,
 ):
-    """
-    Return a function that LIME can call:
-        fn(images: np.ndarray[N, H, W, C] uint8) → np.ndarray[N, 2] float
-    """
     def fn(images: np.ndarray) -> np.ndarray:
         model.eval()
         batch = torch.stack([to_tensor(image, image_size) for image in images]).to(device)
@@ -70,10 +43,6 @@ def _build_numpy_model_fn(
     return fn
 
 
-# ---------------------------------------------------------------------------
-# Fast synchronous explainers
-# ---------------------------------------------------------------------------
-
 def _run_gradcam(
     model:        nn.Module,
     arch:         str,
@@ -84,13 +53,11 @@ def _run_gradcam(
     target_layer = get_gradcam_target_layer(model, arch)
     cam          = GradCAM(model, target_layer=target_layer)
 
-    # GradCAM returns a (H, W) numpy heatmap in [0,1]
     try:
         heatmap = cam.generate(input_tensor)
     finally:
         cam.remove()
 
-    # Render overlay using existing colourmap logic
     import matplotlib
     cmap    = matplotlib.colormaps["jet"]
     colored = (cmap(heatmap)[:, :, :3] * 255).astype(np.uint8)
@@ -123,10 +90,6 @@ def _run_attention_rollout(
     return overlay, meta
 
 
-# ---------------------------------------------------------------------------
-# Main router
-# ---------------------------------------------------------------------------
-
 def get_explanation(
     model:        nn.Module,
     arch:         str,
@@ -134,37 +97,19 @@ def get_explanation(
     original:     Image.Image,
     method:       ExplainMethod = "auto",
     device:       torch.device | None = None,
-    # LIME params (used when method="lime")
     lime_num_samples:     int  = 1000,
     lime_num_superpixels: int  = 75,
     lime_top_k:           int  = 10,
     lime_positive_only:   bool = False,
-    # SHAP params (used when method="shap")
     shap_n_background:    int  = 50,
     shap_n_evals:         int  = 50,
-    shap_explainer_instance = None,   # pass cached ShapExplainer if available
+    shap_explainer_instance = None,
 ) -> tuple[str | None, dict]:
-    """
-    Run the requested explainability method and return a base64 PNG + metadata.
-
-    Args:
-        model:        DeepTrace nn.Module, on the correct device
-        arch:         Architecture name ("resnet18", "efficientnet_b0", "vit_b16")
-        input_tensor: (1, 3, 224, 224) normalised tensor on model's device
-        original:     Original PIL Image (for overlay rendering)
-        method:       Which method to use (see module docstring)
-        device:       torch.device — used by SHAP/LIME wrappers
-
-    Returns:
-        (base64_png_or_none, metadata_dict)
-    """
     dev = device or next(model.parameters()).device
 
-    # ── Resolve "auto" ───────────────────────────────────────────────────────
     if method == "auto":
         method = "grad_cam" if supports_gradcam(arch) else "attention_rollout"
 
-    # ── Validate method × architecture compatibility ─────────────────────────
     if method == "grad_cam" and not supports_gradcam(arch):
         raise ValueError(
             f"grad_cam is not supported for '{arch}'. "
@@ -176,7 +121,6 @@ def get_explanation(
             f"Use 'grad_cam', 'lime', or 'shap' for '{arch}'."
         )
 
-    # ── Fast methods ─────────────────────────────────────────────────────────
     if method == "grad_cam":
         overlay, meta = _run_gradcam(model, arch, input_tensor, original)
         return _encode(overlay), meta
@@ -185,7 +129,6 @@ def get_explanation(
         overlay, meta = _run_attention_rollout(model, input_tensor, original)
         return _encode(overlay), meta
 
-    # ── LIME ─────────────────────────────────────────────────────────────────
     if method == "lime":
         from deepfake_recognition.utils.explainability.lime_explainer import LimeExplainer
         explainer = LimeExplainer(
@@ -198,7 +141,6 @@ def get_explanation(
         overlay, meta = explainer.explain(original, model_fn)
         return _encode(overlay), meta
 
-    # ── SHAP ─────────────────────────────────────────────────────────────────
     if method == "shap":
         from deepfake_recognition.utils.explainability.shap_explainer import ShapExplainer
         if shap_explainer_instance is not None:

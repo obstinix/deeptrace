@@ -1,8 +1,3 @@
-"""Write the API description that the website's reference page is built from.
-
-    python scripts/export_openapi.py          # update site/src/data/openapi.json
-    python scripts/export_openapi.py --check  # fail if it is out of date (used in CI)
-"""
 from __future__ import annotations
 
 import argparse
@@ -13,16 +8,22 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
+DESCRIPTION = """Write the API description that the website's reference page is built from.
+
+    python scripts/export_openapi.py          # update site/src/data/openapi.json
+    python scripts/export_openapi.py --check  # fail if it is out of date (used in CI)
+"""
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 OUT = ROOT / "site" / "src" / "data" / "openapi.json"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as folder:  # importing the API must not create its databases here
+    with tempfile.TemporaryDirectory() as folder:
         os.environ.update(DEEPTRACE_DB_PATH=f"{folder}/keys.db", METRICS_DB_PATH=f"{folder}/metrics.db", DEEPTRACE_UPLOAD_DIR=f"{folder}/jobs")
         from api.auth.middleware import require_admin, require_auth
         from api.auth.tiers import TIERS

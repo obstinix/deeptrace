@@ -1,4 +1,3 @@
-"""Metrics agree with scikit-learn, and reports name what they measured."""
 import json
 
 import numpy as np
@@ -18,7 +17,7 @@ from tests.conftest import ARCH, TinyNet, drawn_photo
 def scores():
     rng = np.random.default_rng(0)
     labels = rng.integers(0, 2, 600)
-    return labels, np.round(np.clip(rng.normal(0.35 + 0.3 * labels, 0.2), 0, 1), 2)  # rounding makes ties
+    return labels, np.round(np.clip(rng.normal(0.35 + 0.3 * labels, 0.2), 0, 1), 2)
 
 
 def test_matches_scikit_learn(scores):
@@ -50,7 +49,6 @@ def test_operating_points():
     scores = np.concatenate([np.linspace(0, 0.5, 1000), np.linspace(0.4, 1, 1000)])
     m = compute_metrics(labels, scores, resamples=5)
     reals, fakes = np.sort(scores[:1000])[::-1], scores[1000:]
-    # At most 10 and 1 false alarms in 1000 reals
     assert m["tpr_at_1pct_fpr"] == pytest.approx((fakes > reals[10]).mean(), abs=2e-3)
     assert m["tpr_at_0.1pct_fpr"] == pytest.approx((fakes > reals[1]).mean(), abs=2e-3)
     assert m["fpr_at_95pct_tpr"] == pytest.approx((scores[:1000] >= np.sort(fakes)[50]).mean(), abs=2e-3)
@@ -59,7 +57,6 @@ def test_operating_points():
 
 
 def test_intervals_resample_videos_not_frames(scores):
-    """Copies of the same frame add no information, so they must not narrow the interval."""
     labels, p = scores
     groups = np.repeat(np.arange(len(labels)), 10)
     copies = compute_metrics(labels.repeat(10), p.repeat(10), groups, resamples=300)

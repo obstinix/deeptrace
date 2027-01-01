@@ -1,10 +1,3 @@
-"""Real intermediate results of the shipped model, for the "How it works" page.
-
-    python scripts/make_pipeline_figures.py --checkpoint checkpoints/efficientnet_b0/best.pth
-
-The picture is a sample from the website that StyleGAN made, so it shows nobody who exists.
-Writes site/public/how/*.png and site/src/data/pipeline.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -25,11 +18,18 @@ from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import PARAMS, load_image, to_tensor
 from deepfake_recognition.utils.face_pipeline import FacePipeline
 
+DESCRIPTION = """Real intermediate results of the shipped model, for the "How it works" page.
+
+    python scripts/make_pipeline_figures.py --checkpoint checkpoints/efficientnet_b0/best.pth
+
+The picture is a sample from the website that StyleGAN made, so it shows nobody who exists.
+Writes site/public/how/*.png and site/src/data/pipeline.json.
+"""
+
 OUT = ROOT / "site" / "public" / "how"
 
 
 def grid(maps: np.ndarray, columns: int, cell: int) -> Image.Image:
-    """The channels that react most, as grey tiles."""
     order = np.argsort(-maps.std(axis=(1, 2)))[: columns * 2]
     sheet = np.full((2 * cell + 6, columns * (cell + 6) - 6), 255, dtype=np.uint8)
     for n, channel in enumerate(order):
@@ -41,13 +41,13 @@ def grid(maps: np.ndarray, columns: int, cell: int) -> Image.Image:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     photo = load_image(ROOT / "site" / "public" / "samples" / "stylegan.jpg")
     faces = FacePipeline()
-    face = faces.detect(photo)[0]  # the one the detector is most sure about
+    face = faces.detect(photo)[0]
     crop = faces.crop(photo, face)
     crop.save(OUT / "crop.jpg", quality=92)
 

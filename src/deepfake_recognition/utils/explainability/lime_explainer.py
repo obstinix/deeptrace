@@ -1,19 +1,3 @@
-"""
-src/deepfake_recognition/utils/explainability/lime_explainer.py
-
-LIME (Local Interpretable Model-agnostic Explanations) for DeepTrace.
-Ribeiro et al., 2016 — https://arxiv.org/abs/1602.04938
-
-How it works:
-  1. Segment the image into superpixels (SLIC algorithm)
-  2. Generate N random binary masks — each mask keeps or blacks out each superpixel
-  3. Run the model on all N masked versions of the image
-  4. Fit a weighted linear model: prediction ~ sum(w_i * mask_i)
-  5. The weights w_i are the "importance" of each superpixel to the fake verdict
-
-Output: a PIL Image overlay showing the most-important superpixels,
-coloured green (supports fake) or red (contradicts fake).
-"""
 from __future__ import annotations
 
 import time
@@ -39,23 +23,6 @@ except ImportError:
 
 
 class LimeExplainer:
-    """
-    LIME image explainer, parameterised for deepfake detection.
-
-    Args:
-        num_samples:        Number of perturbed images to generate.
-                            More = more accurate but slower.
-                            500 is fast (~2s); 1000 is standard (~4–6s).
-        num_superpixels:    Number of SLIC superpixels to segment image into.
-                            50–100 is a good range for 224×224 faces.
-        top_k_features:     Number of highest-weight superpixels to highlight.
-        hide_rest:          If True, grey-out non-highlighted superpixels.
-        positive_only:      If True, show only features that push toward "fake".
-                            If False, show both positive and negative.
-        batch_size:         How many perturbed images to pass to the model at once.
-                            Tune to fit available VRAM.
-    """
-
     def __init__(
         self,
         num_samples:     int  = 1000,
@@ -87,21 +54,13 @@ class LimeExplainer:
         self,
         model_fn: Callable[[np.ndarray], np.ndarray],
     ) -> Callable[[np.ndarray], np.ndarray]:
-        """
-        Wrap a model callable so LIME can call it on batches of uint8 numpy arrays.
-
-        Args:
-            model_fn: Callable that accepts a (B, H, W, C) uint8 numpy array
-                      and returns (B, 2) probabilities in the order of labels.py.
-        """
         batch_size = self.batch_size
 
         def predict_fn(images: np.ndarray) -> np.ndarray:
-            # images: (N, H, W, C) uint8
             all_probs = []
             for start in range(0, len(images), batch_size):
                 batch = images[start : start + batch_size]
-                probs = model_fn(batch)   # (batch, 2)
+                probs = model_fn(batch)
                 all_probs.append(probs)
             return np.vstack(all_probs)
 
@@ -113,22 +72,8 @@ class LimeExplainer:
         model_fn:   Callable[[np.ndarray], np.ndarray],
         fake_class_idx: int = FAKE,
     ) -> tuple[Image.Image, dict]:
-        """
-        Run LIME on a single PIL image.
-
-        Args:
-            image:          aligned face crop
-            model_fn:       See _build_predict_fn docstring
-            fake_class_idx: Index of the "fake" class in the model output (default FAKE)
-
-        Returns:
-            (overlay_image, metadata)
-            overlay_image: PIL Image with highlighted superpixels
-            metadata: dict with timing, num_superpixels used, top_features weights
-        """
         t0 = time.perf_counter()
 
-        # The model function resizes, so perturb the crop at its own size
         img_rgb = np.array(image.convert("RGB"))
 
         predict_fn = self._build_predict_fn(model_fn)
@@ -150,7 +95,6 @@ class LimeExplainer:
             batch_size=self.batch_size,
         )
 
-        # Get image + mask for the fake class
         temp_img, mask = explanation.get_image_and_mask(
             label=fake_class_idx,
             positive_only=self.positive_only,
@@ -158,19 +102,17 @@ class LimeExplainer:
             hide_rest=self.hide_rest,
         )
 
-        # Draw superpixel boundaries
         if _SKIMAGE_AVAILABLE:
             bounded = mark_boundaries(
                 temp_img.astype(np.uint8),
                 explanation.segments,
-                color=(0, 0.83, 1.0),   # DeepTrace cyan
+                color=(0, 0.83, 1.0),
                 mode="outer",
             )
             overlay = Image.fromarray((bounded * 255).astype(np.uint8))
         else:
             overlay = Image.fromarray(temp_img.astype(np.uint8))
 
-        # Extract feature weights for the fake class
         local_exp      = explanation.local_exp.get(fake_class_idx, [])
         top_features   = [
             {"superpixel_id": int(sp_id), "weight": round(float(w), 5)}

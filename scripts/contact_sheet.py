@@ -1,10 +1,3 @@
-"""Random crops side by side, to spot bad crops or anything that gives a class away.
-
-    python scripts/contact_sheet.py --manifest data/manifests/gan140k.csv
-
-Writes one sheet per class to data/contact/, which is not committed. Also prints how well
-simple image statistics tell the classes apart. An AUC near 0.5 gives nothing away.
-"""
 from __future__ import annotations
 
 import argparse
@@ -20,6 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from deepfake_recognition.data.manifest import read_manifest
 from deepfake_recognition.labels import FAKE, LABEL_MAP
+
+DESCRIPTION = """Random crops side by side, to spot bad crops or anything that gives a class away.
+
+    python scripts/contact_sheet.py --manifest data/manifests/gan140k.csv
+
+Writes one sheet per class to data/contact/, which is not committed. Also prints how well
+simple image statistics tell the classes apart. An AUC near 0.5 gives nothing away.
+"""
 
 
 def statistics(path: Path) -> dict[str, float]:
@@ -39,7 +40,7 @@ def statistics(path: Path) -> dict[str, float]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--count", type=int, default=100)
     parser.add_argument("--size", type=int, default=160)

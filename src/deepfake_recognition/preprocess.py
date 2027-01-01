@@ -1,14 +1,3 @@
-"""The one path from a photo to model input.
-
-Data preparation, training, evaluation, the API and the ONNX export all use this
-module. The browser has its own port, so every step here is plain arithmetic
-that TypeScript can repeat, and every number comes from preprocess.json.
-
-    load_image -> face detection (utils/face_pipeline.py) -> align_matrix -> warp -> to_input
-
-Pixel i covers [i, i + 1), so its centre is at i + 0.5. Eye positions use the same
-continuous coordinates.
-"""
 from __future__ import annotations
 
 import io
@@ -33,7 +22,6 @@ ImageSource = bytes | str | Path | Image.Image
 
 
 def load_image(source: ImageSource) -> Image.Image:
-    """Decode to upright RGB. Transparent areas become white."""
     if isinstance(source, bytes):
         image = Image.open(io.BytesIO(source))
     elif isinstance(source, Image.Image):
@@ -52,10 +40,6 @@ def load_image(source: ImageSource) -> Image.Image:
 def align_matrix(
     eye_left: tuple[float, float], eye_right: tuple[float, float], size: int = CROP_SIZE
 ) -> np.ndarray:
-    """2x3 matrix (rotation, scale, shift) that puts the eyes at their fixed places.
-
-    eye_left is the eye on the left of an upright photo, which is the person's right eye.
-    """
     crop = PARAMS["crop"]
     source_left, source_right = complex(*eye_left), complex(*eye_right)
     if source_left == source_right:
@@ -68,7 +52,6 @@ def align_matrix(
 
 
 def _reflect(index: np.ndarray, n: int) -> np.ndarray:
-    """Mirror out-of-range indices without repeating the edge pixel."""
     if n == 1:
         return np.zeros_like(index)
     period = 2 * (n - 1)
@@ -86,17 +69,14 @@ def _source_points(matrix: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarra
 
 
 def outside_fraction(matrix: np.ndarray, width: int, height: int, size: int = CROP_SIZE) -> float:
-    """Share of the crop that lies outside the photo and is filled by mirroring."""
     x, y, _ = _source_points(matrix, size)
     return float(np.mean((x < 0) | (x >= width) | (y < 0) | (y >= height)))
 
 
 def warp(image: np.ndarray, matrix: np.ndarray, size: int = CROP_SIZE) -> np.ndarray:
-    """Sample a size x size uint8 crop from an H x W x 3 uint8 image."""
     height, width = image.shape[:2]
     x, y, scale = _source_points(matrix, size)
 
-    # Average k x k blocks first when shrinking a lot, or bilinear sampling would alias.
     k = max(1, min(int(math.floor(1.0 / scale)), width, height))
     width, height = width // k, height // k
     x, y = x / k - 0.5, y / k - 0.5
@@ -105,7 +85,6 @@ def warp(image: np.ndarray, matrix: np.ndarray, size: int = CROP_SIZE) -> np.nda
     left, right = (_reflect(x0.astype(np.int64) + d, width) for d in (0, 1))
     top, bottom = (_reflect(y0.astype(np.int64) + d, height) for d in (0, 1))
 
-    # Only the part of the photo that is needed.
     col = min(left.min(), right.min()), max(left.max(), right.max()) + 1
     row = min(top.min(), bottom.min()), max(top.max(), bottom.max()) + 1
     region = image[row[0] * k : row[1] * k, col[0] * k : col[1] * k].astype(np.float64)
@@ -120,7 +99,6 @@ def warp(image: np.ndarray, matrix: np.ndarray, size: int = CROP_SIZE) -> np.nda
 
 @lru_cache(maxsize=32)
 def _resize_taps(source: int, target: int) -> tuple[np.ndarray, np.ndarray]:
-    """For every output pixel, the few source pixels it reads and their weights: two (target, n) arrays."""
     scale = source / target
     support = max(scale, 1.0)
     centres = (np.arange(target) + 0.5) * scale
@@ -134,7 +112,6 @@ def _resize_taps(source: int, target: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def to_input(crop: np.ndarray | Image.Image, size: int) -> np.ndarray:
-    """Turn a face crop into a normalised float32 array shaped (3, size, size)."""
     pixels = np.asarray(crop.convert("RGB") if isinstance(crop, Image.Image) else crop)
     if pixels.ndim != 3 or pixels.shape[2] != 3 or pixels.dtype != np.uint8:
         raise ValueError(f"expected an H x W x 3 uint8 crop, got {pixels.shape} {pixels.dtype}")
@@ -147,7 +124,6 @@ def to_input(crop: np.ndarray | Image.Image, size: int) -> np.ndarray:
 
 
 def to_input_batch(crops, size: int):
-    """to_input for a uint8 tensor shaped (N, H, W, 3), on whatever device it is on. Used in training."""
     import torch
 
     def matrix(source: int):
@@ -163,13 +139,11 @@ def to_input_batch(crops, size: int):
 
 
 def to_tensor(crop: np.ndarray | Image.Image, size: int):
-    """to_input as a torch tensor."""
     import torch
 
     return torch.from_numpy(to_input(crop, size))
 
 
 def save_crop(crop: Image.Image, path: Path) -> None:
-    """Store a crop the same way for every class and dataset."""
     path.parent.mkdir(parents=True, exist_ok=True)
     crop.save(path, format="JPEG", quality=PARAMS["crop"]["jpeg_quality"], subsampling=0)

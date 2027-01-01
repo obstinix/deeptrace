@@ -22,7 +22,6 @@ async def override_require_auth():
 
 @pytest.fixture(autouse=True)
 def without_auth(monkeypatch):
-    """Only for the tests in this file. Other files must see the real check."""
     monkeypatch.setitem(app.dependency_overrides, require_auth, override_require_auth)
 
 

@@ -1,9 +1,3 @@
-"""Collect every evaluation report into reports/summary.json, put the results table in the README,
-and write TRAINING_LOG.md from the records of the training runs.
-
-    python scripts/summarise_reports.py          # write all three
-    python scripts/summarise_reports.py --check  # fail if one is out of date (used in CI)
-"""
 from __future__ import annotations
 
 import argparse
@@ -11,9 +5,15 @@ import json
 import sys
 from pathlib import Path
 
+DESCRIPTION = """Collect every evaluation report into reports/summary.json, put the results table in the README,
+and write TRAINING_LOG.md from the records of the training runs.
+
+    python scripts/summarise_reports.py          # write all three
+    python scripts/summarise_reports.py --check  # fail if one is out of date (used in CI)
+"""
+
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {"efficientnet_b0": "EfficientNet-B0", "efficientnet_b3": "EfficientNet-B3", "vit_b16": "ViT-B/16", "ensemble": "Ensemble"}
-# report file, name in the summary, name for people
 TESTS = (
     ("validation_gan140k", "validation", "StyleGAN faces, validation"),
     ("gan140k_standard", "test", "StyleGAN faces, test"),
@@ -31,7 +31,7 @@ def build() -> dict:
         for file, key, label in TESTS:
             path = ROOT / "reports" / model / f"{file}.json"
             if not path.exists():
-                results[key] = None  # shown as "not measured yet"
+                results[key] = None
                 continue
             report = json.loads(path.read_text(encoding="utf-8"))
             level = report.get("video_level") or report["image_level"]
@@ -123,7 +123,7 @@ def training_log() -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     summary = build()

@@ -1,8 +1,3 @@
-"""Training augmentation: what happens to pictures on their way through the internet.
-
-Works on uint8 crops and never looks at the label, so both classes are treated alike.
-All randomness comes from the generator passed in, which makes every sample repeatable.
-"""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -11,7 +6,6 @@ from typing import Any
 import cv2
 import numpy as np
 
-# Each entry has a probability "p" and its ranges. A config may override single values.
 DEFAULTS: dict[str, dict[str, Any]] = {
     "flip": {"p": 0.5},
     "affine": {"p": 0.5, "degrees": 6.0, "scale": [0.94, 1.08], "shift": 0.03},
@@ -27,7 +21,6 @@ _INTERPOLATIONS = (cv2.INTER_LINEAR, cv2.INTER_CUBIC, cv2.INTER_AREA)
 
 
 def merged(overrides: dict[str, dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
-    """DEFAULTS with some values replaced. Unknown names are an error, not ignored."""
     result = {name: dict(values) for name, values in DEFAULTS.items()}
     for name, values in (overrides or {}).items():
         unknown = [f"{name}.{key}" for key in values if key not in result.get(name, {})]
@@ -39,7 +32,6 @@ def merged(overrides: dict[str, dict[str, Any]] | None) -> dict[str, dict[str, A
 
 @lru_cache(maxsize=1)
 def _noise_bank() -> np.ndarray:
-    """Fixed Gaussian noise. Each use takes a random window, which is far cheaper than drawing new noise."""
     return np.random.default_rng(0).standard_normal((768, 768, 3), dtype=np.float32)
 
 
@@ -51,7 +43,6 @@ def _affine(image, rng, degrees, scale, shift):
 
 
 def _colour(image, rng, brightness, contrast, saturation, hue):
-    # Every step maps a value to a value, so it can be done with 256-entry tables.
     levels = np.arange(256, dtype=np.float32)
     mean = float(np.mean(cv2.mean(image)[:3]))
     light, strength = rng.uniform(1 - brightness, 1 + brightness), rng.uniform(1 - contrast, 1 + contrast)
@@ -99,7 +90,6 @@ def _erase(image, rng, area):
 
 
 def augment(image: np.ndarray, rng: np.random.Generator, settings: dict[str, dict[str, Any]]) -> np.ndarray:
-    """Return a changed copy of an H x W x 3 uint8 crop. JPEG comes near the end, as it does online."""
     steps = {
         "flip": lambda x, r: x[:, ::-1].copy(),
         "affine": _affine, "colour": _colour,

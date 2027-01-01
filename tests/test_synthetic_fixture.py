@@ -1,4 +1,3 @@
-"""The toy video generator must work, and must never touch real data folders."""
 from pathlib import Path
 
 import cv2

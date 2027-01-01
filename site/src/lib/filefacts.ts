@@ -1,5 +1,3 @@
-// Facts about the file itself. Reads just enough of JPEG, PNG and WebP to find EXIF fields and to see
-// whether Content Credentials (C2PA) data is there. It does not check that such data is genuine.
 export interface FileFacts {
   sha256: string;
   kind: string;
@@ -58,7 +56,7 @@ export async function fileFacts(file: Blob): Promise<FileFacts> {
     const header = find(bytes, kind === "PNG" ? "eXIf" : "Exif\0\0", Math.min(bytes.length, 400_000));
     if (header >= 0) exif = readExif(new DataView(buffer), header + (kind === "PNG" ? 4 : 6));
   } catch {
-    exif = []; // damaged fields are treated as missing
+    exif = [];
   }
   return {
     sha256: Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(""),

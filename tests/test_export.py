@@ -1,4 +1,3 @@
-"""The exported graph gives the same score as PyTorch, and its heatmap adds up to the score."""
 import numpy as np
 import pytest
 import torch

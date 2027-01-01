@@ -1,13 +1,3 @@
-"""The training loop.
-
-Three rules make a resumed run identical to one that was never stopped:
-  - which images an epoch uses, and how each is augmented, depends only on (seed, epoch, image);
-  - the learning rate is a function of the step number, so there is no scheduler to restore;
-  - everything else that changes is written to last.pth after every epoch.
-
-The best epoch is chosen on validation AUC of the averaged (EMA) weights, per video
-when the dataset has videos. The test split is never read here.
-"""
 from __future__ import annotations
 
 import copy
@@ -34,12 +24,12 @@ from deepfake_recognition.utils import model_factory
 
 DEFAULTS: dict[str, Any] = {
     "epochs": 15,
-    "samples_per_epoch": None,  # None: as many as the training split has
-    "batch_size": 64,  # images per optimiser step
-    "accumulate": 1,  # parts each batch is split into to save memory
+    "samples_per_epoch": None,
+    "batch_size": 64,
+    "accumulate": 1,
     "lr_head": 1e-4,
-    "lr_backbone": 5e-5,  # last backbone stage
-    "lr_backbone_first": 2e-5,  # first backbone stage; the ones between are spaced evenly in log scale
+    "lr_backbone": 5e-5,
+    "lr_backbone_first": 2e-5,
     "weight_decay": 0.02,
     "warmup_epochs": 1.0,
     "label_smoothing": 0.05,
@@ -52,7 +42,6 @@ LOG_EVERY = 100
 
 
 def draw_epoch(weights: np.ndarray, count: int, seed: int, epoch: int) -> list[int]:
-    """The images of one epoch, balanced by class and by source inside each class."""
     generator = torch.Generator().manual_seed(seed * 100_003 + epoch)
     return torch.multinomial(torch.from_numpy(weights), count, replacement=True, generator=generator).tolist()
 
@@ -62,7 +51,6 @@ def _is_head(name: str) -> bool:
 
 
 def _stage(name: str) -> int | None:
-    """Depth of a backbone parameter: 0 for the stem, n + 1 for blocks.n, None for what follows the blocks."""
     block = re.search(r"(?:^|\.)blocks\.(\d+)\.", name)
     if block:
         return int(block.group(1)) + 1
@@ -72,7 +60,6 @@ def _stage(name: str) -> int | None:
 
 
 def parameter_groups(model: nn.Module, settings: dict[str, Any]) -> list[dict[str, Any]]:
-    """One learning rate per depth, and no weight decay on biases and normalisation layers."""
     named = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
     last = max((_stage(n) or 0 for n, _ in named), default=0) + 1
     low, high = math.log(settings["lr_backbone_first"]), math.log(settings["lr_backbone"])
@@ -91,7 +78,6 @@ def parameter_groups(model: nn.Module, settings: dict[str, Any]) -> list[dict[st
 
 
 def lr_factor(step: int, warmup: int, total: int, floor: float = 0.01) -> float:
-    """Linear warm-up, then a cosine down to floor. step counts from 0."""
     if step < warmup:
         return (step + 1) / (warmup + 1)
     progress = min(1.0, (step - warmup) / max(1, total - warmup))
@@ -100,7 +86,6 @@ def lr_factor(step: int, warmup: int, total: int, floor: float = 0.01) -> float:
 
 @torch.no_grad()
 def update_ema(ema: nn.Module, model: nn.Module, step: int, decay: float) -> None:
-    """Move the averaged weights and buffers towards the model. Early on the average is short."""
     keep = min(decay, (1 + step) / (10 + step))
     pairs = list(zip(ema.state_dict().values(), model.state_dict().values()))
     floating = [(a, v) for a, v in pairs if a.dtype.is_floating_point]
@@ -120,8 +105,6 @@ def gpu_temperature() -> float | None:
 
 
 class Trainer:
-    """Trains one model. Everything it writes goes to run_dir: last.pth, best.pth, history.json."""
-
     def __init__(self, config: dict[str, Any], run_dir: Path, device: str | None = None, threads: int | None = None):
         unknown = set(config) - {"model", "data", "training", "augmentation"} or set(config["training"]) - set(DEFAULTS)
         if unknown:
@@ -132,7 +115,6 @@ class Trainer:
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.run_dir = Path(run_dir)
         self.manifest = Path(config["data"]["manifest"])
-        # What must not change between stopping and resuming
         self.identity = {
             "architecture": self.architecture,
             "dropout": config["model"].get("dropout", 0.2),
@@ -142,7 +124,7 @@ class Trainer:
         }
 
         import cv2
-        cv2.setNumThreads(1)  # the loader already runs one batch per thread
+        cv2.setNumThreads(1)
 
         self.input_size = model_factory.IMAGE_SIZES[self.architecture]
         self.train = ManifestDataset(self.manifest, "train", self.input_size)
@@ -170,7 +152,6 @@ class Trainer:
         self.best = {"auc": -1.0, "epoch": 0}
         self.history: list[dict[str, Any]] = []
 
-    # ------------------------------------------------------------------ state
 
     def save(self) -> None:
         state = {
@@ -200,7 +181,6 @@ class Trainer:
             setattr(self, key, state[key])
 
     def summary(self) -> dict[str, Any]:
-        """The record of the run that gets published."""
         return {
             "dataset": self.manifest.stem, **self.identity,
             "parameters": model_factory.count_parameters(self.model),
@@ -212,13 +192,11 @@ class Trainer:
             "epochs": self.history,
         }
 
-    # --------------------------------------------------------------- training
 
     def _autocast(self):
         return torch.autocast(self.device.type, torch.bfloat16, enabled=self.device.type == "cuda")
 
     def _prepare(self, crops: torch.Tensor) -> torch.Tensor:
-        """Shared preprocessing, done on the training device."""
         if self.device.type == "cuda":
             crops = crops.pin_memory()
         images = to_input_batch(crops.to(self.device, non_blocking=True), self.input_size)
@@ -234,7 +212,6 @@ class Trainer:
         return total
 
     def train_step(self, images: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        """One optimiser step. If memory runs out, repeat it in smaller parts and keep that setting."""
         for group in self.optimizer.param_groups:
             group["lr"] = group["base_lr"] * lr_factor(self.step, self.warmup_steps, self.total_steps)
         while True:
@@ -245,7 +222,6 @@ class Trainer:
             except torch.cuda.OutOfMemoryError:
                 if self.accumulate * 2 > len(images):
                     raise
-            # Outside the except block, so the failed attempt's tensors are already free
             torch.cuda.empty_cache()
             self.accumulate *= 2
             print(f"[train] out of memory: splitting each batch into {self.accumulate} parts", flush=True)
@@ -295,7 +271,6 @@ class Trainer:
         return {f"val_{k}": metrics[k] for k in ("auc", "balanced_accuracy", "accuracy", "recall", "calibration_error")}
 
     def fit(self, stop_after: int | None = None) -> None:
-        """Train until the last epoch, early stopping, or stop_after epochs in total."""
         self.run_dir.mkdir(parents=True, exist_ok=True)
         epochs, patience = self.settings["epochs"], self.settings["patience"]
         done_before = self.epoch
@@ -322,7 +297,6 @@ class Trainer:
             print(f"[epoch {self.epoch}/{epochs}] loss {record['train_loss']:.4f} val AUC {record['val_auc']:.5f} "
                   f"balanced accuracy {record['val_balanced_accuracy']:.4f} {record['seconds']:.0f} s "
                   f"{record['gpu_memory_gb']} GB{'  best' if better else ''}", flush=True)
-            # The first epoch of a process includes a minute or two of GPU warm-up, so skip it
             if self.epoch == done_before + 2:
                 print(f"[estimate] about {record['seconds'] * (epochs - self.epoch) / 60:.0f} minutes left "
                       f"if all {epochs} epochs run", flush=True)

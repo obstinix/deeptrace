@@ -1,15 +1,3 @@
-"""
-worker/tasks.py
-
-DeepTrace Celery tasks.
-
-analyse_video(job_id, video_path, model, options)
-  → Extracts frames, runs visual + audio + ensemble inference,
-    reports progress to Redis, stores result in Redis.
-
-The task receives a file path (not raw bytes) — the API endpoint saves
-the upload to the shared /tmp/deeptrace_jobs/ directory before submitting.
-"""
 from __future__ import annotations
 
 import logging
@@ -20,7 +8,6 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-# Ensure src is importable in worker process
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -30,11 +17,6 @@ from celery_app import celery_app
 
 from worker.progress import JobCancelled, ProgressReporter
 from worker.storage import is_cancelled, push_progress, set_error, set_result
-
-# ---------------------------------------------------------------------------
-# Worker-local model registry
-# Each worker process initialises models once on first use (lazy).
-# ---------------------------------------------------------------------------
 
 log = logging.getLogger("deeptrace.worker")
 
@@ -55,7 +37,6 @@ _worker_ensemble_scorer         = None
 
 
 def _get_model(arch: str):
-    """Lazy-load and cache a visual model in the worker process."""
     global _worker_models
     if arch not in _worker_models:
         import torch
@@ -109,20 +90,12 @@ def _get_ensemble():
     return _worker_ensemble_scorer
 
 
-# ---------------------------------------------------------------------------
-# Frame extraction
-# ---------------------------------------------------------------------------
-
 def _extract_frames(
     video_path: str,
     sample_every_n_sec: float,
     max_frames:         int,
     reporter:           ProgressReporter,
 ) -> list[Any]:
-    """
-    Extract frames from a video file using OpenCV.
-    Returns a list of PIL Images.
-    """
     import cv2
     from PIL import Image as PILImage
 
@@ -163,12 +136,7 @@ def _extract_frames(
     return frames
 
 
-# ---------------------------------------------------------------------------
-# Visual inference
-# ---------------------------------------------------------------------------
-
 def _crop_faces(frames: list[Any], reporter: ProgressReporter) -> list[Any]:
-    """The largest face of every frame that has one, as aligned crops."""
     from deepfake_recognition.utils.face_pipeline import FacePipeline
 
     pipeline = FacePipeline()
@@ -195,7 +163,6 @@ def _run_visual_inference(
     arch:     str,
     reporter: ProgressReporter,
 ) -> dict[str, Any]:
-    """Score aligned face crops and average their logits into one video score."""
     import torch
 
     from deepfake_recognition.labels import p_fake
@@ -227,7 +194,6 @@ def _run_visual_inference(
 
     logits = torch.cat(all_logits)
     all_fake_p = score(logits).cpu().tolist()
-    # Same rule as evaluation: average the frame logits, then convert to a probability.
     mean_fake = float(score(logits.mean(dim=0, keepdim=True))[0])
     fake_frames = sum(1 for p in all_fake_p if p > 0.5)
     real_frames = n_frames - fake_frames

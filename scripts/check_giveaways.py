@@ -1,11 +1,3 @@
-"""Can real and fake be told apart without looking at the face? They should not be.
-
-    python scripts/check_giveaways.py --parquet-dir <folder with the parquet files>
-
-Trains a small classifier on file details alone, on borders alone and on colour alone, using
-training images, and scores it on validation images. Also looks again for copies between splits,
-this time including mirrored ones. Writes reports/data/gan140k_giveaways.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,11 +18,19 @@ sys.path.insert(0, str(ROOT / "src"))
 from deepfake_recognition.data.manifest import read_manifest
 from deepfake_recognition.labels import FAKE, LABEL_MAP
 
+DESCRIPTION = """Can real and fake be told apart without looking at the face? They should not be.
+
+    python scripts/check_giveaways.py --parquet-dir <folder with the parquet files>
+
+Trains a small classifier on file details alone, on borders alone and on colour alone, using
+training images, and scores it on validation images. Also looks again for copies between splits,
+this time including mirrored ones. Writes reports/data/gan140k_giveaways.json.
+"""
+
 DATASET = "gan140k"
 
 
 def file_features(data: bytes) -> list[float]:
-    """Only what the container says: nothing here depends on seeing the picture."""
     image = Image.open(io.BytesIO(data))
     tables = image.quantization
     return [
@@ -47,7 +47,7 @@ def border_features(crop: np.ndarray) -> list[float]:
     for side in (grey, grey[::-1], grey.T, grey.T[::-1]):
         lines = side[:9]
         out += [float(np.abs(lines[k] - lines[k + 1]).mean()) for k in range(4)]
-        out.append(float(np.abs(lines[:4] - lines[8:4:-1]).mean()))  # near 0 where the edge is mirrored
+        out.append(float(np.abs(lines[:4] - lines[8:4:-1]).mean()))
     return out
 
 
@@ -64,13 +64,11 @@ def features(item: tuple[bytes, Path]) -> dict[str, list[float]]:
     crop = np.asarray(Image.open(path).convert("RGB"))
     return {
         "file details": file_features(data), "borders": border_features(crop),
-        # If this does as well as the borders, the borders themselves give nothing away
         "same lines 40 px inside": border_features(crop[40:-40, 40:-40]), "colour": colour_features(crop),
     }
 
 
 def copies_between_splits(data_dir: Path, rows) -> dict[str, dict[str, int]]:
-    """Counts pairs above the duplicate limit among the images that were kept."""
     from prepare_gan140k import MAX_HASH_DISTANCE, MIN_CORRELATION, near_pairs, perceptual_hash
 
     kept = {r.path: r.split for r in rows}
@@ -95,7 +93,7 @@ def copies_between_splits(data_dir: Path, rows) -> dict[str, dict[str, int]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--parquet-dir", type=Path, required=True)
     parser.add_argument("--groups", type=int, default=2, help="parquet row groups to read per file")
     args = parser.parse_args()

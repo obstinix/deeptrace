@@ -1,18 +1,4 @@
 #!/usr/bin/env python3
-"""Fit the temperature and the real / inconclusive / fake thresholds, on VALIDATION images only.
-
-    python training/calibrate.py --checkpoint checkpoints/efficientnet_b0/best.pth --manifest data/manifests/gan140k.csv
-
-Half of validation fits the temperature. The other half sets the thresholds, on pictures that were
-damaged the way online pictures are (JPEG, downscaling, blur, noise), because clean ones are too easy.
-
-The thresholds are the two scores closest to 0.5 that make "likely fake" and "likely real" right at
-least --precision of the time, with real and fake counted as equally common. If 95% is reached
-without any inconclusive zone, the target is raised (99%, 99.5%, 99.9%) until there is one.
-
-Writes temperature.json and thresholds.json next to the checkpoint, and
-reports/<model>/calibration_<dataset>.json.
-"""
 from __future__ import annotations
 
 import argparse
@@ -36,19 +22,31 @@ from deepfake_recognition.utils.calibration import TemperatureScaler
 from evaluate import predict_logits
 from stress_test import CONDITIONS, DamagedLoader
 
+DESCRIPTION = """Fit the temperature and the real / inconclusive / fake thresholds, on VALIDATION images only.
+
+    python training/calibrate.py --checkpoint checkpoints/efficientnet_b0/best.pth --manifest data/manifests/gan140k.csv
+
+Half of validation fits the temperature. The other half sets the thresholds, on pictures that were
+damaged the way online pictures are (JPEG, downscaling, blur, noise), because clean ones are too easy.
+
+The thresholds are the two scores closest to 0.5 that make "likely fake" and "likely real" right at
+least --precision of the time, with real and fake counted as equally common. If 95% is reached
+without any inconclusive zone, the target is raised (99%, 99.5%, 99.9%) until there is one.
+
+Writes temperature.json and thresholds.json next to the checkpoint, and
+reports/<model>/calibration_<dataset>.json.
+"""
+
 DEFAULT_MANIFEST = "data/manifests/gan140k.csv"
 ONLINE = ("clean", "jpeg_70", "jpeg_50", "jpeg_30", "downscale_half", "downscale_quarter", "blur_sigma_1", "noise_sigma_5")
 TARGETS = (0.95, 0.99, 0.995, 0.999)
 
 
 def first_half(video_id: str) -> bool:
-    """A fixed split of validation that keeps all frames of a video together."""
     return hashlib.sha1(video_id.encode()).digest()[0] % 2 == 0
 
 
 class OnlineLoader(DamagedLoader):
-    """Every picture gets one kind of damage, always the same one."""
-
     def crop(self, epoch: int, index: int) -> np.ndarray:
         rng = np.random.default_rng((11, index))
         damage = CONDITIONS[ONLINE[rng.integers(len(ONLINE))]]
@@ -56,10 +54,9 @@ class OnlineLoader(DamagedLoader):
 
 
 def outcome_thresholds(labels: np.ndarray, scores: np.ndarray, target: float) -> tuple[float, float]:
-    """(real_below, fake_above): the pair closest to 0.5 whose decided cases reach the target precision."""
     fakes, reals = np.sort(scores[labels == FAKE]), np.sort(scores[labels == REAL])
 
-    def share_from(values, t):  # share of values >= t
+    def share_from(values, t):
         return 1 - np.searchsorted(values, t, side="left") / len(values)
 
     grid = np.linspace(0.5, 1.0, 5001)[:-1]
@@ -74,7 +71,7 @@ def outcome_thresholds(labels: np.ndarray, scores: np.ndarray, target: float) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--precision", type=float, default=TARGETS[0])

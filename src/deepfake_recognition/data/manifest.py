@@ -1,7 +1,3 @@
-"""Dataset manifests: one CSV per dataset that fixes the label and split of every file.
-
-All code reads the split from here. Nothing splits data at runtime.
-"""
 from __future__ import annotations
 
 import csv
@@ -26,16 +22,16 @@ SPLITS = ("train", "val", "test")
 
 
 class LeakageError(ValueError):
-    """The same video or person appears in more than one split."""
+    pass
 
 
 @dataclass(frozen=True)
 class Row:
-    path: str  # relative to the data folder, with forward slashes
-    label: str  # "real" or "fake"
+    path: str
+    label: str
     source: str
-    video_id: str  # for still images, the id of the image
-    identity_ids: tuple[str, ...]  # empty when the dataset does not say who is shown
+    video_id: str
+    identity_ids: tuple[str, ...]
     split: str
 
     @property
@@ -44,10 +40,6 @@ class Row:
 
 
 def check_rows(rows: Sequence[Row], allow_identity_overlap: bool = False) -> None:
-    """Raise if a row is invalid or if a video or person crosses splits.
-
-    Set allow_identity_overlap only for a protocol that is reported as having it.
-    """
     paths: set[str] = set()
     videos: dict[str, str] = {}
     people: dict[str, str] = {}
@@ -99,8 +91,6 @@ def read_manifest(path: str | Path, allow_identity_overlap: bool = False) -> lis
 
 
 class ManifestDataset(Dataset):
-    """Face crops of one split. Items are (input tensor, target, row index)."""
-
     def __init__(
         self,
         manifest: str | Path,
@@ -125,7 +115,6 @@ class ManifestDataset(Dataset):
         return to_tensor(self.crop(index), self.input_size), self.rows[index].target, index
 
     def crop(self, index: int) -> np.ndarray:
-        """The stored crop. A file that cannot be read is an error, never a blank image."""
         with Image.open(self.data_dir / self.rows[index].path) as image:
             return np.asarray(image.convert("RGB"))
 
@@ -133,7 +122,6 @@ class ManifestDataset(Dataset):
         return np.array([r.target for r in self.rows], dtype=np.int64)
 
     def sample_weights(self) -> np.ndarray:
-        """Weights that make every class, and every source inside a class, equally likely."""
         keys = [(r.target, r.source) for r in self.rows]
         counts: dict[Any, int] = {}
         for key in keys:
@@ -143,20 +131,12 @@ class ManifestDataset(Dataset):
 
 
 class CropLoader:
-    """Batches of uint8 crops, read and augmented by threads.
-
-    Threads instead of DataLoader processes: on Windows every process that imports PyTorch takes
-    over 2 GB and seconds to start, and nearly all the work here happens outside Python's lock.
-    Batches come in the order of keys, and no global random state is used.
-    """
-
     def __init__(self, dataset: ManifestDataset, batch_size: int, threads: int = 8, drop_last: bool = False,
                  augmentation: dict[str, dict[str, Any]] | None = None, seed: int = 0):
         self.dataset, self.batch_size, self.threads = dataset, batch_size, threads
         self.drop_last, self.augmentation, self.seed = drop_last, augmentation, seed
 
     def crop(self, epoch: int, index: int) -> np.ndarray:
-        """With augmentation, the same (epoch, index) always gives the same picture."""
         crop = self.dataset.crop(index)
         if self.augmentation is None:
             return crop

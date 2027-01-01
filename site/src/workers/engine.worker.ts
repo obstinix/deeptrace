@@ -1,6 +1,3 @@
-/// <reference lib="webworker" />
-// Finds faces and scores them. Everything runs here, inside the visitor's browser. After the model
-// has loaded, this file makes no network requests at all.
 import type { InferenceSession, Tensor } from "onnxruntime-web";
 import {
   CROP_SIZE, alignMatrix, detectionWindows, keepInWindow, mergeFaces, pFake, params, toInput, warp, type Face, type Pixels,
@@ -8,7 +5,10 @@ import {
 import { FINDER_SIZE, finderInput, readFaces, type Found } from "../lib/blazeface";
 import type { Analysis, FaceResult, ModelFile, ModelInfo, Outcome, Reply, Request } from "../lib/protocol";
 
-declare const self: DedicatedWorkerGlobalScope;
+declare const self: {
+  onmessage: ((event: MessageEvent<Request>) => void) | null;
+  postMessage(message: Reply, transfer: Transferable[]): void;
+};
 const CACHE = "deeptrace-model";
 
 interface Engine {
@@ -25,10 +25,9 @@ async function sha256(data: ArrayBuffer): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The model file, from the cache if this exact version is there. Checks the hash either way. */
 async function fetchModel(url: string, model: ModelFile, onProgress: (loaded: number) => void = () => undefined) {
   const key = `${url}?sha256=${model.sha256}`;
-  const cache = await caches.open(CACHE).catch(() => undefined); // not available in some private modes
+  const cache = await caches.open(CACHE).catch(() => undefined);
   const hit = await cache?.match(key);
   if (hit) {
     const data = await hit.arrayBuffer();
@@ -47,7 +46,7 @@ async function fetchModel(url: string, model: ModelFile, onProgress: (loaded: nu
   }
   if ((await sha256(data.buffer)) !== model.sha256) throw new Error("The model file is damaged. Reload the page to try again.");
   for (const old of (await cache?.keys()) ?? []) if (new URL(old.url).pathname.split("/").pop()!.split("-")[0] === model.file.split("-")[0]) await cache?.delete(old);
-  await cache?.put(key, new Response(data)).catch(() => undefined); // no room: work without a cache
+  await cache?.put(key, new Response(data)).catch(() => undefined);
   return { data: data.buffer, cached: false };
 }
 
@@ -55,7 +54,6 @@ async function startSession(data: ArrayBuffer, size: number, wasmOnly: boolean) 
   const adapter = !wasmOnly && await (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter().catch(() => null);
   const open = async (backend: "webgpu" | "wasm") => {
     const ort = backend === "webgpu" ? await import("onnxruntime-web/webgpu") : await import("onnxruntime-web/wasm");
-    // GitHub Pages cannot send the headers that shared memory needs
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = "error";
     const session: InferenceSession = await ort.InferenceSession.create(new Uint8Array(data), { executionProviders: [backend] });
@@ -89,7 +87,6 @@ async function startFinder(data: ArrayBuffer): Promise<Engine["find"]> {
   };
 }
 
-/** fetch, with words a visitor can use when the connection fails. */
 async function download(url: string): Promise<Response> {
   const response = await fetch(url).catch(() => undefined);
   if (response?.ok) return response;
@@ -171,7 +168,6 @@ async function analyse(id: number, image: ImageBitmap): Promise<void> {
   send({ type: "analysis", id, analysis }, results.flatMap((r) => [r.crop.buffer, r.cam.buffer]));
 }
 
-/** Score one aligned crop again, for example after damaging it. */
 async function score(id: number, crop: Uint8Array): Promise<void> {
   if (!engine) throw new Error("The model has not been loaded.");
   if (crop.length !== CROP_SIZE * CROP_SIZE * 3) throw new Error("A crop must be 320 x 320 RGB.");
@@ -180,7 +176,6 @@ async function score(id: number, crop: Uint8Array): Promise<void> {
   send({ type: "scored", id, pFake: value, outcome: outcome(value, engine.model) });
 }
 
-// One request at a time: the sessions are not made for overlapping runs.
 let queue: Promise<void> = Promise.resolve();
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   queue = queue.then(async () => {

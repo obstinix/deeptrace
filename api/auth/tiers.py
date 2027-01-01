@@ -1,11 +1,3 @@
-"""
-api/auth/tiers.py
-
-Tier definitions — controls per-key request quotas and file size limits.
-Edit this file to change tier allowances; no code changes needed elsewhere.
-
-Tier names: "free" | "pro" | "admin"
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,20 +6,16 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Tier:
     name:               str
-    # Requests per window
     requests_per_minute: int
     requests_per_hour:   int
     requests_per_day:    int
-    # File size limits
-    max_image_mb:        int        # per-request image size limit
-    max_video_mb:        int        # per-request video size limit
-    # Feature access
-    can_submit_video:    bool       # access to async video queue
-    can_use_ensemble:    bool       # access to /api/predict/ensemble
-    can_use_explain:     bool       # access to /api/explain (LIME/SHAP)
-    can_manage_keys:     bool       # access to /api/keys management
-    # Concurrency
-    max_concurrent_jobs: int        # max queued+running Celery jobs per key
+    max_image_mb:        int
+    max_video_mb:        int
+    can_submit_video:    bool
+    can_use_ensemble:    bool
+    can_use_explain:     bool
+    can_manage_keys:     bool
+    max_concurrent_jobs: int
 
 
 TIERS: dict[str, Tier] = {

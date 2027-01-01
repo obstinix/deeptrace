@@ -1,4 +1,3 @@
-"""The API gives the same score as training code and the library, with the right label."""
 import io
 import json
 import time
@@ -31,7 +30,6 @@ def png(image: Image.Image) -> bytes:
 
 @pytest.fixture
 def client(monkeypatch, tiny_factory):
-    """The real app with an admin caller and no rate limit."""
     async def admin():
         return AuthContext(key_id="test", name="test", tier=get_tier("admin"), rate_limit_state={})
 
@@ -57,7 +55,6 @@ def post(client, route, image, **params):
 
 @pytest.fixture(scope="module")
 def trained(tmp_path_factory, faces):
-    """TinyNet memorises 20 drawn photos through the real data path: crop, JPEG, manifest, dataset."""
     tmp_path = tmp_path_factory.mktemp("trained")
     photos, rows = {}, []
     for i in range(20):
@@ -99,7 +96,6 @@ def test_known_images_get_the_right_label_through_the_api(client, trained, use_c
 
 def test_same_score_from_training_code_and_api(client, trained, use_checkpoint, faces, tmp_path):
     path, photos = trained
-    # Soften the scores. Near 0 and 1 even different inputs would seem to agree.
     model, _ = load_model(path)
     with torch.no_grad():
         for parameter in model.classifier.parameters():

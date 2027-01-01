@@ -1,4 +1,3 @@
-# Not a real model. Trains on shuffled labels to prove that nothing leaks: validation AUC must stay near 0.5
 model:
   architecture: efficientnet_b0
   dropout: 0.2

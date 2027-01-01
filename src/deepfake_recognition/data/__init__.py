@@ -1,5 +1,3 @@
-"""Manifests, datasets and augmentation."""
-
 from deepfake_recognition.data.manifest import (
     CropLoader,
     ManifestDataset,

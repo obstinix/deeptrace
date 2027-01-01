@@ -1,10 +1,3 @@
-"""Forty pictures with drawn faces, and the scores PyTorch gives them. The website must agree.
-
-    python tests/make_parity_fixtures.py --checkpoint checkpoints/efficientnet_b0/best.pth
-
-The pictures only have to be made once. The scores must be made again for every new checkpoint.
-The faces are drawings from this repository, so there is no licence and nobody to ask.
-"""
 from __future__ import annotations
 
 import argparse
@@ -27,11 +20,18 @@ from deepfake_recognition.preprocess import load_image, to_tensor
 from deepfake_recognition.utils.face_pipeline import FacePipeline
 from tests.conftest import drawn_photo
 
+DESCRIPTION = """Forty pictures with drawn faces, and the scores PyTorch gives them. The website must agree.
+
+    python tests/make_parity_fixtures.py --checkpoint checkpoints/efficientnet_b0/best.pth
+
+The pictures only have to be made once. The scores must be made again for every new checkpoint.
+The faces are drawings from this repository, so there is no licence and nobody to ask.
+"""
+
 FOLDER = ROOT / "site" / "tests" / "fixtures" / "parity"
 
 
 def picture(index: int) -> tuple[Image.Image, str]:
-    """A mix of sizes, angles, light and formats."""
     rng = np.random.default_rng(index)
     image = drawn_photo(index, fake=index % 2 == 1)
     kind = index % 8
@@ -41,11 +41,11 @@ def picture(index: int) -> tuple[Image.Image, str]:
         image = image.resize((int(rng.integers(900, 1500)),) * 2, Image.BICUBIC)
     elif kind == 3:
         image = ImageEnhance.Brightness(image).enhance(float(rng.uniform(0.6, 1.2)))
-    elif kind == 4:  # a small face in a large photo, which needs the search tiles
+    elif kind == 4:
         photo = Image.new("RGB", (1700, 1300), (205, 210, 215))
         photo.paste(image, (int(rng.integers(0, 1000)), int(rng.integers(0, 600))))
         image = photo
-    elif kind == 5:  # two faces
+    elif kind == 5:
         photo = Image.new("RGB", (1200, 640), (230, 230, 230))
         photo.paste(image.crop((20, 0, 620, 640)), (0, 0))
         photo.paste(drawn_photo(index + 100, fake=False).crop((20, 0, 620, 640)), (600, 0))
@@ -56,7 +56,7 @@ def picture(index: int) -> tuple[Image.Image, str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     args = parser.parse_args()
     FOLDER.mkdir(parents=True, exist_ok=True)

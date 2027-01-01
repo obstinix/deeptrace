@@ -1,6 +1,3 @@
-// The website must give the same scores as PyTorch. Make the pictures and the expected scores with
-//   python tests/make_parity_fixtures.py --checkpoint checkpoints/efficientnet_b0/best.pth
-// PARITY_DIR can point to another folder in the same format, for a private check on real photos.
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +5,6 @@ import { analyse } from "./helpers";
 
 const folder = process.env.PARITY_DIR ?? join(import.meta.dirname, "..", "tests", "fixtures", "parity");
 
-// WebAssembly behaves the same on every machine, so that one runs in CI. WebGPU depends on the graphics card.
 for (const wanted of process.env.CI ? ["wasm"] : ["wasm", "webgpu"]) test(`scores match PyTorch on ${wanted}`, async ({ page }) => {
   const { images } = JSON.parse(readFileSync(join(folder, "expected.json"), "utf-8")) as {
     images: Record<string, { box: number[]; logits: number[]; p_fake: number }[]>;
@@ -38,6 +34,5 @@ for (const wanted of process.env.CI ? ["wasm"] : ["wasm", "webgpu"]) test(`score
   expect(failures).toEqual([]);
   expect(mean(score)).toBeLessThan(0.01);
   expect(Math.max(...score)).toBeLessThan(0.03);
-  // Scores close to 0 or 1 hide differences, so check the raw model output as well
   expect(mean(margin)).toBeLessThan(0.15);
 });

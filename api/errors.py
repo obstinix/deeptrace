@@ -1,7 +1,3 @@
-"""Every failed request gets the same answer: {"error": {"code", "message", "hint"}}.
-
-Routes raise HTTPException as usual. Its detail is the message, or problem(...) for a more exact code.
-"""
 from __future__ import annotations
 
 import logging
@@ -26,7 +22,6 @@ class ErrorAnswer(BaseModel):
     error: Problem
 
 
-# status: (code, what to do about it)
 BY_STATUS = {
     400: ("bad_request", "Check the values you sent against /docs."),
     401: ("unauthorized", "Send a valid key in the X-API-Key header. Keys are made with scripts/create_admin_key.py or POST /api/keys."),
@@ -73,7 +68,6 @@ FALLBACK = ("server_error", "Look in the server's log for the cause.")
 
 
 def problem(code: str, message: str, hint: str) -> dict[str, str]:
-    """Use as HTTPException(detail=...) when the status alone does not say enough."""
     return Problem(code=code, message=message, hint=hint).model_dump()
 
 
@@ -90,7 +84,6 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
-        # Names the field and the reason, and never repeats the value that was sent
         reasons = "; ".join(f"{'.'.join(str(part) for part in e['loc'])}: {e['msg']}" for e in exc.errors())
         return answer(422, reasons)
 

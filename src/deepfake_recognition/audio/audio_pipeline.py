@@ -1,18 +1,3 @@
-"""
-src/deepfake_recognition/audio/audio_pipeline.py
-
-Full audio deepfake detection pipeline for DeepTrace:
-  1. Extract audio track from video (FFmpeg)
-  2. Resample to 16 kHz mono (librosa)
-  3. Segment into overlapping 4-second windows
-  4. Run AASIST inference on each segment
-  5. Aggregate segment scores into a clip-level verdict
-
-Standalone usage:
-    pipeline = AudioPipeline("checkpoints/aasist/best.pth")
-    result   = pipeline.analyse_file("path/to/video.mp4")
-    print(result)
-"""
 from __future__ import annotations
 
 import os
@@ -31,37 +16,22 @@ try:
 except ImportError:
     _LIBROSA_AVAILABLE = False
 
-try:
-    import soundfile as sf  # noqa: F401
-    _SF_AVAILABLE = True
-except ImportError:
-    _SF_AVAILABLE = False
-
 from deepfake_recognition.audio.audio_model import AASIST
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
-SAMPLE_RATE     = 16_000          # AASIST expects 16 kHz
-SEGMENT_SECS    = 4.0             # segment length (seconds)
-SEGMENT_SAMPLES = int(SAMPLE_RATE * SEGMENT_SECS)   # 64,000 samples
-HOP_SECS        = 2.0             # overlap: 50% hop
+SAMPLE_RATE     = 16_000
+SEGMENT_SECS    = 4.0
+SEGMENT_SAMPLES = int(SAMPLE_RATE * SEGMENT_SECS)
+HOP_SECS        = 2.0
 HOP_SAMPLES     = int(SAMPLE_RATE * HOP_SECS)
-MIN_AUDIO_SECS  = 1.0             # skip files shorter than this
+MIN_AUDIO_SECS  = 1.0
 
-
-# ---------------------------------------------------------------------------
-# Result types
-# ---------------------------------------------------------------------------
 
 @dataclass
 class SegmentResult:
-    """Prediction for a single 4-second audio segment."""
     segment_idx:   int
     start_sec:     float
     end_sec:       float
-    prediction:    str             # "spoof" | "bonafide"
+    prediction:    str
     spoof_prob:    float
     bonafide_prob: float
     confidence:    float
@@ -69,8 +39,7 @@ class SegmentResult:
 
 @dataclass
 class AudioResult:
-    """Aggregate result for a full audio/video file."""
-    prediction:        str         # "spoof" | "bonafide"
+    prediction:        str
     confidence:        float
     spoof_prob:        float
     bonafide_prob:     float
@@ -111,24 +80,7 @@ class AudioResult:
         }
 
 
-# ---------------------------------------------------------------------------
-# AudioPipeline
-# ---------------------------------------------------------------------------
-
 class AudioPipeline:
-    """
-    Singleton audio deepfake detection pipeline.
-    Instantiate once at server startup; reuse across requests.
-
-    Args:
-        checkpoint_path:  Path to AASIST-L best.pth
-        device:           torch device (cpu recommended — fast enough)
-        aggregate:        How to combine segment scores:
-                          "majority" — spoof if majority of segments are spoof
-                          "max_spoof" — spoof if any segment spoof_prob > threshold
-                          "mean" — spoof if mean spoof_prob > 0.5
-    """
-
     def __init__(
         self,
         checkpoint_path: str = "checkpoints/aasist/best.pth",
@@ -144,10 +96,8 @@ class AudioPipeline:
         self._model: AASIST | None = None
         self._loaded         = False
 
-    # ------------------------------------------------------------------ load
 
     def load(self) -> bool:
-        """Load the AASIST model from checkpoint. Returns True on success."""
         ckpt = Path(self.checkpoint_path)
         if not ckpt.exists():
             print(f"[audio] checkpoint not found: {ckpt}")
@@ -156,13 +106,11 @@ class AudioPipeline:
             self._model = AASIST()
             state       = torch.load(ckpt, map_location=self.device)
 
-            # The HuggingFace checkpoint may be wrapped in a dict
             if isinstance(state, dict) and "model_state_dict" in state:
                 state = state["model_state_dict"]
             elif isinstance(state, dict) and "state_dict" in state:
                 state = state["state_dict"]
 
-            # Strip "module." prefix if trained with DataParallel
             state = {k.replace("module.", ""): v for k, v in state.items()}
 
             self._model.load_state_dict(state, strict=False)
@@ -180,7 +128,6 @@ class AudioPipeline:
     def loaded(self) -> bool:
         return self._loaded
 
-    # --------------------------------------------------------------- extract
 
     @staticmethod
     def extract_audio_from_video(
@@ -188,43 +135,32 @@ class AudioPipeline:
         output_path: str,
         sample_rate: int = SAMPLE_RATE,
     ) -> bool:
-        """
-        Use FFmpeg to extract the audio track from a video file.
-        Outputs a 16 kHz mono WAV file.
-        Returns True if audio was successfully extracted.
-        """
         cmd = [
             "ffmpeg", "-y",
             "-i",          video_path,
-            "-vn",                         # no video
-            "-acodec",     "pcm_s16le",    # 16-bit PCM
+            "-vn",
+            "-acodec",     "pcm_s16le",
             "-ar",         str(sample_rate),
-            "-ac",         "1",            # mono
+            "-ac",         "1",
             "-loglevel",   "error",
             output_path,
         ]
         result = subprocess.run(cmd, capture_output=True, timeout=120)
         if result.returncode != 0:
             stderr = result.stderr.decode("utf-8", errors="replace")
-            # Check if the error is "no audio stream" vs a real error
             if "Output file #0 does not contain any stream" in stderr \
                or "no streams" in stderr.lower():
-                return False   # video has no audio — not an error
+                return False
             print(f"[audio] FFmpeg error: {stderr[:300]}")
             return False
         return os.path.exists(output_path) and os.path.getsize(output_path) > 0
 
     @staticmethod
     def load_audio(path: str, target_sr: int = SAMPLE_RATE) -> tuple[np.ndarray, float]:
-        """
-        Load an audio file, resample to target_sr Hz, convert to mono.
-        Returns (waveform_float32, duration_seconds).
-        """
         wav, sr = librosa.load(path, sr=target_sr, mono=True)
         duration = len(wav) / target_sr
         return wav.astype(np.float32), duration
 
-    # ------------------------------------------------------------ segment
 
     @staticmethod
     def segment_waveform(
@@ -232,15 +168,8 @@ class AudioPipeline:
         segment_samples: int = SEGMENT_SAMPLES,
         hop_samples:     int = HOP_SAMPLES,
     ) -> list[tuple[int, np.ndarray]]:
-        """
-        Slice a waveform into overlapping fixed-length segments.
-        Short clips shorter than segment_samples are zero-padded to length.
-
-        Returns list of (start_sample_index, segment_array).
-        """
         n = len(wav)
 
-        # Short clip — zero pad to full segment length
         if n < segment_samples:
             padded = np.zeros(segment_samples, dtype=np.float32)
             padded[:n] = wav
@@ -252,7 +181,6 @@ class AudioPipeline:
             segments.append((start, wav[start : start + segment_samples].copy()))
             start += hop_samples
 
-        # Include the tail if it's at least half a segment long
         tail_start = start
         tail_len   = n - tail_start
         if tail_len >= segment_samples // 2:
@@ -262,26 +190,21 @@ class AudioPipeline:
 
         return segments
 
-    # ---------------------------------------------------------------- infer
 
     def _infer_segments(
         self,
         segments: list[tuple[int, np.ndarray]],
     ) -> list[SegmentResult]:
-        """
-        Run AASIST on a list of waveform segments.
-        Batches all segments into a single forward pass.
-        """
         assert self._model is not None
 
         batch = torch.tensor(
-            np.stack([s[1] for s in segments]),  # (N, segment_samples)
+            np.stack([s[1] for s in segments]),
             dtype=torch.float32,
-        ).unsqueeze(1).to(self.device)             # (N, 1, segment_samples)
+        ).unsqueeze(1).to(self.device)
 
         with torch.no_grad():
-            logits = self._model(batch)            # (N, 2)
-            probs  = torch.softmax(logits, dim=1)  # (N, 2)
+            logits = self._model(batch)
+            probs  = torch.softmax(logits, dim=1)
 
         results = []
         for i, (start_sample, _) in enumerate(segments):
@@ -301,13 +224,8 @@ class AudioPipeline:
             ))
         return results
 
-    # --------------------------------------------------------------- aggregate
 
     def _aggregate(self, segment_results: list[SegmentResult]) -> tuple[str, float, float, float]:
-        """
-        Combine segment-level predictions into a clip-level verdict.
-        Returns (prediction, confidence, mean_spoof_prob, mean_bonafide_prob).
-        """
         if not segment_results:
             return "unknown", 0.0, 0.0, 0.0
 
@@ -338,13 +256,8 @@ class AudioPipeline:
 
         return verdict, round(confidence, 4), round(mean_spoof, 4), round(mean_bonafide, 4)
 
-    # ------------------------------------------------------- public interface
 
     def analyse_file(self, file_path: str) -> AudioResult:
-        """
-        Full pipeline: extract audio → segment → infer → aggregate.
-        Handles both video files (extracts audio) and audio-only files.
-        """
         if not self._loaded or self._model is None:
             return AudioResult(
                 prediction="unknown", confidence=0.0,
@@ -360,7 +273,6 @@ class AudioPipeline:
         audio_path = file_path
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            # If it's a video, extract the audio track first
             is_video = ext in {".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv"}
             if is_video:
                 audio_path = os.path.join(tmpdir, "extracted.wav")
@@ -377,7 +289,6 @@ class AudioPipeline:
                         error="No audio stream found in video",
                     )
 
-            # Load + resample
             try:
                 wav, duration = self.load_audio(audio_path)
             except Exception as e:
@@ -400,13 +311,10 @@ class AudioPipeline:
                     error=f"Audio too short: {duration:.2f}s (min {MIN_AUDIO_SECS}s)",
                 )
 
-            # Segment
             segments = self.segment_waveform(wav)
 
-            # Infer
             segment_results = self._infer_segments(segments)
 
-        # Aggregate
         verdict, conf, mean_spoof, mean_bonafide = self._aggregate(segment_results)
         ms = (time.perf_counter() - t0) * 1000
 
@@ -426,7 +334,6 @@ class AudioPipeline:
         )
 
     def analyse_bytes(self, audio_bytes: bytes, filename: str = "upload.mp4") -> AudioResult:
-        """Write bytes to a temp file then analyse. Used by the API endpoint."""
         with tempfile.NamedTemporaryFile(
             suffix=Path(filename).suffix or ".mp4",
             delete=False,

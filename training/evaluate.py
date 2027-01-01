@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Evaluate a checkpoint on one split of a manifest and write a JSON report.
-
-    python training/evaluate.py --checkpoint checkpoints/efficientnet_b0/best.pth \
-        --manifest data/manifests/gan140k.csv --protocol standard
-
-Writes reports/<model>/<dataset>_<protocol>.json. The dataset name comes from the manifest.
-"""
 from __future__ import annotations
 
 import argparse
@@ -36,11 +29,17 @@ from deepfake_recognition.labels import REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import to_input_batch
 from deepfake_recognition.utils.ensemble import EnsembleScorer
 
+DESCRIPTION = """Evaluate a checkpoint on one split of a manifest and write a JSON report.
+
+    python training/evaluate.py --checkpoint checkpoints/efficientnet_b0/best.pth         --manifest data/manifests/gan140k.csv --protocol standard
+
+Writes reports/<model>/<dataset>_<protocol>.json. The dataset name comes from the manifest.
+"""
+
 
 @torch.no_grad()
 def predict_logits(model: torch.nn.Module, dataset: ManifestDataset, device: str,
                    batch_size: int = 64, threads: int = 8, loader: CropLoader | None = None) -> np.ndarray:
-    """Logits for every row, in manifest order. A custom loader may change the crops first."""
     loader = loader or CropLoader(dataset, batch_size, threads)
     return np.concatenate([
         model(to_input_batch(crops.to(device), dataset.input_size)).float().cpu().numpy()
@@ -49,7 +48,6 @@ def predict_logits(model: torch.nn.Module, dataset: ManifestDataset, device: str
 
 
 def calibration_settings(checkpoint: Path, sha256: str) -> dict:
-    """Temperature and thresholds saved next to the checkpoint, if they were fitted on exactly this one."""
     found = {}
     for name in ("temperature", "thresholds"):
         path = checkpoint.parent / f"{name}.json"
@@ -102,7 +100,6 @@ def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test
 
 
 def by_source(dataset: ManifestDataset, labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict:
-    """How often each kind of picture was called fake, if there are several kinds."""
     sources = sorted({(r.label, r.source) for r in dataset.rows})
     if len(sources) <= 2:
         return {}
@@ -118,7 +115,6 @@ def by_source(dataset: ManifestDataset, labels: np.ndarray, scores: np.ndarray, 
 
 def evaluate_ensemble(weights: Path, manifest: Path, protocol: str, split: str = "test", device: str = "cpu",
                       threshold: float = 0.5, resamples: int = RESAMPLES) -> dict:
-    """The combination that training/fit_ensemble.py kept, on single pictures, with the checkpoints it was fitted for."""
     saved, members, labels, dataset = json.loads(weights.read_text(encoding="utf-8")), {}, np.empty(0), None
     for name, sha256 in saved["checkpoints"].items():
         checkpoint = ROOT / SUPPORTED_ARCHITECTURES[name]
@@ -141,7 +137,7 @@ def evaluate_ensemble(weights: Path, manifest: Path, protocol: str, split: str =
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--checkpoint", type=Path)
     model.add_argument("--ensemble", type=Path, metavar="WEIGHTS", help="checkpoints/ensemble/weights.json")

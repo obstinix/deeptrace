@@ -1,4 +1,3 @@
-"""The steps between training and publishing: 16-bit checkpoints, and an ensemble that is tested as it was judged."""
 import json
 import sys
 from pathlib import Path
@@ -50,7 +49,6 @@ def test_out_of_fold_scores_do_not_know_the_answer(votes):
 
 @pytest.fixture
 def toy(tmp_path, tiny_factory, monkeypatch):
-    """A manifest with three kinds of pictures and three calibrated toy models."""
     rows = []
     for i in range(12):
         source = ("photos", "swap", "text2img")[i % 3]
@@ -78,7 +76,6 @@ def test_the_ensemble_report(toy):
     assert report["model"] == "ensemble" and report["image_level"]["counts"] == {"real": 4, "fake": 8}
     assert set(report["called_fake_by_source"]) == {"photos", "swap", "text2img"}
     json.dumps(report)
-    # The same as averaging the calibrated scores by hand
     dataset = evaluation.ManifestDataset(manifest, "test", 224)
     by_hand = np.mean([p_fake_from_logits(evaluation.predict_logits(load_model(p)[0], dataset, "cpu") / (1.5 + n))
                        for n, p in enumerate(paths.values())], axis=0)

@@ -1,10 +1,3 @@
-"""A copy of a manifest whose TRAINING labels are shuffled. Validation keeps the true labels.
-
-    python scripts/make_shuffled_manifest.py --manifest data/manifests/gan140k.csv
-
-A model trained on it has nothing true to learn, so its validation AUC must stay near 0.5. Anything
-higher would mean that information about validation reaches training by some other way.
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,9 +12,17 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from deepfake_recognition.data.manifest import read_manifest, write_manifest
 
+DESCRIPTION = """A copy of a manifest whose TRAINING labels are shuffled. Validation keeps the true labels.
+
+    python scripts/make_shuffled_manifest.py --manifest data/manifests/gan140k.csv
+
+A model trained on it has nothing true to learn, so its validation AUC must stay near 0.5. Anything
+higher would mean that information about validation reaches training by some other way.
+"""
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()
     rows = [r for r in read_manifest(args.manifest) if r.split != "test"]

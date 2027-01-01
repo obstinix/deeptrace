@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Decide on VALIDATION whether combining the models is worth it.
-
-    python training/fit_ensemble.py --manifest data/manifests/gan140k.csv
-
-Needs a calibrated checkpoint of every model (training/calibrate.py). Uses the half of validation
-that did not fit the temperatures, damaged like online pictures. Two ways to combine the calibrated
-probabilities are tried, exactly as the API would apply them: the plain mean, and logistic regression
-scored on folds it was not fitted on.
-
-The ensemble is kept only if it clearly beats the best single model: the 95% interval of the paired
-difference in balanced accuracy must lie above zero. Writes reports/ensemble/selection_<dataset>.json,
-and checkpoints/ensemble/weights.json only if it is kept.
-"""
 from __future__ import annotations
 
 import argparse
@@ -37,9 +24,22 @@ from deepfake_recognition.utils.calibration import TemperatureScaler
 from deepfake_recognition.utils.ensemble import WEIGHTS_PATH, EnsembleScorer
 from evaluate import predict_logits
 
+DESCRIPTION = """Decide on VALIDATION whether combining the models is worth it.
+
+    python training/fit_ensemble.py --manifest data/manifests/gan140k.csv
+
+Needs a calibrated checkpoint of every model (training/calibrate.py). Uses the half of validation
+that did not fit the temperatures, damaged like online pictures. Two ways to combine the calibrated
+probabilities are tried, exactly as the API would apply them: the plain mean, and logistic regression
+scored on folds it was not fitted on.
+
+The ensemble is kept only if it clearly beats the best single model: the 95% interval of the paired
+difference in balanced accuracy must lie above zero. Writes reports/ensemble/selection_<dataset>.json,
+and checkpoints/ensemble/weights.json only if it is kept.
+"""
+
 
 def paired_difference(labels: np.ndarray, new: np.ndarray, old: np.ndarray, resamples: int = 2000) -> tuple[float, float, float]:
-    """Balanced accuracy of new minus old, with a 95% interval from resampling the same images for both."""
     parts = [((new[labels == t] >= 0.5) == (t == FAKE)).astype(float) - ((old[labels == t] >= 0.5) == (t == FAKE)) for t in (REAL, FAKE)]
     rng = np.random.default_rng(0)
     draws = [np.mean([p[rng.integers(0, len(p), len(p))].mean() for p in parts]) for _ in range(resamples)]
@@ -48,7 +48,6 @@ def paired_difference(labels: np.ndarray, new: np.ndarray, old: np.ndarray, resa
 
 
 def probabilities(architecture: str, manifest: Path, device: str) -> tuple[np.ndarray, np.ndarray, str]:
-    """Calibrated scores and labels of the second half of validation."""
     path = Path(SUPPORTED_ARCHITECTURES[architecture])
     model, meta = load_model(path, device, architecture=architecture)
     dataset = ManifestDataset(manifest, "val", meta["preprocess"]["input_size"])
@@ -59,7 +58,6 @@ def probabilities(architecture: str, manifest: Path, device: str) -> tuple[np.nd
 
 
 def learned_out_of_fold(x: np.ndarray, labels: np.ndarray, order: list[str]) -> np.ndarray:
-    """Every picture is scored by a classifier that was fitted without it."""
     scores = np.empty(len(labels))
     for fit, rest in StratifiedKFold(5, shuffle=True, random_state=0).split(x, labels):
         scores[rest] = EnsembleScorer(weights={}).fit_learned(x[fit], labels[fit], order, save=False).combine(x[rest], order)
@@ -67,7 +65,7 @@ def learned_out_of_fold(x: np.ndarray, labels: np.ndarray, order: list[str]) -> 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", type=Path, default=Path(DEFAULT_MANIFEST))
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -94,7 +92,7 @@ def main() -> None:
     }
     write_report(ROOT / "reports" / "ensemble" / f"selection_{args.manifest.stem}.json", report)
     print(json.dumps(report, indent=2))
-    if kept:  # save the combination that was judged, and which checkpoints it belongs to
+    if kept:
         if combined == "mean":
             equal.save()
         else:

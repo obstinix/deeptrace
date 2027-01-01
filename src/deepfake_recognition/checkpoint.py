@@ -1,8 +1,3 @@
-"""Saving and loading model checkpoints.
-
-A checkpoint carries its label order and its preprocessing. Loading refuses files
-that lack them, that disagree with the current code, or that have missing weights.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +16,7 @@ REQUIRED_KEYS = ("architecture", "label_map", "preprocess", "model_state_dict")
 
 
 class CheckpointError(RuntimeError):
-    """The checkpoint cannot be used. The message says why."""
+    pass
 
 
 def file_sha256(path: str | Path) -> str:
@@ -33,7 +28,6 @@ def file_sha256(path: str | Path) -> str:
 
 
 def save_checkpoint(path: str | Path, model: nn.Module, architecture: str, **extra: Any) -> None:
-    """Write the file in one step, so a crash cannot leave half a checkpoint."""
     clash = set(extra) & set(REQUIRED_KEYS)
     if clash:
         raise ValueError(f"reserved checkpoint keys: {sorted(clash)}")
@@ -54,7 +48,6 @@ def save_checkpoint(path: str | Path, model: nn.Module, architecture: str, **ext
 
 
 def read_checkpoint(path: str | Path, device: str | torch.device = "cpu") -> dict[str, Any]:
-    """Read a checkpoint and check its label order and preprocessing."""
     path = Path(path)
     if not path.exists():
         raise CheckpointError(f"checkpoint not found: {path}")
@@ -89,7 +82,6 @@ def load_model(
     device: str | torch.device = "cpu",
     architecture: str | None = None,
 ) -> tuple[nn.Module, dict[str, Any]]:
-    """Return the model in eval mode and the rest of the checkpoint."""
     data = read_checkpoint(path, device)
     if architecture is not None and data["architecture"] != architecture:
         raise CheckpointError(f"{path} holds a {data['architecture']} model, not {architecture}")

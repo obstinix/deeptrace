@@ -11,11 +11,9 @@ def test_vit_b16_creation():
     from deepfake_recognition.utils.model_factory import SUPPORTED_ARCHITECTURES, build_model
     assert "vit_b16" in SUPPORTED_ARCHITECTURES
 
-    # Build vit_b16 (untrained)
     model = build_model("vit_b16", num_classes=2)
     assert model is not None
 
-    # Forward check
     x = torch.randn(2, 3, 224, 224)
     logits = model(x)
     assert logits.shape == (2, 2)
@@ -36,12 +34,10 @@ def test_attention_rollout():
     rollout = AttentionRollout(model)
     mask = rollout(x)
 
-    # Mask checks
     assert mask.shape == (14, 14)
     assert mask.min() >= 0.0
     assert mask.max() <= 1.0
 
-    # Overlay checks
     img = Image.fromarray(np.zeros((224, 224, 3), dtype="uint8"))
     overlay = AttentionRollout.overlay(img, mask)
     assert overlay is not None
@@ -58,7 +54,6 @@ def test_gradcam_guard_on_vit():
 
 
 def test_heatmap_reads_every_layer_and_leaves_the_model_alone():
-    """An older version replaced each layer's attention with the last layer's, for good."""
     from deepfake_recognition.utils.attention_rollout import AttentionRollout
     from deepfake_recognition.utils.model_factory import build_model
 
