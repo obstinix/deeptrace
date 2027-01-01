@@ -21,7 +21,7 @@
         "equal_error_rate": 0.004173,
         "precision": 0.996153,
         "f1": 0.995715,
-        "calibration_error": 0.026261,
+        "calibration_error": 0.001237,
         "confidence_95": {
           "balanced_accuracy": [
             0.994898,
@@ -201,7 +201,7 @@
         "equal_error_rate": 0.001098,
         "precision": 0.99945,
         "f1": 0.999011,
-        "calibration_error": 0.025781,
+        "calibration_error": 0.000523,
         "confidence_95": {
           "balanced_accuracy": [
             0.998549,
