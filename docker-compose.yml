@@ -1,6 +1,6 @@
 x-app: &app
-  build: .
   image: deeptrace
+  pull_policy: never
   restart: unless-stopped
   volumes:
     - data:/home/user/data
@@ -32,6 +32,8 @@ services:
 
   api:
     <<: *app
+    build: .
+    pull_policy: build
     ports:
       - "${DEEPTRACE_PORT:-8000}:8000"
     environment:
