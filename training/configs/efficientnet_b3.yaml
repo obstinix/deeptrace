@@ -12,3 +12,8 @@ training:
   epochs: 10  # EfficientNet-B0 stopped improving after about nine
   batch_size: 32  # images per optimiser step
   accumulate: 2  # parts each batch is split into; doubles by itself if memory runs out
+
+augmentation:
+  noise:  # stronger than the default, see reports/experiments/log.json
+    p: 0.35
+    sigma: [1.0, 22.0]

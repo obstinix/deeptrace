@@ -12,3 +12,8 @@ training:
   epochs: 15
   batch_size: 64  # images per optimiser step
   accumulate: 1  # parts each batch is split into; doubles by itself if memory runs out
+
+augmentation:
+  noise:  # stronger than the default, see reports/experiments/log.json
+    p: 0.35
+    sigma: [1.0, 22.0]

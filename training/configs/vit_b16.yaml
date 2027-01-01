@@ -15,3 +15,8 @@ training:
   lr_backbone: 2.0e-5
   lr_backbone_first: 2.0e-6
   weight_decay: 0.05
+
+augmentation:
+  noise:  # stronger than the default, see reports/experiments/log.json
+    p: 0.35
+    sigma: [1.0, 22.0]
