@@ -14,7 +14,8 @@ const clean = (text: string) => text.replace(/^---[\s\S]*?---/, "").replace(/^(i
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().replace(/ /g, "-");
 
 export function GET(): Response {
-  const entries: Entry[] = PAGES.filter(({ path }) => path !== "docs/").map(({ path, name }) => ({ title: name, place: "Website", url: to(path), text: PAGE_TEXT[path] ?? "", start: true }));
+  const home: Entry = { title: "Home", place: "Website", url: to(""), start: true, text: "contact sheet challenge guess circle 24 faces half do not exist real photographs invented people follow one face five ways to look lenses examine your own photo video" };
+  const entries: Entry[] = [home, ...PAGES.filter(({ path }) => path !== "docs/").map(({ path, name }) => ({ title: name, place: "Website", url: to(path), text: PAGE_TEXT[path] ?? "", start: true }))];
   for (const group of GUIDE) {
     for (const page of group.pages) {
       const name = page.path.replace(/^docs\/|\/$/g, "") || "index";

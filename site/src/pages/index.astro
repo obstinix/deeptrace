@@ -1,76 +1,127 @@
 ---
 import { Code } from "astro:components";
 import Bench, { type Sample } from "../components/bench/Bench";
+import Follow from "../components/home/Follow.astro";
+import Sheet from "../components/home/Sheet.astro";
+import Strips from "../components/home/Strips.astro";
 import samples from "../data/samples.json";
 import Base from "../layouts/Base.astro";
 import { models, reliability } from "../lib/reliability";
 import { percent, report } from "../lib/reports";
+import { faces, invented, people } from "../lib/sheet";
 import { DEMO, to } from "../lib/site";
+import { headline } from "../lib/verdict";
 
-const { trainedOn, neverSeen } = reliability;
+const title = headline(invented, people);
+const { trainedOn } = reliability;
 const kinds = (models.efficientnet_b0 as any).unseen.called_fake_by_source;
 const check = report("check24.json").totals.efficientnet_b0;
 const request = `curl -X POST "$DEEPTRACE_URL/api/predict/image" \\
   -H "X-API-Key: $DEEPTRACE_KEY" \\
   -F "file=@photo.jpg;type=image/jpeg"`;
 ---
-<Base title="DeepTrace: look closely at a photo" description="Check a photo for a face made by StyleGAN, in your browser. The photo never leaves your device.">
-  <div class="wrap first">
-    <Bench client:load reliability={reliability} samples={samples.slice(0, 5) as Sample[]}>
-      <h1>Look closely at a photo</h1>
-      <p class="lead">DeepTrace finds the faces, scores them and shows you what moved the score.</p>
-    </Bench>
-  </div>
+<Base title={`DeepTrace: ${title[0].toLowerCase()}${title.slice(1, -1)}`} description={`Can you find the ${invented} invented faces among ${faces.length}? Then check your own photo for a face made by StyleGAN, in your browser. It never leaves your device.`}>
+  <script is:inline>
+    window.handover = { files: [] };
+    for (const type of ["dragover", "drop", "paste"]) addEventListener(type, (event) => {
+      if (!window.handover) return;
+      if (type !== "paste") event.preventDefault();
+      const files = type === "dragover" ? [] : Array.from((event.dataTransfer ?? event.clipboardData)?.files ?? []);
+      if (!files.length) return;
+      window.handover.files.push(...files);
+      document.getElementById("examine").scrollIntoView();
+    });
+  </script>
+  <div class="home">
+    <Sheet />
+    <Follow />
+    <Strips />
+    <div class="wrap first" id="examine">
+      <Bench client:idle below reliability={reliability} samples={samples.slice(0, 5) as Sample[]}>
+        <h2>Look closely at a photo</h2>
+        <p class="lead">DeepTrace finds the faces, scores them and shows you what moved the score.</p>
+      </Bench>
+    </div>
 
-  <div class="wrap sections">
-    <section class="watch">
-      <h2>Watch it work</h2>
-      <div>
-        <video controls preload="none" poster={to("video/poster.jpg")} width="1920" height="1080">
-          <source src={to("video/demo.mp4")} type="video/mp4" />
-          <track kind="captions" srclang="en" label="English" src={to("video/demo.vtt")} />
-        </video>
-        <p class="small soft">64 seconds, without sound. A real photo, a caught fake, a missed fake, an API request and a webhook. <a href={DEMO}>Download it in 4K</a>.</p>
-      </div>
-    </section>
+    <div class="wrap sections">
+      <section class="watch">
+        <h2>Watch it work<i class="stroke" data-pencil="under" data-inset="0"></i></h2>
+        <div>
+          <div class="film-box" id="film">
+            <video controls preload="none" poster={to("video/poster.jpg")} width="1920" height="1080">
+              <source src={to("video/demo.mp4")} type="video/mp4" />
+              <track kind="captions" srclang="en" label="English" src={to("video/demo.vtt")} />
+            </video>
+            <img src={to("video/poster.jpg")} alt="" width="1920" height="1080" loading="lazy" />
+            <button class="button" type="button">Play the video</button>
+          </div>
+          <p class="small soft">64 seconds, without sound. A real photo, a caught fake, a missed fake, an API request and a webhook. <a href={DEMO}>Download it in 4K</a>.</p>
+        </div>
+      </section>
 
-    <section>
-      <h2>What it catches</h2>
-      <div>
-        <p>Faces made by StyleGAN, the generator behind sites that show a new invented person on every visit. In a test with 20,000 pictures it had never seen, it caught {percent(trainedOn!.caught)} of them and wrongly flagged {percent(trainedOn!.wronglyFlagged)} of the real photos.</p>
-        <p>That test used the same StyleGAN that it learned from. Of six faces from a StyleGAN that somebody else had trained, it caught {check.stylegan}. <a href={to("results/#check")}>See those pictures</a>.</p>
-        <p>It copes well with the damage that pictures pick up online, such as compression and resizing. <a href={to("break-it/")}>Try to break it</a> with a photo of your own.</p>
-      </div>
-    </section>
+      <section>
+        <h2>What it catches<i class="stroke" data-pencil="under" data-inset="0"></i></h2>
+        <div>
+          <p>Faces made by StyleGAN, the generator behind sites that show a new invented person on every visit. In a test with 20,000 pictures it had never seen, it caught {percent(trainedOn!.caught)} of them and wrongly flagged {percent(trainedOn!.wronglyFlagged)} of the real photos.</p>
+          <p>That test used the same StyleGAN that it learned from. Of six faces from a StyleGAN that somebody else had trained, it caught {check.stylegan}. <a href={to("results/#check")}>See those pictures</a>.</p>
+          <p>It copes well with the damage that pictures pick up online, such as compression and resizing. <a href={to("break-it/")}>Try to break it</a> with a photo of your own.</p>
+        </div>
+      </section>
 
-    <section>
-      <h2>What it misses</h2>
-      <div>
-        <p>Nearly every other kind of fake. It caught {percent(kinds.insight.called_fake, 2)} of face swaps, {percent(kinds.inpainting.called_fake, 2)} of inpainted pictures and {percent(kinds.text2img.called_fake, 2)} of pictures made from text. That is no better than guessing.</p>
-        <p>So a low score does not mean that a picture is real. It means that no traces of StyleGAN were found. <a href={to("results/")}>See all results</a>, for both kinds of test.</p>
-      </div>
-    </section>
+      <section>
+        <h2>What it misses<i class="stroke" data-pencil="under" data-inset="0"></i></h2>
+        <div>
+          <p>Nearly every other kind of fake. It caught {percent(kinds.insight.called_fake, 2)} of face swaps, {percent(kinds.inpainting.called_fake, 2)} of inpainted pictures and {percent(kinds.text2img.called_fake, 2)} of pictures made from text. That is no better than guessing.</p>
+          <p>So a low score does not mean that a picture is real. It means that no traces of StyleGAN were found. <a href={to("results/")}>See all results</a>, for both kinds of test.</p>
+        </div>
+      </section>
 
-    <section>
-      <h2>Run it yourself</h2>
-      <div>
-        <p>The same engine runs on your own server, with two larger models, video jobs and signed webhooks. There is no hosted version, and this website never receives your files.</p>
-        <div class="code"><Code code={request} lang="bash" themes={{ light: "github-light-high-contrast", dark: "github-dark-high-contrast" }} defaultColor={false} /></div>
-        <p class="links"><a href={to("docs/quick-start/")}>Quick start</a><a href={to("docs/api/")}>API reference</a><a href={to("docs/webhooks/")}>Webhooks</a></p>
-      </div>
-    </section>
+      <section>
+        <h2>Run it yourself<i class="stroke" data-pencil="under" data-inset="0"></i></h2>
+        <div>
+          <p>The same engine runs on your own server, with two larger models, video jobs and signed webhooks. There is no hosted version, and this website never receives your files.</p>
+          <div class="code"><Code code={request} lang="bash" themes={{ light: "github-light-high-contrast", dark: "github-dark-high-contrast" }} defaultColor={false} /></div>
+          <p class="links"><a href={to("docs/quick-start/")}>Quick start</a><a href={to("docs/api/")}>API reference</a><a href={to("docs/webhooks/")}>Webhooks</a></p>
+        </div>
+      </section>
+    </div>
   </div>
 </Base>
+
+<script>
+  import { edges, film } from "../scripts/home";
+  import { draw, lift } from "../scripts/pencil";
+  edges();
+  film(document.getElementById("film")!);
+  for (const section of document.querySelectorAll<HTMLElement>(".sections > section")) {
+    const stroke = section.querySelector<HTMLElement>(".stroke")!;
+    section.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") draw(stroke); });
+    section.addEventListener("pointerleave", () => lift(stroke));
+  }
+</script>
 <style>
-  .first { padding-top: clamp(1rem, 2.4vw, 2rem); }
-  h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); }
+  .first { margin-top: clamp(5rem, 9vw, 8rem); scroll-margin-top: 1rem; }
+  .first h2 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); }
   .sections { margin-top: clamp(6rem, 10vw, 9rem); }
-  section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem 2rem; padding-block: clamp(3rem, 6vw, 5rem); border-top: 1px solid var(--line); }
-  section div { min-width: 0; display: grid; gap: 1rem; align-content: start; }
-  section p { max-width: 40em; }
+  .sections > section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem 2rem; padding-block: clamp(3rem, 6vw, 5rem); border-top: 1px solid var(--line); }
+  .sections > section > div { min-width: 0; display: grid; gap: 1rem; align-content: start; }
+  .sections p { max-width: 40em; }
+  .code { min-width: 0; }
+  h2:has(.stroke) { position: relative; justify-self: start; align-self: start; }
+  .stroke { position: absolute; left: 0; bottom: 0; width: 4.5rem; height: 100%; pointer-events: none; }
+  .film-box { position: relative; display: grid; overflow: hidden; outline: 1px solid var(--line); }
+  .film-box > * { grid-area: 1 / 1; }
+  .film-box > img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; visibility: hidden; filter: blur(3px); transform: scale(1.01); }
+  .film-box > .button { position: relative; z-index: 1; place-self: center; visibility: hidden; }
+  .film-box[data-covered] > img { opacity: 1; visibility: visible; transition: opacity 300ms; }
+  .film-box[data-covered] > .button { visibility: visible; }
+  .film-box[data-covered]:is(:hover, :focus-within) > img { opacity: 0; }
+  .film-box[data-covered] > video { cursor: pointer; }
   video { width: 100%; height: auto; background: var(--sheet); outline: 1px solid var(--line); }
   .links { display: flex; flex-wrap: wrap; gap: 0 2rem; }
   .links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .code :global(.line) { display: inline-block; width: 100%; margin-inline: -1.5rem; padding-inline: 1.5rem; box-sizing: content-box; transition: background-color var(--quick); }
+  .code :global(.line:hover) { background: color-mix(in srgb, var(--pencil) 16%, transparent); }
   .code :global(pre) { margin-block: 0.5rem; padding: 1.25rem 1.5rem; border: 1px solid var(--line); background: var(--code) !important; overflow-x: auto; line-height: 1.7; border-radius: 3px; }
-  @media (max-width: 52rem) { section { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 52rem) { .sections > section { grid-template-columns: minmax(0, 1fr); } }
 </style>

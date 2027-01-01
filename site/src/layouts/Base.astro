@@ -10,7 +10,7 @@ interface Props { title: string; description: string; bare?: boolean }
 const { title, description, bare = false } = Astro.props;
 const full = title.startsWith("DeepTrace") ? title : `${title} | DeepTrace`;
 const address = new URL(Astro.url.pathname, Astro.site);
-const card = new URL(to("social.png"), Astro.site);
+const card = new URL(to("social.jpg"), Astro.site);
 ---
 <!doctype html>
 <html lang="en">
@@ -27,7 +27,7 @@ const card = new URL(to("social.png"), Astro.site);
     <meta property="og:url" content={address} />
     <meta property="og:type" content="website" />
     <meta property="og:image" content={card} />
-    <meta property="og:image:alt" content="DeepTrace: look closely at a photo" />
+    <meta property="og:image:alt" content="DeepTrace: a contact sheet of faces, half of them photographs and half made by a computer" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#f5f6f6" />
     <script is:inline>
@@ -43,13 +43,18 @@ const card = new URL(to("social.png"), Astro.site);
         apply();
         dark.addEventListener("change", apply);
 
-        let early = null;
+        const early = new Map();
         document.addEventListener("click", ({ target }) => {
           const button = target.closest?.("button");
-          const island = button?.closest("astro-island[ssr]");
-          if (!island) return;
-          if (!early) island.addEventListener("astro:hydrate", () => { const waiting = early; early = null; waiting.click(); }, { once: true });
-          early = button;
+          const part = button?.closest("astro-island[ssr], [data-waiting]");
+          if (!part) return;
+          const island = part.localName === "astro-island";
+          if (!early.has(part)) part.addEventListener(island ? "astro:hydrate" : "ready", () => {
+            const waiting = early.get(part);
+            early.delete(part);
+            for (const one of waiting) one.click();
+          }, { once: true });
+          early.set(part, island ? [button] : [...(early.get(part) ?? []), button]);
         }, true);
       })();
     </script>
