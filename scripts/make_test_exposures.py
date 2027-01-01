@@ -92,10 +92,6 @@ def main() -> None:
     ):
         image.save(OUT / name, **options)
         print(name, (OUT / name).stat().st_size)
-    (OUT / "SOURCES.md").write_text(
-        "# Sample pictures\n\nEvery picture here is drawn by `scripts/make_test_exposures.py`. None shows a person or a real place,\n"
-        "and all are free to use under the licence of this repository.\n\nPhotos of people may only be added with their "
-        "permission. Record the owner, the licence and the consent here.\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -252,24 +253,13 @@ def stack(folder: Path, port: int) -> tuple[list[subprocess.Popen[bytes]], dict[
     return running, environment
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=(
-        "Start the API and a worker, call every endpoint with a good and a bad request, and save the real answers for the website. "
-        "Redis must be running. Secrets are replaced before anything is saved."))
-    parser.add_argument("--photo", type=Path, default=FIXTURES / "group_2face.jpg", help="the photo to send")
-    parser.add_argument("--video", type=Path, default=FIXTURES / "two_faces.webm", help="the video to send")
-    parser.add_argument("--port", type=int, default=8123, help="a free port for the API")
-    parser.add_argument("--check", action="store_true", help="only check that every endpoint has a recorded answer")
-    args = parser.parse_args()
-    if args.check:
-        problems = missing_cases(json.loads(OUT.read_text(encoding="utf-8"))["cases"])
-        sys.exit("\n".join(problems) if problems else 0)
-
+@contextmanager
+def server(port: int) -> Iterator[tuple[str, str]]:
     with tempfile.TemporaryDirectory(prefix="deeptrace-record-", ignore_cleanup_errors=True) as name:
         folder = Path(name)
-        running, environment = stack(folder, args.port)
+        running, environment = stack(folder, port)
         try:
-            url = f"http://127.0.0.1:{args.port}"
+            url = f"http://127.0.0.1:{port}"
             wait_until(lambda: httpx.get(f"{url}/api/health", timeout=5).json()["redis_connected"], 120, "the API with Redis")
             wait_until(lambda: b"ready." in (folder / "worker.log").read_bytes(), 120, "the worker")
             created = subprocess.run([sys.executable, "scripts/create_admin_key.py", "--name", "recorder"], cwd=ROOT, env=environment,
@@ -277,8 +267,7 @@ def main() -> None:
             key = re.search(r"dt_[0-9a-f]{32}", created)
             if key is None:
                 raise SystemExit("create_admin_key.py printed no key")
-            recorder = Recorder(url, key.group())
-            webhooks = record(recorder, Receiver(), args.photo, args.video)
+            yield url, key.group()
         except BaseException:
             for log in folder.glob("*.log"):
                 print(f"--- {log.name}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-25:]), file=sys.stderr)
@@ -289,6 +278,26 @@ def main() -> None:
             for process in running:
                 with suppress(subprocess.TimeoutExpired):
                     process.wait(20)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=(
+        "Start the API and a worker, call every endpoint with a good and a bad request, and save the real answers for the website. "
+        "Redis must be running. Secrets are replaced before anything is saved."))
+    parser.add_argument("--photo", type=Path, default=ROOT / "site" / "public" / "samples" / "stylegan.jpg", help="the photo to send")
+    parser.add_argument("--video", type=Path, default=FIXTURES / "two_faces.webm", help="the video to send")
+    parser.add_argument("--port", type=int, default=8123, help="a free port for the API")
+    parser.add_argument("--check", action="store_true", help="only check that every endpoint has a recorded answer")
+    args = parser.parse_args()
+    if args.check:
+        problems = missing_cases(json.loads(OUT.read_text(encoding="utf-8"))["cases"])
+        sys.exit("\n".join(problems) if problems else 0)
+
+    with server(args.port) as (url, key):
+        recorder = Recorder(url, key)
+        for model in ("efficientnet_b0", "efficientnet_b3", "vit_b16"):
+            recorder.client.post("/api/model/load", headers={"X-API-Key": key}, json={"architecture": model}).raise_for_status()
+        webhooks = record(recorder, Receiver(), args.photo, args.video)
     problems = missing_cases(recorder.cases)
     if problems:
         raise SystemExit("\n".join(problems))

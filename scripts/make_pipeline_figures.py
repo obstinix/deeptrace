@@ -2,7 +2,7 @@
 
     python scripts/make_pipeline_figures.py --checkpoint checkpoints/efficientnet_b0/best.pth
 
-The picture is the drawn face from the test fixtures, so nobody has to be asked for permission.
+The picture is a sample from the website that StyleGAN made, so it shows nobody who exists.
 Writes site/public/how/*.png and site/src/data/pipeline.json.
 """
 from __future__ import annotations
@@ -45,12 +45,11 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path, required=True)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    photo = load_image(ROOT / "tests" / "fixtures" / "group_6face.jpg")
+    photo = load_image(ROOT / "site" / "public" / "samples" / "stylegan.jpg")
     faces = FacePipeline()
     face = faces.detect(photo)[0]  # the one the detector is most sure about
     crop = faces.crop(photo, face)
-    photo.save(OUT / "photo.png")
-    crop.save(OUT / "crop.png")
+    crop.save(OUT / "crop.jpg", quality=92)
 
     model, meta = load_model(args.checkpoint)
     caught: dict[str, np.ndarray] = {}
@@ -70,7 +69,7 @@ def main() -> None:
     red, dark = np.clip(smooth, 0, 1)[..., None], np.clip(-smooth, 0, 1)[..., None]
     base = np.repeat(grey, 3, axis=2)
     heat = (base * (1 - red) + (np.array([0.84, 0.2, 0.12]) * (1 - grey * 0.4) + grey * 0.4) * red) * (1 - 0.65 * dark)
-    Image.fromarray((np.clip(heat, 0, 1) * 255).astype(np.uint8)).save(OUT / "heat.png")
+    Image.fromarray((np.clip(heat, 0, 1) * 255).astype(np.uint8)).save(OUT / "heat.jpg", quality=92)
     data = {
         "checkpoint_sha256": file_sha256(args.checkpoint), "width": photo.width, "height": photo.height,
         "box": [round(float(v), 1) for v in (face.x1, face.y1, face.x2, face.y2)], "confidence": round(float(face.confidence), 3),
