@@ -7,9 +7,10 @@ export interface Exhibit {
   name: string;
   note?: string;
   credit?: { text: string; url?: string };
-  canvas: HTMLCanvasElement;
+  canvas?: HTMLCanvasElement;
+  source?: { url: string; width: number; height: number };
   thumb: string;
-  file: Blob;
+  file?: Blob;
   sample: boolean;
   facts?: FileFacts;
   analysis?: Analysis;
@@ -70,7 +71,7 @@ export function pencilCircle(face: FaceResult["face"], seed: number, width: numb
 }
 
 
-export function heatCanvas({ canvas }: Pick<Exhibit, "canvas">, analysis: Analysis): HTMLCanvasElement {
+export function heatCanvas(canvas: HTMLCanvasElement, analysis: Analysis): HTMLCanvasElement {
   const scale = Math.min(1, 1024 / Math.max(canvas.width, canvas.height));
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.round(canvas.width * scale));

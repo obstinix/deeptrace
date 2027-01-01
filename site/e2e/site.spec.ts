@@ -178,8 +178,6 @@ test("the samples say what the notes promise", async ({ page }) => {
   await expect(page.locator(".contact img").first()).toBeVisible();
   for (const [name, answer] of [["StyleGAN face", "Likely fake"], ["Diffusion face", "No StyleGAN traces"], ["Real photo", "No StyleGAN traces"], ["StyleGAN, missed", "No StyleGAN traces"]]) {
     await page.locator(".contact").getByRole("button", { name: new RegExp(`^${name}`) }).click();
-    const examine = page.getByRole("button", { name: "Examine this photo" });
-    if (await examine.isVisible()) await examine.click();
     await expect(page.locator(".result h2")).toHaveText(answer, { timeout: 90_000 });
     await expect(page.locator(".trust")).toContainText("does not mean that a picture is real");
   }

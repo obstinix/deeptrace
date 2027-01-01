@@ -21,18 +21,24 @@ export interface Sample {
   spot?: { x: number; y: number };
   examine?: boolean;
   credit?: { text: string; url?: string };
+  width: number;
+  height: number;
 }
 
 const STEPS: Record<Step, string> = { find: "Finding faces", align: "Lining them up", score: "Scoring" };
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const first = (samples: Sample[]): Exhibit[] => samples.map((sample, i) => ({
+  id: -1 - i, name: sample.name, note: sample.note, credit: sample.credit, sample: true, thumb: `${base}samples/thumbs/${sample.file.replace(/\.\w+$/, ".jpg")}`,
+  source: { url: `${base}samples/${sample.file}`, width: sample.width, height: sample.height },
+}));
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
 export default function Bench({ reliability, samples, full = false, children }: { reliability: Reliability; samples: Sample[]; full?: boolean; children?: React.ReactNode }) {
-  const [exhibits, setExhibits] = useState<Exhibit[]>([]);
+  const [exhibits, setExhibits] = useState<Exhibit[]>(() => first(samples));
   const [film, setFilm] = useState<File>();
   const [onFilm, setOnFilm] = useState(false);
-  const [current, setCurrent] = useState<number>();
-  const [lens, setLens] = useState<Lens>("pixels");
+  const [current, setCurrent] = useState<number | undefined>(-1);
+  const [lens, setLens] = useState<Lens>(samples[0]?.lens ?? "pixels");
   const [busy, setBusy] = useState<{ id: number; text: string; share?: number }>();
   const [message, setMessage] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -43,7 +49,6 @@ export default function Bench({ reliability, samples, full = false, children }: 
   const engine = useRef<Engine>(undefined);
   const nextId = useRef(1);
   const picker = useRef<HTMLInputElement>(null);
-  const settings = useRef(new Map<number, Sample>());
   const exhibit = exhibits.find((e) => e.id === current);
   const getEngine = useCallback(() => (engine.current ??= new Engine()), []);
 
@@ -69,14 +74,29 @@ export default function Bench({ reliability, samples, full = false, children }: 
     }
   }, [getEngine, update]);
 
+  const fetchSample = useCallback(async (e: Exhibit): Promise<Exhibit> => {
+    if (e.canvas || !e.source) return e;
+    const response = await fetch(e.source.url);
+    if (!response.ok) throw new Error(String(response.status));
+    const file = await response.blob();
+    const loaded = { file, canvas: await toCanvas(file) };
+    update(e.id, loaded);
+    return { ...e, ...loaded };
+  }, [update]);
+  const missing = useCallback(() => {
+    setBusy(undefined);
+    setMessage("The sample picture could not be loaded. You can still add your own.");
+  }, []);
+
   const show = useCallback((e: Exhibit) => {
-    const sample = settings.current.get(e.id);
+    const sample = samples[-1 - e.id];
     setCurrent(e.id);
     setOnFilm(false);
     setComparing(false);
     if (sample?.lens) setLens(sample.lens);
-    if (sample?.examine && !e.analysis) void examine(e.id, e.file);
-  }, [examine]);
+    if (sample?.examine && !e.analysis) setBusy({ id: e.id, text: "Opening the photo" });
+    void fetchSample(e).then(({ id, file, analysis }) => { if (sample?.examine && !analysis && file) void examine(id, file); }, missing);
+  }, [examine, fetchSample, missing, samples]);
 
   const put = useCallback(async (files: Iterable<File>) => {
     setMessage("");
@@ -120,24 +140,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
 
   useEffect(() => { Object.assign(window, { deeptrace: async () => getEngine() }); }, [getEngine]);
 
-  useEffect(() => {
-    let gone = false;
-    void Promise.all(samples.map(async (sample) => {
-      const response = await fetch(`${base}samples/${sample.file}`);
-      if (!response.ok) throw new Error(String(response.status));
-      const file = await response.blob();
-      const canvas = await toCanvas(file);
-      const id = nextId.current++;
-      settings.current.set(id, sample);
-      return { id, name: sample.name, note: sample.note, credit: sample.credit, canvas, thumb: thumbnail(canvas), file, sample: true } satisfies Exhibit;
-    })).then((loaded) => {
-      if (gone) return;
-      setExhibits((all) => [...all, ...loaded]);
-      setCurrent((id) => id ?? loaded[0]?.id);
-      if (samples[0]?.lens) setLens(samples[0].lens);
-    }).catch(() => setMessage("The sample pictures could not be loaded. You can still add your own."));
-    return () => { gone = true; };
-  }, []);
+  useEffect(() => { void fetchSample(exhibits[0]).catch(missing); }, []);
 
   useEffect(() => {
     const files = (data: DataTransfer | null) => Array.from(data?.files ?? []);
@@ -169,7 +172,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
   }, [put]);
 
   const writeNotes = () => {
-    if (!exhibit?.analysis || !model) return;
+    if (!exhibit?.analysis || !model || !exhibit.canvas) return;
     const { name, analysis, facts, canvas } = exhibit;
     const picture = document.createElement("canvas");
     const scale = Math.min(1, 1200 / Math.max(canvas.width, canvas.height));
@@ -197,7 +200,9 @@ export default function Bench({ reliability, samples, full = false, children }: 
   const working = busy && busy.id === current ? busy : undefined;
   const faces = exhibit?.analysis?.faces ?? [];
   const info = LENSES.find((l) => l.id === lens)!;
-  const sample = current === undefined ? undefined : settings.current.get(current);
+  const sample = current === undefined ? undefined : samples[-1 - current];
+  const again = () => { if (exhibit) void fetchSample(exhibit).then(({ id, file }) => { if (file) void examine(id, file); }, missing); };
+  const compare = () => void Promise.all(exhibits.map(fetchSample)).then(() => setComparing(true), missing);
 
   return (
     <div className={`bench${dragging ? " dragging" : ""}`}>
@@ -234,8 +239,8 @@ export default function Bench({ reliability, samples, full = false, children }: 
       </section>
 
       {film && <div className="wide" hidden={!onFilm}><Film key={`${film.name} ${film.size} ${film.lastModified}`} file={film} engine={getEngine} onPick={(frame) => void pick(frame)} /></div>}
-      {comparing && !onFilm && exhibit && others.length > 0 && (
-        <div className="wide"><Compare key={exhibit.id} first={exhibit} others={others} onClose={() => setComparing(false)} /></div>
+      {comparing && !onFilm && exhibit && ready(exhibit) && others.length > 0 && (
+        <div className="wide"><Compare key={exhibit.id} first={exhibit} others={others.filter(ready)} onClose={() => setComparing(false)} /></div>
       )}
 
       <nav className="contact" aria-label="Pictures">
@@ -267,7 +272,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
             <div className="plain">
               <h2>This could not be examined</h2>
               <p>{exhibit.error}</p>
-              <button className="button" onClick={() => void examine(exhibit.id, exhibit.file)}>Try again</button>
+              <button className="button" onClick={again}>Try again</button>
             </div>
           )}
           {exhibit?.analysis && !working && faces.length === 0 && (
@@ -281,7 +286,7 @@ export default function Bench({ reliability, samples, full = false, children }: 
           )}
           {exhibit?.sample && !working && !exhibit.analysis && !exhibit.error && (
             sample?.examine
-              ? <div className="plain"><h2>Ready to examine</h2><p>The model is {downloadSize(model)} and is downloaded once.</p><button className="button" onClick={() => void examine(exhibit.id, exhibit.file)}>Examine this photo</button></div>
+              ? <div className="plain"><h2>Ready to examine</h2><p>The model is {downloadSize(model)} and is downloaded once.</p><button className="button" onClick={again}>Examine this photo</button></div>
               : <div className="plain"><h2>No face here</h2><p>This picture is for trying the loupe. Choose a photo of a person to have it examined.</p></div>
           )}
         </section>
@@ -289,14 +294,15 @@ export default function Bench({ reliability, samples, full = false, children }: 
         {full && exhibit && !working && (
           <div className="actions">
             {faces.length > 0 && <button className="button" onClick={writeNotes}>Save notes as PDF</button>}
-            {others.length > 0 && <button className="button" onClick={() => setComparing(true)}>Compare with another picture</button>}
+            {others.length > 0 && <button className="button" onClick={compare}>Compare with another picture</button>}
           </div>
         )}
-        {full && exhibit?.facts && <Facts facts={exhibit.facts} canvas={exhibit.canvas} analysis={exhibit.analysis} />}
+        {full && exhibit?.facts && exhibit.canvas && <Facts facts={exhibit.facts} canvas={exhibit.canvas} analysis={exhibit.analysis} />}
       </aside>
       {notes && <Notes data={notes} reliability={reliability} />}
     </div>
   );
 }
 
+const ready = (e: Exhibit): e is Exhibit & { canvas: HTMLCanvasElement } => Boolean(e.canvas);
 const downloadSize = (model?: ModelInfo) => (model ? `${(model.bytes / 1e6).toFixed(1)} MB` : "8 MB");

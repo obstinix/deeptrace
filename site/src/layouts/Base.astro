@@ -1,4 +1,5 @@
 ---
+import text from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
 import "../styles/global.css";
 import Footer from "../components/shell/Footer.astro";
 import Header from "../components/shell/Header.astro";
@@ -18,6 +19,7 @@ const card = new URL(to("social.png"), Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{full}</title>
     <meta name="description" content={description} />
+    <link rel="preload" href={text} as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={address} />
     <link rel="icon" type="image/svg+xml" href={to("icon.svg")} />
     <meta property="og:title" content={full} />

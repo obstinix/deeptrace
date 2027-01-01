@@ -1,6 +1,9 @@
 @import "@fontsource-variable/schibsted-grotesk/index.css";
 @import "@fontsource-variable/martian-mono/wdth.css";
 
+@font-face { font-family: "Fallback"; src: local("Arial"), local("Liberation Sans"), local("Roboto"); font-weight: 100 560; size-adjust: 104%; ascent-override: 94.2%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Fallback"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto"); font-weight: 561 900; size-adjust: 100%; ascent-override: 98%; descent-override: 26%; line-gap-override: 0%; }
+
 :root {
   color-scheme: light;
   --paper: #f5f6f6;
@@ -16,7 +19,7 @@
   --get: #2c5f8a;
   --post: #2f6b45;
   --delete: #8f4a12;
-  --text: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --text: "Schibsted Grotesk Variable", "Fallback", system-ui, sans-serif;
   --mono: "Martian Mono Variable", ui-monospace, monospace;
   --small: 0.875rem;
   --body: 1.0625rem;

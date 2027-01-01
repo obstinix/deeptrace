@@ -47,11 +47,12 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
   useEffect(() => { current.current = lens; redraw(); }, [lens, redraw]);
 
   useEffect(() => {
-    if (!exhibit || !photo.current) return;
+    const source = exhibit?.canvas;
+    if (!source || !photo.current) return;
     const view = photo.current;
-    view.width = exhibit.canvas.width;
-    view.height = exhibit.canvas.height;
-    view.getContext("2d")!.drawImage(exhibit.canvas, 0, 0);
+    view.width = source.width;
+    view.height = source.height;
+    view.getContext("2d")!.drawImage(source, 0, 0);
     if (start) Object.assign(spot.current, { tx: start.x, ty: start.y });
     if (!engine.current && glass.current) {
       try {
@@ -61,9 +62,9 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
         onUnsupported();
       }
     }
-    engine.current?.setPhoto(exhibit.canvas);
+    engine.current?.setPhoto(source);
     let gone = false;
-    void errorLevel(exhibit.canvas).then((errors) => {
+    void errorLevel(source).then((errors) => {
       if (gone) return;
       engine.current?.setErrors(errors);
       redraw();
@@ -72,11 +73,11 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
     const observer = new ResizeObserver(redraw);
     observer.observe(view);
     return () => { gone = true; observer.disconnect(); };
-  }, [exhibit?.id]);
+  }, [exhibit?.id, exhibit?.canvas]);
 
   useEffect(() => {
-    if (!exhibit?.analysis) return;
-    engine.current?.setHeat(heatCanvas(exhibit, exhibit.analysis));
+    if (!exhibit?.analysis || !exhibit.canvas) return;
+    engine.current?.setHeat(heatCanvas(exhibit.canvas, exhibit.analysis));
     redraw();
   }, [exhibit?.id, exhibit?.analysis]);
 
@@ -97,11 +98,13 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
     move(spot.current.tx + by[event.key][0], spot.current.ty + by[event.key][1]);
   };
 
-  const ratio = exhibit ? exhibit.canvas.width / exhibit.canvas.height : 1.5;
+  const size = exhibit?.canvas ?? exhibit?.source;
+  const ratio = size ? size.width / size.height : 1.5;
   return (
     <div className="print" style={{ "--ratio": ratio } as React.CSSProperties} tabIndex={0} role="application" aria-roledescription="loupe"
       aria-label={`${exhibit?.name ?? "Picture"}. Move the loupe with the arrow keys, change its lens with keys 1 to ${LENSES.length}.`}
       onPointerMove={point} onPointerDown={point} onKeyDown={nudge}>
+      {exhibit?.source && !exhibit.canvas && <img className="waiting" src={exhibit.source.url} width={exhibit.source.width} height={exhibit.source.height} alt="" fetchPriority="high" />}
       <canvas ref={photo} className="photo" style={{ aspectRatio: ratio }} />
       {exhibit?.analysis && (
         <svg className="marks" viewBox={`0 0 ${exhibit.analysis.width} ${exhibit.analysis.height}`} aria-hidden="true" key={exhibit.id}>
@@ -114,7 +117,7 @@ export default function Loupe({ exhibit, lens, start, onUnsupported }: Props) {
           ))}
         </svg>
       )}
-      <canvas ref={glass} className="glass" aria-hidden="true" hidden={!supported} />
+      <canvas ref={glass} className="glass" aria-hidden="true" hidden={!supported || !exhibit?.canvas} />
     </div>
   );
 }
