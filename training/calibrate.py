@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "training"))
 
 from deepfake_recognition.checkpoint import file_sha256, load_model
 from deepfake_recognition.data.manifest import ManifestDataset
-from deepfake_recognition.evaluation import compute_metrics, git_state, write_report
+from deepfake_recognition.evaluation import compute_metrics, git_state, outcomes, write_report
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.utils.calibration import TemperatureScaler
 from evaluate import predict_logits
@@ -71,22 +71,6 @@ def outcome_thresholds(labels: np.ndarray, scores: np.ndarray, target: float) ->
     good = tn / np.maximum(tn + fn, 1e-12) >= target
     real_below = float(grid[good][0]) if good.any() else 0.0
     return round(real_below, 4), round(fake_above, 4)
-
-
-def outcomes(labels: np.ndarray, scores: np.ndarray, real_below: float, fake_above: float) -> dict:
-    fake, real = scores >= fake_above, scores < real_below
-    def share(mask): return round(float(mask.mean()), 6)
-    precision = {}
-    for name, called, truth in (("likely_fake", fake, FAKE), ("likely_real", real, REAL)):
-        right, wrong = called[labels == truth].mean(), called[labels != truth].mean()
-        precision[name] = round(float(right / (right + wrong)), 6) if right + wrong else None
-    return {
-        "precision": precision,
-        "real_images": {"likely_real": share(real[labels == REAL]), "likely_fake": share(fake[labels == REAL]),
-                        "inconclusive": share(~(fake | real)[labels == REAL])},
-        "fake_images": {"likely_real": share(real[labels == FAKE]), "likely_fake": share(fake[labels == FAKE]),
-                        "inconclusive": share(~(fake | real)[labels == FAKE])},
-    }
 
 
 def main() -> None:

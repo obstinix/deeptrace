@@ -127,6 +127,23 @@ def compute_metrics(
     }
 
 
+def outcomes(labels: np.ndarray, scores: np.ndarray, real_below: float, fake_above: float) -> dict[str, Any]:
+    """How the three outcomes work out. Precision counts real and fake as equally common."""
+    fake, real = scores >= fake_above, scores < real_below
+    def share(mask): return round(float(mask.mean()), 6)
+    precision = {}
+    for name, called, truth in (("likely_fake", fake, FAKE), ("likely_real", real, REAL)):
+        right, wrong = called[labels == truth].mean(), called[labels != truth].mean()
+        precision[name] = round(float(right / (right + wrong)), 6) if right + wrong else None
+    return {
+        "precision": precision,
+        "real_images": {"likely_real": share(real[labels == REAL]), "likely_fake": share(fake[labels == REAL]),
+                        "inconclusive": share(~(fake | real)[labels == REAL])},
+        "fake_images": {"likely_real": share(real[labels == FAKE]), "likely_fake": share(fake[labels == FAKE]),
+                        "inconclusive": share(~(fake | real)[labels == FAKE])},
+    }
+
+
 def video_scores(logits: np.ndarray, labels: np.ndarray, videos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Average the frame logits of each video. Returns (labels, p_fake), one per video."""
     _, first, index = np.unique(videos, return_index=True, return_inverse=True)

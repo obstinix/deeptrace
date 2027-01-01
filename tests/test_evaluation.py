@@ -100,5 +100,11 @@ def test_report(tmp_path, tiny_factory, frames, level):
     assert report["dataset"] == "toyset" and report["model"] == ARCH
     assert report["checkpoint_sha256"] == file_sha256(checkpoint) and len(report["git"]["commit"]) == 40
     assert report[level]["counts"] == {"real": 2, "fake": 2}
+    assert report["temperature"] == 1.0 and "outcomes" not in report
+    for sha, used in (("other", False), (file_sha256(checkpoint), True)):
+        (tmp_path / "temperature.json").write_text(json.dumps({"temperature": 3.0, "checkpoint_sha256": sha}))
+        (tmp_path / "thresholds.json").write_text(json.dumps({"real_below": 0.4, "fake_above": 0.6, "checkpoint_sha256": sha}))
+        again = evaluate(checkpoint, manifest, "standard", resamples=5)
+        assert (again["temperature"] == 3.0) is used and ("outcomes" in again) is used
     write_report(tmp_path / "r.json", report)
     assert json.loads((tmp_path / "r.json").read_text())["protocol"] == "standard"

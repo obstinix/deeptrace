@@ -1,9 +1,10 @@
 """The three outcomes: decided cases must be right often enough, and the zone as small as possible."""
 import numpy as np
 import pytest
-from training.calibrate import first_half, outcome_thresholds, outcomes
+from training.calibrate import first_half, outcome_thresholds
 from training.fit_ensemble import paired_difference
 
+from deepfake_recognition.evaluation import outcomes
 from deepfake_recognition.labels import FAKE, REAL
 
 

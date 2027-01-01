@@ -9,6 +9,7 @@ Writes reports/<model>/<dataset>_<protocol>.json. The dataset name comes from th
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from deepfake_recognition.evaluation import (
     RESAMPLES,
     compute_metrics,
     git_state,
+    outcomes,
     roc_points,
     video_scores,
     write_report,
@@ -44,13 +46,29 @@ def predict_logits(model: torch.nn.Module, dataset: ManifestDataset, device: str
     ])
 
 
+def calibration_settings(checkpoint: Path, sha256: str) -> dict:
+    """Temperature and thresholds saved next to the checkpoint, if they were fitted on exactly this one."""
+    found = {}
+    for name in ("temperature", "thresholds"):
+        path = checkpoint.parent / f"{name}.json"
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        found[name] = data if data.get("checkpoint_sha256") == sha256 else {}
+    limits = found["thresholds"]
+    return {
+        "temperature": found["temperature"].get("temperature", 1.0),
+        "thresholds": {k: limits[k] for k in ("real_below", "fake_above")} if limits else None,
+    }
+
+
 def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test", device: str = "cpu",
              threshold: float = 0.5, batch_size: int = 64, threads: int = 8, resamples: int = RESAMPLES,
              allow_identity_overlap: bool = False) -> dict:
     model, meta = load_model(checkpoint, device)
     dataset = ManifestDataset(manifest, split, meta["preprocess"]["input_size"],
                               allow_identity_overlap=allow_identity_overlap)
-    logits = predict_logits(model, dataset, device, batch_size, threads)
+    sha256 = file_sha256(checkpoint)
+    settings = calibration_settings(checkpoint, sha256)
+    logits = predict_logits(model, dataset, device, batch_size, threads) / settings["temperature"]
     labels, scores = dataset.targets(), p_fake_from_logits(logits)
     videos = np.array([r.video_id for r in dataset.rows])
     has_videos = len(np.unique(videos)) < len(videos)
@@ -60,7 +78,8 @@ def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test
         "protocol": protocol,
         "split": split,
         "identity_overlap_allowed": allow_identity_overlap,
-        "checkpoint_sha256": file_sha256(checkpoint),
+        "checkpoint_sha256": sha256,
+        "temperature": settings["temperature"],
         "manifest_sha256": file_sha256(manifest),
         "git": git_state(ROOT),
         ("frame_level" if has_videos else "image_level"): {
@@ -68,6 +87,8 @@ def evaluate(checkpoint: Path, manifest: Path, protocol: str, split: str = "test
             "roc": roc_points(labels, scores),
         },
     }
+    if settings["thresholds"]:
+        report["outcomes"] = {**settings["thresholds"], **outcomes(labels, scores, **settings["thresholds"])}
     if has_videos:
         video_labels, per_video = video_scores(logits, labels, videos)
         report["video_level"] = {
