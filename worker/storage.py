@@ -179,20 +179,23 @@ def get_job(job_id: str) -> dict[str, Any] | None:
         "file_size": meta.get("file_size"),
         "model":     meta.get("model"),
         "celery_id": meta.get("celery_id"),
+        "submitted_by": (meta.get("options") or {}).get("submitted_by"),
         "progress":  progress,
         "result":    result,
     }
 
 
-def list_jobs(limit: int = 20) -> list[dict[str, Any]]:
-    """Return the most recently submitted jobs (up to limit)."""
+def list_jobs(limit: int = 20, submitted_by: str | None = None) -> list[dict[str, Any]]:
+    """The most recently submitted jobs, up to limit. With submitted_by, only those of that key."""
     r       = _r()
-    job_ids = r.zrevrange(_KEY_JOBS, 0, limit - 1)
+    job_ids = r.zrevrange(_KEY_JOBS, 0, -1)
     jobs    = []
     for jid in job_ids:
         raw = r.get(_KEY_META.format(job_id=jid))
         if raw:
             meta = json.loads(raw)
+            if submitted_by is not None and (meta.get("options") or {}).get("submitted_by") != submitted_by:
+                continue
             jobs.append({
                 "job_id":    jid,
                 "status":    meta.get("status"),
@@ -200,6 +203,8 @@ def list_jobs(limit: int = 20) -> list[dict[str, Any]]:
                 "filename":  meta.get("filename"),
                 "model":     meta.get("model"),
             })
+            if len(jobs) == limit:
+                break
     return jobs
 
 

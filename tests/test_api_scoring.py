@@ -228,3 +228,38 @@ def test_loading_a_model_is_for_admins(client, monkeypatch):
 def test_audio_says_it_is_not_available(client):
     response = client.post("/api/predict/audio", files={"file": ("a.wav", b"RIFF", "audio/wav")})
     assert response.status_code == 503 and "no trained audio model" in response.json()["detail"]
+
+
+def test_video_jobs_belong_to_the_key_that_sent_them(client, monkeypatch):
+    class FakeRedis:
+        meta = {f"deeptrace:job:{j}:meta": json.dumps({"job_id": j, "status": "pending", "filename": f"{j}.mp4", "options": {"submitted_by": k}})
+                for j, k in (("a1", "alice"), ("b1", "bob"), ("a2", "alice"))}
+
+        def get(self, key):
+            return self.meta.get(key)
+
+        def set(self, key, value, **_):
+            self.meta = {**self.meta, key: value}
+
+        def lrange(self, *_):
+            return []
+
+        def zrevrange(self, _key, start, stop):
+            return ["a2", "b1", "a1"]
+
+    redis = FakeRedis()
+    monkeypatch.setattr(main._job_store, "_r", lambda: redis)
+
+    def call(who, tier, method, path):
+        async def caller():
+            return AuthContext(key_id=who, name=who, tier=get_tier(tier), rate_limit_state={})
+        monkeypatch.setitem(main.app.dependency_overrides, require_auth, caller)
+        return client.request(method, path)
+
+    assert [j["job_id"] for j in call("alice", "free", "GET", "/api/jobs?limit=2").json()["jobs"]] == ["a2", "a1"]
+    assert call("bob", "pro", "GET", "/api/jobs/b1").status_code == 200
+    assert call("bob", "pro", "GET", "/api/jobs/a1").status_code == 404
+    assert call("bob", "pro", "POST", "/api/jobs/a1/cancel").status_code == 404
+    assert json.loads(redis.meta["deeptrace:job:a1:meta"])["status"] == "pending"
+    assert len(call("root", "admin", "GET", "/api/jobs").json()["jobs"]) == 3
+    assert call("alice", "free", "POST", "/api/jobs/a1/cancel").json()["status"] == "cancelled"

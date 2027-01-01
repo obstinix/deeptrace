@@ -530,7 +530,7 @@
   },
   "/api/jobs": {
    "get": {
-    "description": "List the most recently submitted jobs.",
+    "description": "List the most recent video jobs that your key submitted. Admins see the jobs of every key.",
     "operationId": "list_jobs_api_jobs_get",
     "parameters": [
      {
@@ -579,7 +579,7 @@
   },
   "/api/jobs/{job_id}": {
    "get": {
-    "description": "Poll the status and result of an async video analysis job.",
+    "description": "Poll the status and result of a video job that your key submitted. Admins can read every job.",
     "operationId": "get_job_status_api_jobs__job_id__get",
     "parameters": [
      {
@@ -626,7 +626,7 @@
   },
   "/api/jobs/{job_id}/cancel": {
    "post": {
-    "description": "Cancel a pending or running job.\nRunning jobs receive a SoftTimeLimitExceeded exception and clean up.",
+    "description": "Cancel a pending or running job that your key submitted. Admins can cancel every job.\nRunning jobs receive a SoftTimeLimitExceeded exception and clean up.",
     "operationId": "cancel_job_api_jobs__job_id__cancel_post",
     "parameters": [
      {

@@ -1055,11 +1055,13 @@ async def predict_video_async(
     }
 
 
-@app.get("/api/jobs/{job_id}", tags=["Video jobs"])
-async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
-    """Poll the status and result of an async video analysis job."""
+def _own_job(job_id: str, auth: AuthContext) -> dict:
+    """The job, if this key submitted it or belongs to an admin.
+
+    Another key's job gives the same 404 as an unknown one, so the answer does not reveal that it exists.
+    """
     job = _job_store.get_job(job_id)
-    if job is None:
+    if job is None or (job.pop("submitted_by", None) != auth.key_id and not auth.tier.can_manage_keys):
         raise HTTPException(
             status_code=404,
             detail=f"Job '{job_id}' not found or expired (TTL: {_job_store.JOB_TTL_SECONDS}s)",
@@ -1067,21 +1069,25 @@ async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth))
     return job
 
 
+@app.get("/api/jobs/{job_id}", tags=["Video jobs"])
+async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
+    """Poll the status and result of a video job that your key submitted. Admins can read every job."""
+    return _own_job(job_id, auth)
+
+
 @app.get("/api/jobs", tags=["Video jobs"])
 async def list_jobs(limit: int = Query(default=20, le=100), auth: AuthContext = Depends(require_auth)):
-    """List the most recently submitted jobs."""
-    return {"jobs": _job_store.list_jobs(limit=limit)}
+    """List the most recent video jobs that your key submitted. Admins see the jobs of every key."""
+    return {"jobs": _job_store.list_jobs(limit=limit, submitted_by=None if auth.tier.can_manage_keys else auth.key_id)}
 
 
 @app.post("/api/jobs/{job_id}/cancel", tags=["Video jobs"])
 async def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     """
-    Cancel a pending or running job.
+    Cancel a pending or running job that your key submitted. Admins can cancel every job.
     Running jobs receive a SoftTimeLimitExceeded exception and clean up.
     """
-    job = _job_store.get_job(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    job = _own_job(job_id, auth)
 
     if job["status"] in ("done", "error", "cancelled"):
         return {"job_id": job_id, "status": job["status"],
