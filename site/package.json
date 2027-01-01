@@ -26,6 +26,7 @@
     "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
