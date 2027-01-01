@@ -42,6 +42,15 @@ const card = new URL(to("social.png"), Astro.site);
         };
         apply();
         dark.addEventListener("change", apply);
+
+        let early = null;
+        document.addEventListener("click", ({ target }) => {
+          const button = target.closest?.("button");
+          const island = button?.closest("astro-island[ssr]");
+          if (!island) return;
+          if (!early) island.addEventListener("astro:hydrate", () => { const waiting = early; early = null; waiting.click(); }, { once: true });
+          early = button;
+        }, true);
       })();
     </script>
   </head>

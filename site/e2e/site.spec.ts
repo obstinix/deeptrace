@@ -342,3 +342,15 @@ test("no page logs an error", async ({ page }) => {
   }
   expect(problems).toEqual([]);
 });
+
+test("a click that comes before the page's code is carried out later", async ({ page }) => {
+  await page.route(/_astro\/.*\.js/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.goto("./", { waitUntil: "commit" });
+  const button = page.getByRole("button", { name: "Examine this photo" });
+  await button.click();
+  await expect(page.locator("astro-island[ssr]").first()).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Likely fake", exact: true })).toBeVisible({ timeout: 90_000 });
+});
