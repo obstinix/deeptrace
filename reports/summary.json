@@ -56,6 +56,62 @@
       },
       "test": null,
       "unseen": null
+    },
+    "efficientnet_b3": {
+      "title": "EfficientNet-B3",
+      "validation": {
+        "label": "StyleGAN faces, validation",
+        "report": "reports/efficientnet_b3/validation_gan140k.json",
+        "dataset": "gan140k",
+        "split": "val",
+        "counts": {
+          "real": 9990,
+          "fake": 9106
+        },
+        "threshold": 0.5,
+        "checkpoint_sha256": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb",
+        "balanced_accuracy": 0.999036,
+        "auc": 0.999995,
+        "recall": 0.998572,
+        "false_positive_rate": 0.000501,
+        "equal_error_rate": 0.001098,
+        "precision": 0.99945,
+        "f1": 0.999011,
+        "calibration_error": 0.025781,
+        "confidence_95": {
+          "balanced_accuracy": [
+            0.998549,
+            0.999468
+          ],
+          "auc": [
+            0.999992,
+            0.999998
+          ],
+          "recall": [
+            0.997697,
+            0.999335
+          ],
+          "false_positive_rate": [
+            0.0001,
+            0.000909
+          ],
+          "equal_error_rate": [
+            0.000603,
+            0.001648
+          ],
+          "precision": [
+            0.999004,
+            0.99989
+          ],
+          "f1": [
+            0.998524,
+            0.999454
+          ]
+        },
+        "called_fake_by_source": null
+      },
+      "test": null,
+      "unseen": null
     }
   }
 }

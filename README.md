@@ -414,6 +414,8 @@ Scope: AI-generated faces only; not trained on face swaps.
 |---|---|---|---|---|---|
 | EfficientNet-B0 | StyleGAN faces, test | not measured yet | | | |
 | EfficientNet-B0 | DeepFakeFace, never trained on | not measured yet | | | |
+| EfficientNet-B3 | StyleGAN faces, test | not measured yet | | | |
+| EfficientNet-B3 | DeepFakeFace, never trained on | not measured yet | | | |
 <!-- results:end -->
 
 ## Training Your Own Models
