@@ -44,7 +44,7 @@
   },
   {
     "file": "stylegan-missed.jpg",
-    "name": "StyleGAN, missed",
+    "name": "Missed face",
     "note": "StyleGAN made this face as well, but the model misses it.",
     "lens": "pixels",
     "spot": {
