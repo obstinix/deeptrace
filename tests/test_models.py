@@ -1,31 +1,23 @@
-import sys
-
+import pytest
 import torch
 
-sys.path.insert(0, "src")
+from deepfake_recognition.architectures import IMAGE_SIZES, SUPPORTED_ARCHITECTURES
+from deepfake_recognition.utils.model_factory import (
+    build_model,
+    get_gradcam_target_layer,
+    supports_gradcam,
+)
 
-def test_resnet18_shape():
-    from deepfake_recognition.models.resnet import DeepfakeResNet18
-    assert DeepfakeResNet18(pretrained=False)(torch.randn(2,3,224,224)).shape == (2,2)
 
-def test_resnet18_freeze_unfreeze():
-    from deepfake_recognition.models.resnet import DeepfakeResNet18
-    m = DeepfakeResNet18(pretrained=False, freeze_backbone=True)
-    assert not any(p.requires_grad for p in m.features.parameters())
-    m.unfreeze()
-    assert all(p.requires_grad for p in m.features.parameters())
+@pytest.mark.parametrize("architecture", SUPPORTED_ARCHITECTURES)
+def test_every_model_gives_two_scores_per_picture(architecture):
+    model = build_model(architecture).eval()
+    size = IMAGE_SIZES[architecture]
+    with torch.no_grad():
+        assert model(torch.randn(2, 3, size, size)).shape == (2, 2)
+    assert (get_gradcam_target_layer(model, architecture) is not None) == supports_gradcam(architecture)
 
-def test_efficientnet_shape():
-    from deepfake_recognition.models.efficientnet import DeepfakeEfficientNet
-    assert DeepfakeEfficientNet(pretrained=False)(torch.randn(2,3,300,300)).shape == (2,2)
 
-def test_model_registry():
-    from deepfake_recognition.models import get_model
-    m = get_model({"name":"resnet18","pretrained":False,"dropout":0.3,"freeze_backbone_epochs":0})
-    assert m is not None
-
-def test_unknown_model_raises():
-    import pytest
-
-    from deepfake_recognition.models import get_model
-    with pytest.raises(ValueError): get_model({"name":"nonexistent"})
+def test_unknown_model_is_refused():
+    with pytest.raises(ValueError, match="Unknown architecture"):
+        build_model("nonexistent")

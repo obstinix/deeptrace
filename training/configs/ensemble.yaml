@@ -1,8 +1,0 @@
-ensemble:
-  models:
-    - checkpoint: checkpoints/efficientnet_b0/best.pth
-      weight: 0.40
-    - checkpoint: checkpoints/efficientnet_b3/best.pth
-      weight: 0.60
-  aggregation: weighted_average
-  tta_enabled: true

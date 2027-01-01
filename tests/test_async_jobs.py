@@ -26,7 +26,7 @@ def test_create_job(mock_redis):
     # Call
     job_id = storage.create_job(
         filename="test_video.mp4",
-        model="resnet18",
+        model="efficientnet_b3",
         file_size=1024 * 1024 * 5,
         options={"sample_every_n_sec": 5.0}
     )
@@ -49,7 +49,7 @@ def test_create_job(mock_redis):
 
     assert key == f"deeptrace:job:{job_id}:meta"
     assert data["filename"] == "test_video.mp4"
-    assert data["model"] == "resnet18"
+    assert data["model"] == "efficientnet_b3"
     assert data["status"] == "pending"
 
 def test_set_celery_id(mock_redis):
@@ -60,7 +60,7 @@ def test_set_celery_id(mock_redis):
         "submitted": 12345.0,
         "filename": "test.mp4",
         "file_size": 100,
-        "model": "resnet18",
+        "model": "efficientnet_b3",
         "options": {},
         "celery_id": None
     })

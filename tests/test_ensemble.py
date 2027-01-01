@@ -30,9 +30,9 @@ def test_weight_normalisation():
 def test_weighted_average_agreement_fake():
     """Verify weighted_average strategy when members agree on fake."""
     scorer = EnsembleScorer(strategy="weighted_average", weights={
-        "resnet18": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
+        "efficientnet_b3": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
     })
-    r = scorer.score({"resnet18": 0.85, "efficientnet_b0": 0.88, "vit_b16": 0.91})
+    r = scorer.score({"efficientnet_b3": 0.85, "efficientnet_b0": 0.88, "vit_b16": 0.91})
     assert r["ensemble_verdict"] == "fake"
     assert r["ensemble_fake_prob"] == round(0.20 * 0.85 + 0.30 * 0.88 + 0.50 * 0.91, 4)
     assert r["disagreement"] < 0.05
@@ -42,9 +42,9 @@ def test_weighted_average_agreement_fake():
 def test_weighted_average_agreement_real():
     """Verify weighted_average strategy when members agree on real."""
     scorer = EnsembleScorer(strategy="weighted_average", weights={
-        "resnet18": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
+        "efficientnet_b3": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
     })
-    r = scorer.score({"resnet18": 0.10, "efficientnet_b0": 0.08, "vit_b16": 0.12})
+    r = scorer.score({"efficientnet_b3": 0.10, "efficientnet_b0": 0.08, "vit_b16": 0.12})
     assert r["ensemble_verdict"] == "real"
     assert r["ensemble_fake_prob"] == round(0.20 * 0.10 + 0.30 * 0.08 + 0.50 * 0.12, 4)
     assert r["n_members"] == 3
@@ -53,9 +53,9 @@ def test_weighted_average_agreement_real():
 def test_weighted_average_disagreement():
     """Verify weighted_average strategy when members disagree."""
     scorer = EnsembleScorer(strategy="weighted_average", weights={
-        "resnet18": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
+        "efficientnet_b3": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
     })
-    r = scorer.score({"resnet18": 0.22, "efficientnet_b0": 0.18, "vit_b16": 0.81})
+    r = scorer.score({"efficientnet_b3": 0.22, "efficientnet_b0": 0.18, "vit_b16": 0.81})
     # ViT has high weight, so it will shift score above 0.5 (fake)
     assert r["ensemble_verdict"] == "fake"
     assert r["disagreement"] > 0.20
@@ -64,7 +64,7 @@ def test_weighted_average_disagreement():
 def test_graceful_degradation():
     """Verify scoring degrades gracefully when some members are missing."""
     scorer = EnsembleScorer(strategy="weighted_average", weights={
-        "resnet18": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
+        "efficientnet_b3": 0.20, "efficientnet_b0": 0.30, "vit_b16": 0.50
     })
     r = scorer.score({"vit_b16": 0.73})
     assert r["ensemble_verdict"] == "fake"
@@ -75,7 +75,7 @@ def test_graceful_degradation():
 def test_ensemble_save_load():
     """Verify ensemble weights can be saved and restored correctly."""
     scorer = EnsembleScorer(strategy="weighted_average",
-                            weights={"resnet18": 0.2, "efficientnet_b0": 0.3, "vit_b16": 0.5})
+                            weights={"efficientnet_b3": 0.2, "efficientnet_b0": 0.3, "vit_b16": 0.5})
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         path = f.name
 
@@ -83,8 +83,8 @@ def test_ensemble_save_load():
         scorer.save(path)
         loaded = EnsembleScorer(weights_path=path)
 
-        r1 = scorer.score({"resnet18": 0.7, "efficientnet_b0": 0.8, "vit_b16": 0.9})
-        r2 = loaded.score({"resnet18": 0.7, "efficientnet_b0": 0.8, "vit_b16": 0.9})
+        r1 = scorer.score({"efficientnet_b3": 0.7, "efficientnet_b0": 0.8, "vit_b16": 0.9})
+        r2 = loaded.score({"efficientnet_b3": 0.7, "efficientnet_b0": 0.8, "vit_b16": 0.9})
         assert abs(r1["ensemble_fake_prob"] - r2["ensemble_fake_prob"]) < 1e-4
     finally:
         if os.path.exists(path):

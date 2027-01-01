@@ -34,11 +34,3 @@ class DeepfakeEfficientNet(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.head(self.backbone(x))
-
-
-def build_model(cfg: dict) -> DeepfakeEfficientNet:
-    return DeepfakeEfficientNet(
-        pretrained=cfg.get("pretrained", True),
-        dropout=cfg.get("dropout", 0.35),
-        freeze_backbone=cfg.get("freeze_backbone_epochs", 0) > 0,
-    )

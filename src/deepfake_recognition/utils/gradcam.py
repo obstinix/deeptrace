@@ -1,11 +1,7 @@
-import base64
-import io
-
 import cv2
 import numpy as np
 import torch
 import torch.nn.functional as F
-from PIL import Image
 
 
 class GradCAM:
@@ -73,56 +69,3 @@ class GradCAM:
         cam = cam - np.min(cam)
         cam = cam / (np.max(cam) + 1e-8)
         return cam
-
-def _resolve_target_layer(model):
-    """Robustly resolve the last convolutional layer for GradCAM."""
-    # ResNet path: DeepfakeResNet18 uses self.features
-    if hasattr(model, "features"):
-        features = model.features
-        last_block = features[-1]
-        if hasattr(last_block, "conv2"):
-            return last_block.conv2
-        return last_block
-
-    # EfficientNet path: DeepfakeEfficientNet uses self.backbone (timm)
-    if hasattr(model, "backbone"):
-        backbone = model.backbone
-        if hasattr(backbone, "blocks") and len(backbone.blocks) > 0:
-            return backbone.blocks[-1]
-
-    return None
-
-def generate_gradcam_base64(model, input_tensor, original_image, target_layer=None):
-    """
-    Generate Grad-CAM heatmap and overlay on original image, returning base64 PNG.
-    """
-    if target_layer is None:
-        target_layer = _resolve_target_layer(model)
-    if target_layer is None:
-        return None
-
-    gradcam = GradCAM(model, target_layer)
-    try:
-        cam = gradcam.generate(input_tensor)
-    finally:
-        gradcam.remove()
-
-    # Apply colormap
-    heatmap = cv2.applyColorMap(np.uint8(255 * cam), cv2.COLORMAP_JET)
-    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-
-    # Resize original image to match tensor size
-    _, _, h, w = input_tensor.size()
-    original_image = original_image.resize((w, h))
-    img_np = np.array(original_image)
-
-    # Overlay (60% heatmap, 40% original)
-    overlay = cv2.addWeighted(img_np, 0.4, heatmap, 0.6, 0)
-
-    # Encode to base64
-    overlay_img = Image.fromarray(overlay)
-    buffered = io.BytesIO()
-    overlay_img.save(buffered, format="PNG")
-    img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
-
-    return f"data:image/png;base64,{img_str}"

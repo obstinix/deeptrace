@@ -16,7 +16,6 @@ from training.evaluate import predict_logits
 
 from deepfake_recognition.checkpoint import file_sha256, load_model, save_checkpoint
 from deepfake_recognition.data.manifest import ManifestDataset, Row, write_manifest
-from deepfake_recognition.inference.predictor import Predictor
 from deepfake_recognition.labels import FAKE, REAL, p_fake_from_logits
 from deepfake_recognition.preprocess import save_crop, to_tensor
 from deepfake_recognition.utils import model_factory
@@ -98,7 +97,7 @@ def test_known_images_get_the_right_label_through_the_api(client, trained, use_c
         assert (body["probabilities"]["fake"] > 0.5) == (target == FAKE)
 
 
-def test_same_score_from_training_code_predictor_and_api(client, trained, use_checkpoint, faces, tmp_path):
+def test_same_score_from_training_code_and_api(client, trained, use_checkpoint, faces, tmp_path):
     path, photos = trained
     # Soften the scores. Near 0 and 1 even different inputs would seem to agree.
     model, _ = load_model(path)
@@ -108,7 +107,6 @@ def test_same_score_from_training_code_predictor_and_api(client, trained, use_ch
     path = tmp_path / "soft.pth"
     save_checkpoint(path, model, ARCH)
     use_checkpoint(path)
-    predictor = Predictor.from_checkpoint(path, device="cpu")
     rows = []
     for i in (0, 1, 6, 9):
         _, (crop,) = faces.process(photos[i][0])
@@ -117,12 +115,10 @@ def test_same_score_from_training_code_predictor_and_api(client, trained, use_ch
         crop.save(tmp_path / rows[-1].path)
     write_manifest(tmp_path / "manifests" / "lossless.csv", rows)
     dataset = ManifestDataset(tmp_path / "manifests" / "lossless.csv", "test", 224)
-    training = p_fake_from_logits(predict_logits(predictor.model, dataset, "cpu"))
+    training = p_fake_from_logits(predict_logits(load_model(path)[0], dataset, "cpu"))
     for r, expected in zip(dataset.rows, training):
         photo = photos[int(r.video_id)][0]
-        library = predictor.predict_pil(photo)["prob_fake"]
         api = post(client, "/api/predict/image", photo).json()["probabilities"]["fake"]
-        assert library == pytest.approx(expected, abs=1e-4)
         assert api == pytest.approx(expected, abs=1e-4)
     assert np.ptp(training) > 0.1 and 0.02 < training.min() and training.max() < 0.98, training
 
