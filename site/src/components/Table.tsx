@@ -3,6 +3,7 @@ import { Engine, decode } from "../lib/engine";
 import { fileFacts, type FileFacts } from "../lib/filefacts";
 import { LENSES, NOT_PROOF, errorLevel, type Lens } from "../lib/lenses";
 import type { Analysis, FaceResult, Outcome, Step } from "../lib/protocol";
+import Film, { type Picked } from "./Film";
 import { Loupe } from "./loupe";
 import "./table.css";
 
@@ -111,6 +112,8 @@ function heatCanvas({ canvas }: Exhibit, analysis: Analysis): HTMLCanvasElement 
 
 export default function Table({ reliability }: { reliability: Reliability }) {
   const [exhibits, setExhibits] = useState<Exhibit[]>([]);
+  const [film, setFilm] = useState<File>();
+  const [onFilm, setOnFilm] = useState(false); // the contact sheet is showing, not a single picture
   const [current, setCurrent] = useState<number>();
   const [lens, setLens] = useState<Lens>("pixels");
   const [busy, setBusy] = useState<{ id: number; text: string; share?: number }>();
@@ -160,7 +163,8 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         continue;
       }
       if (file.type.startsWith("video/")) {
-        setMessage("Videos are not supported yet. Take a still from the video and use that.");
+        setFilm(file);
+        setOnFilm(true);
         continue;
       }
       try {
@@ -168,6 +172,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         const id = nextId.current++;
         setExhibits((all) => [{ id, name: file.name || "Pasted picture", canvas, thumb: thumbnail(canvas), file, sample: false }, ...all]);
         setCurrent(id);
+        setOnFilm(false);
         void fileFacts(file).then((facts) => update(id, { facts }));
         void examine(id, file);
       } catch (error) {
@@ -176,8 +181,19 @@ export default function Table({ reliability }: { reliability: Reliability }) {
     }
   }, [examine, update]);
 
+  /** A frame of the video goes on the table with the result it already has. */
+  const pick = useCallback(async ({ picture, analysis, name }: Picked) => {
+    const canvas = await toCanvas(picture);
+    const id = nextId.current++;
+    setExhibits((all) => [{ id, name, canvas, thumb: thumbnail(canvas), file: picture, sample: false, analysis }, ...all]);
+    setThresholds((await engine.current!.load()).model.thresholds);
+    setCurrent(id);
+    setOnFilm(false);
+  }, []);
+  const getEngine = useCallback(() => (engine.current ??= new Engine()), []);
+
   // For the browser tests, and for anyone who likes the console: (await deeptrace()).analyse(file)
-  useEffect(() => { Object.assign(window, { deeptrace: async () => (engine.current ??= new Engine()) }); }, []);
+  useEffect(() => { Object.assign(window, { deeptrace: async () => getEngine() }); }, [getEngine]);
 
   // The film strip starts with the test exposures
   useEffect(() => {
@@ -307,20 +323,28 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         <h1>Put a photo on the table.</h1>
         <p>DeepTrace looks for signs that a face was made by AI, and shows you where.</p>
         <div className="actions">
-          <button className="add" onClick={() => picker.current?.click()}>Choose a photo</button>
+          <button className="add" onClick={() => picker.current?.click()}>Choose a photo or video</button>
           <span>or drop one anywhere, or paste it</span>
         </div>
-        <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+        <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden
           onChange={(event) => { void put(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-        <p className="promise">Your photo never leaves this device.</p>
+        <p className="promise">Your files never leave this device.</p>
         <p className="message" role="alert">{message}</p>
       </section>
 
       <nav className="strip" aria-label="Pictures on the table">
         <ul>
+          {film && (
+            <li>
+              <button className="reel" aria-pressed={onFilm} onClick={() => setOnFilm(true)}>
+                <i aria-hidden="true" />
+                <span className="edge-print">{film.name}</span>
+              </button>
+            </li>
+          )}
           {exhibits.map((e, i) => (
             <li key={e.id}>
-              <button aria-pressed={e.id === current} onClick={() => setCurrent(e.id)}>
+              <button aria-pressed={e.id === current && !onFilm} onClick={() => { setCurrent(e.id); setOnFilm(false); }}>
                 <img src={e.thumb} alt="" width="192" height="128" />
                 <span className="edge-print"><b>{i + 1}</b> {e.name}</span>
               </button>
@@ -329,11 +353,13 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         </ul>
       </nav>
 
-      <section className="stage" aria-label="The picture">
-        <div ref={stage} className="print" tabIndex={0} role="application" aria-roledescription="loupe"
+      {film && <div className="film-place" hidden={!onFilm}><Film key={`${film.name} ${film.size} ${film.lastModified}`} file={film} engine={getEngine} onPick={(frame) => void pick(frame)} /></div>}
+
+      <section className="stage" aria-label="The picture" hidden={onFilm}>
+        <div ref={stage} className="print" style={exhibit && { "--ratio": exhibit.canvas.width / exhibit.canvas.height } as React.CSSProperties} tabIndex={0} role="application" aria-roledescription="loupe"
           aria-label={`${exhibit?.name ?? "Picture"}. Move the loupe with the arrow keys, change its lens with keys 1 to 5.`}
           onPointerMove={point} onPointerDown={point} onKeyDown={nudge}>
-          <canvas ref={photo} className="photo" style={exhibit && { aspectRatio: `${exhibit.canvas.width} / ${exhibit.canvas.height}`, "--ratio": exhibit.canvas.width / exhibit.canvas.height } as React.CSSProperties} />
+          <canvas ref={photo} className="photo" style={exhibit && { aspectRatio: `${exhibit.canvas.width} / ${exhibit.canvas.height}` }} />
           {exhibit?.analysis && (
             <svg className="marks" viewBox={`0 0 ${exhibit.analysis.width} ${exhibit.analysis.height}`} aria-hidden="true" key={exhibit.id}>
               {faces.map((f, i) => (
@@ -350,7 +376,7 @@ export default function Table({ reliability }: { reliability: Reliability }) {
         {exhibit?.note && <p className="note">{exhibit.note}</p>}
       </section>
 
-      <aside className="notes">
+      <aside className="notes" hidden={onFilm}>
         <section aria-live="polite">
           {working && (
             <div className="working">
@@ -413,7 +439,7 @@ function Trust({ reliability, timings }: { reliability: Reliability; timings: An
     <div className="trust">
       {trainedOn && <p>On test pictures like its training data, it caught {percent(trainedOn.caught)} of the fakes and wrongly flagged {percent(trainedOn.wronglyFlagged)} of the real photos.</p>}
       {neverSeen
-        ? <p><strong>On other kinds of fakes, which it never saw, it caught only {percent(neverSeen.caught)}</strong> and wrongly flagged {percent(neverSeen.wronglyFlagged)}. It was not trained on face swaps.</p>
+        ? <p><strong>On other kinds of fakes, which it never saw, it caught {percent(neverSeen.caught)}</strong> and wrongly flagged {percent(neverSeen.wronglyFlagged)}. It was not trained on face swaps.</p>
         : <p>How well it does on other kinds of fakes has not been measured yet. It was not trained on face swaps.</p>}
       <p className="quiet">Finding faces took {timings.find.toFixed(0)} ms, lining up {timings.align.toFixed(0)} ms and scoring {timings.score.toFixed(0)} ms.</p>
     </div>

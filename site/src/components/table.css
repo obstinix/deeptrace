@@ -1,4 +1,5 @@
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); grid-template-areas: "intro intro" "strip strip" "stage notes"; gap: 0 clamp(1.5rem, 4vw, 4rem); }
+.bench > [hidden] { display: none; }
 .intro { grid-area: intro; padding: clamp(0.3rem, 1vw, 0.8rem) var(--page) clamp(1.1rem, 2vw, 1.6rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 3rem; align-items: end; }
 .intro h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
 .intro > p { max-width: 46ch; }
@@ -24,8 +25,8 @@
 .strip button:hover span { text-decoration: underline 2px; text-underline-offset: 3px; }
 
 .stage { grid-area: stage; padding: clamp(1.5rem, 2.6vw, 2.4rem) 0 0 var(--page); min-width: 0; }
-.print { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; touch-action: pan-y; cursor: none; box-shadow: var(--glow); }
-.photo { width: min(100%, calc(74vh * var(--ratio, 1.5))); min-width: min(100%, 18rem); height: auto; }
+.print { position: relative; width: min(100%, calc(74vh * var(--ratio, 1.5))); min-width: min(100%, 18rem); margin-inline: auto; touch-action: pan-y; cursor: none; box-shadow: var(--glow); }
+.photo { width: 100%; height: auto; }
 .glass { position: absolute; left: 0; top: 0; width: clamp(150px, 17vw, 236px); aspect-ratio: 1; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 5px var(--film), 0 0 0 6px rgb(255 255 255 / 0.5), 0 14px 26px 2px rgb(18 20 19 / 0.4); }
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .marks path { fill: none; stroke: var(--pencil); stroke-width: 5; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; animation: draw 700ms calc(var(--turn) * 140ms) cubic-bezier(0.5, 0, 0.3, 1) backwards; }

@@ -33,6 +33,12 @@ test("a visitor adds a photo and gets a result for every face", async ({ page })
   await expect(page.locator(".face")).toHaveCount(2, { timeout: 90_000 });
   await expect(page.locator(".face h2").first()).toHaveText(/Likely real|Inconclusive|Likely fake/);
   await expect(page.locator(".marks g")).toHaveCount(2);
+  // The marks must lie exactly on the photo, whatever the shape of the window
+  for (const [width, height] of [[1280, 720], [1700, 500], [390, 800]]) {
+    await page.setViewportSize({ width, height });
+    const [photo, marks] = [await page.locator(".photo").boundingBox(), await page.locator(".marks").boundingBox()];
+    for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(photo![side] - marks![side]), `${side} at ${width}`).toBeLessThan(1);
+  }
   await page.getByText("File facts").click();
   await expect(page.locator(".hash")).toHaveText(/^[0-9a-f]{64}$/);
 });
@@ -45,6 +51,38 @@ test("a photo without a face, a broken file and a HEIC file are explained", asyn
   await expect(page.getByRole("alert")).toContainText("could not be read as a picture");
   await page.setInputFiles("input[type=file]", { name: "photo.heic", mimeType: "image/heic", buffer: Buffer.from("x") });
   await expect(page.getByRole("alert")).toContainText("Export it as JPEG");
+});
+
+for (const length of ["stated", "missing"]) test(`a video becomes a contact sheet, and a frame can go under the loupe, length ${length}`, async ({ page }) => {
+  const video = readFileSync(join(fixtures, "two_faces.webm"));
+  if (length === "missing") {
+    // Recordings made in a browser do not state their length. Turn that field into an empty one.
+    const at = video.indexOf(Buffer.from([0x44, 0x89, 0x88]));
+    expect(at).toBeGreaterThan(0);
+    video.set([0xec, 0x89], at);
+  }
+  await page.goto("./");
+  await page.setInputFiles("input[type=file]", { name: "clip.webm", mimeType: "video/webm", buffer: video });
+  await expect(page.locator(".status")).toHaveText(/with a face/, { timeout: 90_000 });
+  const frames = page.locator(".sheet li");
+  await expect(frames).toHaveCount(6);
+  await expect(page.locator(".timeline .bar")).toHaveCount(await frames.count());
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/film.png`, fullPage: true });
+  await frames.nth(1).getByRole("button").click();
+  await expect(page.locator(".film")).toBeHidden();
+  await expect(page.locator(".face")).toHaveCount(2);
+  await expect(page.locator(".marks g")).toHaveCount(2);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/film-frame.png`, fullPage: true });
+  await page.getByRole("button", { name: "clip.webm", exact: true }).click();
+  await expect(page.locator(".film")).toBeVisible();
+});
+
+test("a broken video is explained", async ({ page }) => {
+  await page.goto("./");
+  await page.setInputFiles("input[type=file]", { name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
+  await expect(page.locator(".film-error")).toContainText("could not be opened");
 });
 
 for (const file of ["**/models/*.onnx", "**/runtime/*.tflite"]) test(`a failed download can be tried again, ${file}`, async ({ page }) => {
