@@ -12,14 +12,15 @@ uniform vec2 size;
 uniform vec2 centre;
 uniform float reach;
 uniform int lens;
+uniform bool whole;
 
 vec3 pixel(sampler2D s, vec2 p) { return texelFetch(s, ivec2(clamp(floor(p), vec2(0.0), size - 1.0)), 0).rgb; }
 
 void main() {
   float r = length(at);
-  if (r > 1.0) discard;
+  if (r > 1.0 && !whole) discard;
   vec2 bent = at * (1.0 + 0.10 * pow(r, 6.0));
-  vec2 p = centre + vec2(bent.x, -bent.y) * reach;
+  vec2 p = whole ? (vec2(at.x, -at.y) * 0.5 + 0.5) * size : centre + vec2(bent.x, -bent.y) * reach;
   bool outside = any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size));
   vec3 c;
   if (lens == 1) {
@@ -43,6 +44,8 @@ void main() {
     c = pixel(photo, p);
   }
   if (outside) c = vec3(0.90);
+  colour = vec4(c, 1.0);
+  if (whole) return;
   float rim = smoothstep(0.90, 1.0, r);
   c *= 1.0 - 0.38 * rim;
   c += 0.16 * smoothstep(0.12, 0.0, abs(r - 0.93)) * max(0.0, dot(normalize(at + 1e-4), vec2(-0.6, 0.8)));
@@ -81,7 +84,7 @@ export class Loupe {
     const position = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    this.#uniform = Object.fromEntries(["size", "centre", "reach", "lens"].map((n) => [n, gl.getUniformLocation(program, n)]));
+    this.#uniform = Object.fromEntries(["size", "centre", "reach", "lens", "whole"].map((n) => [n, gl.getUniformLocation(program, n)]));
     UNITS.forEach((name, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -106,6 +109,12 @@ export class Loupe {
   }
   setErrors(canvas: HTMLCanvasElement): void { this.#upload("errors", canvas); }
   setHeat(canvas: HTMLCanvasElement): void { this.#upload("heat", canvas); }
+
+  drawWhole(lens: Exclude<Lens, "frequency">): void {
+    this.#gl.uniform1i(this.#uniform.whole, 1);
+    this.draw(0, 0, 1, lens);
+    this.#gl.uniform1i(this.#uniform.whole, 0);
+  }
 
   draw(x: number, y: number, reach: number, lens: Lens): void {
     const gl = this.#gl;
