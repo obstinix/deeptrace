@@ -1,8 +1,10 @@
 """The API gives the same score as training code and the library, with the right label."""
 import io
 import json
+import time
 
 import api.main as main
+import fakeredis
 import numpy as np
 import pytest
 import torch
@@ -231,24 +233,12 @@ def test_audio_says_it_is_not_available(client):
 
 
 def test_video_jobs_belong_to_the_key_that_sent_them(client, monkeypatch):
-    class FakeRedis:
-        meta = {f"deeptrace:job:{j}:meta": json.dumps({"job_id": j, "status": "pending", "filename": f"{j}.mp4", "options": {"submitted_by": k}})
-                for j, k in (("a1", "alice"), ("b1", "bob"), ("a2", "alice"))}
-
-        def get(self, key):
-            return self.meta.get(key)
-
-        def set(self, key, value, **_):
-            self.meta = {**self.meta, key: value}
-
-        def lrange(self, *_):
-            return []
-
-        def zrevrange(self, _key, start, stop):
-            return ["a2", "b1", "a1"]
-
-    redis = FakeRedis()
+    redis = fakeredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(main._job_store, "_r", lambda: redis)
+    ids = {}
+    for name, owner in (("a1", "alice"), ("b1", "bob"), ("a2", "alice")):
+        ids[name] = main._job_store.create_job(f"{name}.mp4", ARCH, 1, {"submitted_by": owner})
+        time.sleep(0.01)
 
     def call(who, tier, method, path):
         async def caller():
@@ -256,10 +246,10 @@ def test_video_jobs_belong_to_the_key_that_sent_them(client, monkeypatch):
         monkeypatch.setitem(main.app.dependency_overrides, require_auth, caller)
         return client.request(method, path)
 
-    assert [j["job_id"] for j in call("alice", "free", "GET", "/api/jobs?limit=2").json()["jobs"]] == ["a2", "a1"]
-    assert call("bob", "pro", "GET", "/api/jobs/b1").status_code == 200
-    assert call("bob", "pro", "GET", "/api/jobs/a1").status_code == 404
-    assert call("bob", "pro", "POST", "/api/jobs/a1/cancel").status_code == 404
-    assert json.loads(redis.meta["deeptrace:job:a1:meta"])["status"] == "pending"
+    assert [j["job_id"] for j in call("alice", "free", "GET", "/api/jobs?limit=2").json()["jobs"]] == [ids["a2"], ids["a1"]]
+    assert call("bob", "pro", "GET", f"/api/jobs/{ids['b1']}").status_code == 200
+    assert call("bob", "pro", "GET", f"/api/jobs/{ids['a1']}").status_code == 404
+    assert call("bob", "pro", "POST", f"/api/jobs/{ids['a1']}/cancel").status_code == 404
+    assert main._job_store.get_job(ids["a1"])["status"] == "pending"
     assert len(call("root", "admin", "GET", "/api/jobs").json()["jobs"]) == 3
-    assert call("alice", "free", "POST", "/api/jobs/a1/cancel").json()["status"] == "cancelled"
+    assert call("alice", "free", "POST", f"/api/jobs/{ids['a1']}/cancel").json()["status"] == "cancelled"

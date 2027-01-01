@@ -21,6 +21,7 @@ slowapi==0.1.9
 matplotlib==3.11.0
 aiosqlite==0.22.1
 bcrypt==5.0.0
+cryptography==51.0.1
 redis==8.0.1
 celery==5.6.3
 flower==2.0.1

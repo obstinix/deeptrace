@@ -53,14 +53,16 @@ services:
   # ── FastAPI — the existing API server ─────────────────────────────────────
   api:
     build: .
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
     ports:
       - "8000:8000"
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/1
       - PYTHONPATH=/app/src:/app
-      - CORS_ORIGINS=https://yourdomain.com
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8000}
+      - DEEPTRACE_WEBHOOK_KEY=${DEEPTRACE_WEBHOOK_KEY:-}
+      - DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST=${DEEPTRACE_WEBHOOK_ALLOW_LOCALHOST:-0}
     volumes:
       - .:/app
       - /tmp/deeptrace_jobs:/tmp/deeptrace_jobs

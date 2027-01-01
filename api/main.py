@@ -1,23 +1,21 @@
 """FastAPI inference server for deepfake detection."""
 import io
-import json
 import os
 import sys
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from api import errors
+from api import errors, schemas
 from api.db import get_all, init_db
 from api.middleware import track_metrics
 
@@ -29,11 +27,15 @@ limiter = Limiter(key_func=get_remote_address)
 # ── API auth imports ─────────────────────────────────────────────────────────
 import base64
 
+import redis
 from celery.result import AsyncResult
 
 # ── Celery + async job queue imports ─────────────────────────────────────────
 from celery_app import celery_app as _celery_app
+from kombu.exceptions import OperationalError
+from worker import events
 from worker import storage as _job_store
+from worker.redis_url import broker_url
 
 from api.auth.keys import create_key, get_usage, list_keys, revoke_key
 from api.auth.keys import init_db as _init_key_db
@@ -43,13 +45,18 @@ from api.auth.middleware import (
     require_auth,
     require_feature,
 )
-from api.auth.tiers import TIERS
+from api.webhooks import dispatcher as _webhooks
+from api.webhooks import store as _webhook_store
+from api.webhooks.routes import router as _webhook_routes
 from deepfake_recognition.utils.explainability.explainability_cache import ExplainCache
 
 DEVICE = "cpu"
+VERSION = "0.1.0"
 
 from deepfake_recognition.architectures import DEFAULT_ARCHITECTURE as DEFAULT_MODEL
 from deepfake_recognition.architectures import IMAGE_SIZES, SUPPORTED_ARCHITECTURES
+from deepfake_recognition.utils.outcomes import load_thresholds as _load_thresholds
+from deepfake_recognition.utils.outcomes import outcome as _outcome
 
 
 # ── Lazy Proxy Implementation ────────────────────────────────────────────────
@@ -195,27 +202,6 @@ def _collect_member_probs(crop: Any) -> dict[str, float]:
 
 
 
-def _load_thresholds(checkpoint: str, sha256: str) -> dict | None:
-    """The three-outcome thresholds, if they were chosen for exactly this checkpoint."""
-    path = Path(checkpoint).parent / "thresholds.json"
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("checkpoint_sha256") != sha256:
-        print(f"[thresholds] {path} belongs to another checkpoint and is ignored")
-        return None
-    return {"real_below": data["real_below"], "fake_above": data["fake_above"]}
-
-
-def _outcome(p_fake: float, thresholds: dict | None) -> str | None:
-    """likely_real, inconclusive or likely_fake. None if this model has no thresholds yet."""
-    if thresholds is None:
-        return None
-    if p_fake >= thresholds["fake_above"]:
-        return "likely_fake"
-    return "likely_real" if p_fake < thresholds["real_below"] else "inconclusive"
-
-
 def _model_info(arch: str) -> dict:
     entry = MODEL_REGISTRY[arch]
     return {"architecture": arch, "sha256": entry["sha256"], "thresholds": entry["thresholds"]}
@@ -251,11 +237,20 @@ def _ensure_model_loaded(architecture: str) -> None:
             raise HTTPException(503, f"Model '{arch}' not loaded. {entry['error']}")
         _load_calibration(arch)
 
+
+def _load_every_model() -> None:
+    for arch, entry in MODEL_REGISTRY.items():
+        if not entry["loaded"] and _load_arch(arch):
+            _load_calibration(arch)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await _init_key_db()
-    print("[auth] key database ready")
     init_db()
+    _webhook_store.init()
+    sender = _webhooks.Dispatcher(lambda: redis.Redis.from_url(broker_url(), decode_responses=True))
+    sender.start()
 
     # Check if the checkpoint for the default model exists to satisfy tests
     ckpt = SUPPORTED_ARCHITECTURES.get(DEFAULT_MODEL)
@@ -265,9 +260,10 @@ async def lifespan(app: FastAPI):
         app.state.predictor = None
 
     yield
+    sender.stop()
 
 app = FastAPI(
-    title="DeepTrace API", version="0.1.0", lifespan=lifespan,
+    title="DeepTrace API", version=VERSION, lifespan=lifespan,
     responses={"4XX": {"model": errors.ErrorAnswer, "description": "The request was refused"},
                "5XX": {"model": errors.ErrorAnswer, "description": "The server could not answer"}},
 )
@@ -300,12 +296,11 @@ for k, v in [("predictor", None), ("request_count", 0), ("error_count", 0), ("to
     setattr(app.state, k, v)
 
 errors.install(app)
+app.include_router(_webhook_routes)
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 app.middleware("http")(track_metrics)
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 # ── Inference / Prediction Endpoints ──────────────────────────────────────────
 
@@ -436,39 +431,30 @@ def _run_batched_inference(
     return results
 
 
-@app.post("/api/predict/image", tags=["Examine"])
+@app.post("/api/predict/image", tags=["Examine"],
+          summary='Examine a photo',
+          description='Finds every face in the photo, scores each one with one model and adds a heatmap. The most suspicious face decides the result. Answers 422 if there is no face. Send JPEG, PNG or WebP.',
+          response_model=schemas.ImageResult)
 @limiter.limit("30/minute")
 async def predict_image(
     request: Request,
     file:  UploadFile = File(...),
-    model: str        = Query(default=DEFAULT_MODEL),
+    model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the photo."),
     face_detect: bool = Query(default=True,
         description="Find and align faces first. Set to false only if the image "
                     "already is an aligned DeepTrace face crop."),
-    max_faces: int    = Query(default=5,
-        description="Maximum number of faces to analyse per image."),
-    explain_method: str = Query(
+    max_faces: int    = Query(default=5, ge=1, le=50,
+        description="The most faces to score, largest first."),
+    explain_method: Literal["auto", "grad_cam", "attention_rollout"] = Query(
         default="auto",
-        description=(
-            "Explainability method: auto | grad_cam | attention_rollout | "
-            "lime | shap. "
-            "lime and shap are slow (3–20s) — use /api/explain for async. "
-            "auto selects grad_cam for CNNs, attention_rollout for ViT."
-        ),
+        description="How the heatmap is made. auto picks grad_cam for EfficientNet and attention_rollout for the ViT. "
+                    "For lime and shap use POST /api/explain.",
     ),
     auth: AuthContext = Depends(require_auth),
 ):
-    """
-    Examine one photo with one model. Every face is found, aligned and scored on its own.
-
-    "outcome" is likely_real, inconclusive or likely_fake, and the most suspicious face decides it.
-    "p_fake" is the calibrated score from 0 to 1. Answers 422 if there is no face in the photo.
-    """
-    from deepfake_recognition.utils.explainability.router import SLOW_METHODS
-
     # Backward compatibility with test_predict_no_model_503
     if request.app.state.predictor is None:
-        raise HTTPException(503, "No model loaded. Run training/train.py first.")
+        raise HTTPException(503, "The model files are missing. Run: git lfs pull")
     t0_total = time.perf_counter()
 
     if file.content_type not in ALLOWED_IMAGE_TYPES:
@@ -489,15 +475,9 @@ async def predict_image(
         )
     net = entry["model"]
 
-    _explain_method = explain_method.lower()
-    if _explain_method in SLOW_METHODS:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"'{_explain_method}' is too slow for synchronous prediction. "
-                "Submit via POST /api/explain instead and poll GET /api/explain/{job_id}."
-            ),
-        )
+    _explain_method = explain_method
+    if _explain_method != "auto" and (_explain_method == "attention_rollout") != (arch == "vit_b16"):
+        raise HTTPException(400, f"{_explain_method} does not work with {arch}. Use auto.")
 
     # Read and decode the uploaded image
     pil_image = decode_image(contents)
@@ -562,29 +542,17 @@ async def predict_image(
     }
 
 
-@app.post("/api/predict/ensemble", tags=["Examine"])
+@app.post("/api/predict/ensemble", tags=["Examine"],
+          summary='Examine a photo with all models',
+          description='Averages the calibrated scores of every model. On validation this was not clearly better than the ViT alone. Needs a pro or admin key.',
+          response_model=schemas.EnsembleResult)
 async def predict_ensemble(
     file:      UploadFile = File(...),
-    strategy:  str        = Query(
-        default="auto",
-        description=(
-            "auto       — use whatever strategy is in weights.json\n"
-            "weighted_average — use fixed per-arch weights\n"
-            "learned    — use fitted logistic regression meta-classifier"
-        ),
-    ),
-    threshold: float = Query(
-        default=0.5,
-        description="Decision threshold for fake vs real (default 0.5)",
-    ),
-    max_faces: int = Query(default=5, description="Maximum number of faces to analyse."),
+    threshold: float = Query(default=0.5, ge=0, le=1,
+        description="Scores from this value up count as fake."),
+    max_faces: int = Query(default=5, ge=1, le=50, description="The most faces to score, largest first."),
     auth: AuthContext = Depends(require_feature("can_use_ensemble")),
 ):
-    """
-    Run all loaded models on the image and return a single fused verdict.
-    Uses calibrated probabilities and either weighted averaging or a
-    trained meta-classifier to combine per-model predictions.
-    """
     # Decode image
     contents = await file.read()
     if len(contents) > auth.tier.max_image_mb * 1024 * 1024:
@@ -592,27 +560,13 @@ async def predict_ensemble(
     pil_image = decode_image(contents)
 
     detections, crops = find_faces(pil_image, max_faces)
+    _load_every_model()
     per_face_probs = [_collect_member_probs(crop) for crop in crops]
     if not per_face_probs[0]:
-        raise HTTPException(
-            status_code=503,
-            detail="No models loaded in registry. "
-                   "Check /api/models and model checkpoints.",
-        )
-
-    # Override ensemble strategy for this request if specified
-    if strategy == "auto" or strategy == ENSEMBLE.strategy:
-        scorer = ENSEMBLE
-    else:
-        # Build a temporary scorer with the requested strategy
-        from deepfake_recognition.utils.ensemble import EnsembleScorer
-        scorer = EnsembleScorer(
-            strategy=strategy,
-            weights_path="checkpoints/ensemble/weights.json",
-        )
+        raise HTTPException(503, "No model could be loaded. Run: git lfs pull")
 
     # Every face gets its own result. The top-level verdict is the most suspicious face.
-    face_scores = [scorer.score(probs) for probs in per_face_probs]
+    face_scores = [ENSEMBLE.score(probs) for probs in per_face_probs]
     top = max(range(len(crops)), key=lambda i: face_scores[i]["ensemble_fake_prob"])
     member_probs, result = per_face_probs[top], face_scores[top]
 
@@ -629,7 +583,7 @@ async def predict_ensemble(
             "fake_prob":   fake_p,
             "real_prob":   round(1 - fake_p, 4),
             "verdict":     "fake" if fake_p >= threshold else "real",
-            "temperature": entry.get("temperature", 1.0),
+            "temperature": round(CALIBRATION_REGISTRY[arch].temperature, 4) if CALIBRATION_REGISTRY.get(arch) else 1.0,
             "calibrated":  CALIBRATION_REGISTRY.get(arch) is not None,
             "params":      entry.get("params", 0),
         }
@@ -678,58 +632,56 @@ async def predict_ensemble(
     }
 
 
-@app.post("/api/predict/group", tags=["Examine"])
+@app.post("/api/predict/group", tags=["Examine"],
+          summary='Examine a group photo',
+          description='Scores every face in a photo and combines them by the strategy you choose. Use this for pictures with many people.',
+          response_model=schemas.GroupResult)
 async def predict_group(
     file: UploadFile = File(...),
 
-    # Model selection
-    model: str = Query(default=DEFAULT_MODEL),
+    model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the faces."),
 
     # Face detection params
     min_confidence: float = Query(
-        default=0.5,
-        description="Minimum MediaPipe face detection confidence (0-1).",
+        default=0.5, ge=0.1, le=1,
+        description="How sure the face finder must be.",
     ),
     min_face_fraction: float = Query(
-        default=0.0,
+        default=0.0, ge=0, le=1,
         description="Minimum face area as a fraction of image area. "
                     "Smaller faces are ignored. Faces under 40 px are always ignored.",
     ),
     iou_threshold: float = Query(
-        default=0.45,
-        description="IoU threshold for NMS duplicate removal.",
+        default=0.45, ge=0, le=1,
+        description="Two boxes that overlap more than this count as the same face.",
     ),
     max_faces: int = Query(
-        default=20,
-        description="Hard cap on faces to analyse per image.",
+        default=20, ge=1, le=50,
+        description="The most faces to score, largest first.",
     ),
 
     # Verdict aggregation
-    strategy: str = Query(
+    strategy: Literal["any_fake", "majority", "weighted", "confident"] = Query(
         default="any_fake",
-        description="Verdict strategy: any_fake | majority | weighted | confident",
+        description="How the faces decide the verdict. any_fake: one fake is enough. majority: more than half. "
+                    "weighted: larger faces count more. confident: one score above confidence_threshold.",
     ),
     confidence_threshold: float = Query(
-        default=0.70,
-        description="Used only by 'confident' strategy: fake_prob threshold.",
+        default=0.70, ge=0, le=1,
+        description="Only for the confident strategy.",
     ),
 
     # Response size controls
     include_crops: bool = Query(
         default=True,
-        description="Include base64 face crop images in the response.",
+        description="Add every face crop to the answer.",
     ),
     include_explainability: bool = Query(
         default=False,
-        description="Include Grad-CAM / Attention Rollout maps. "
-                    "Adds significant response size for many faces.",
+        description="Add a heatmap for every face. This makes the answer much larger.",
     ),
     auth: AuthContext = Depends(require_auth),
 ):
-    """
-    Analyse a group photo. Detects all faces, runs deepfake inference on each,
-    and returns a per-face verdict plus a configurable image-level aggregate.
-    """
     from deepfake_recognition.utils.face_pipeline import FacePipeline
     from deepfake_recognition.utils.multi_face import build_group_response
 
@@ -800,20 +752,18 @@ async def predict_group(
     return res
 
 
-@app.post("/api/predict/video/sync", tags=["Examine"])
+@app.post("/api/predict/video/sync", tags=["Examine"],
+          summary='Examine a short video now',
+          description='Examines up to 32 frames and answers when it is done. For longer videos use POST /api/predict/video.',
+          response_model=schemas.VideoNow)
 @limiter.limit("5/minute")
 async def predict_video_sync(
     request: Request,
     file: UploadFile = File(...),
-    model: str = Query(default=DEFAULT_MODEL),
-    sample_frames: int = 16,
+    model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the frames."),
+    sample_frames: int = Query(default=16, ge=1, le=32, description="How many frames to examine, spread over the video."),
     auth: AuthContext = Depends(require_auth),
 ):
-    """
-    Synchronous video analysis. Blocks until complete.
-    Use only for files < 50 MB or in development.
-    For large files use POST /api/predict/video (async).
-    """
     if request.app.state.predictor is None:
         raise HTTPException(503, "No model loaded.")
 
@@ -930,8 +880,8 @@ async def predict_video_sync(
 
             # Audio sub-result
             "audio_result": audio_result.to_dict() if audio_result else {
-                "has_audio": False,
-                "error": "Audio pipeline not loaded",
+                "has_audio": None,
+                "error": "Not analysed: no audio checkpoint is installed.",
             },
 
             # Fusion metadata
@@ -951,26 +901,39 @@ async def predict_video_sync(
 
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv", ".m4v"}
 VIDEO_MAX_SIZE_MB = int(os.environ.get("DEEPTRACE_VIDEO_MAX_MB", "2000"))
+JOB_NOT_FOUND = errors.problem("job_not_found", "This key has no job with that id, or the job is too old.",
+                               "Check the id. Results are deleted after a while.")
+NO_QUEUE = errors.problem("queue_unavailable", "Video jobs are not available, because the server cannot reach Redis.",
+                          "Start Redis and the worker, or send short videos to /api/predict/video/sync.")
 
-@app.post("/api/predict/video", tags=["Examine"])
+
+def _refuse_too_many_jobs(auth: AuthContext) -> None:
+    active = EXPLAIN_CACHE.active_count(auth.key_id)
+    with suppress(redis.RedisError):
+        active += _job_store.count_active(auth.key_id)
+    if active >= auth.tier.max_concurrent_jobs:
+        raise HTTPException(429, errors.problem(
+            "too_many_jobs", f"This key already has {active} unfinished job(s). Its limit is {auth.tier.max_concurrent_jobs}.",
+            "Wait until a job has ended, or cancel one."))
+
+
+@app.post("/api/predict/video", tags=["Examine"],
+          summary='Submit a video job',
+          description='Stores the video and returns a job id at once. A worker examines one frame every few seconds. Ask GET /api/jobs/{job_id} for the result, or create a webhook. Needs Redis and a worker.',
+          response_model=schemas.VideoAccepted)
 async def predict_video_async(
     file:               UploadFile = File(...),
-    model:              str        = Query(default=DEFAULT_MODEL),
-    sample_every_n_sec: float      = Query(default=5.0,
-        description="Sample one frame every N seconds"),
-    max_frames:         int        = Query(default=120,
-        description="Hard cap on frames to analyse per video"),
-    fusion_strategy:    str        = Query(default="weighted",
-        description="Audio/visual fusion: weighted | conflict_flag | visual_only"),
-    run_ensemble:       bool       = Query(default=True,
-        description="Run all models + ensemble scoring"),
+    model:              schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model scores the frames."),
+    sample_every_n_sec: float      = Query(default=5.0, gt=0, le=600,
+        description="Examine one frame every so many seconds."),
+    max_frames:         int        = Query(default=120, ge=1, le=1000,
+        description="The most frames to examine."),
+    fusion_strategy:    Literal["weighted", "conflict_flag", "visual_only"] = Query(default="weighted",
+        description="How picture and sound are combined. It only matters if you install an audio checkpoint."),
+    run_ensemble:       bool       = Query(default=False,
+        description="Average all models instead of using one. Slower, and on validation not clearly better than the ViT alone."),
     auth: AuthContext = Depends(require_auth),
 ):
-    """
-    Submit a video for async deepfake analysis.
-    Returns immediately with a job_id.
-    Poll GET /api/jobs/{job_id} to check status and retrieve results.
-    """
     # Validate extension
     ext = Path(file.filename or "upload.mp4").suffix.lower()
     if ext not in VIDEO_EXTENSIONS:
@@ -980,64 +943,42 @@ async def predict_video_async(
                    f"Supported: {sorted(VIDEO_EXTENSIONS)}",
         )
 
-    # Validate model
-    arch  = model.lower()
-    if arch not in SUPPORTED_ARCHITECTURES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported model architecture: '{arch}'",
-        )
+    arch = model
 
-    # Stream upload to shared temp directory
-    safe_name  = f"{uuid.uuid4()}{ext}"
+    _refuse_too_many_jobs(auth)
+    limit = min(auth.tier.max_video_mb, VIDEO_MAX_SIZE_MB) * 1024 * 1024
+    safe_name = f"{uuid.uuid4()}{ext}"
     video_path = VIDEO_UPLOAD_DIR / safe_name
-
+    file_size = 0
     try:
-        with open(video_path, "wb") as dst:
-            while chunk := await file.read(1024 * 1024):  # 1 MB chunks
-                dst.write(chunk)
-    except Exception as e:
+        with open(video_path, "wb") as target:
+            while chunk := await file.read(1024 * 1024):
+                file_size += len(chunk)
+                if file_size > limit:
+                    raise HTTPException(413, f"File too large. The limit for this key is {limit // (1024 * 1024)} MB.")
+                target.write(chunk)
+    except OSError as error:
         video_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail="The video could not be saved.") from e
-
-    file_size = video_path.stat().st_size
-    if file_size > auth.tier.max_video_mb * 1024 * 1024:
+        raise HTTPException(500, "The video could not be saved.") from error
+    except HTTPException:
         video_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=413,
-            detail=f"File too large: {file_size // (1024*1024)} MB "
-                   f"(max {auth.tier.max_video_mb} MB)",
-        )
+        raise
+    if file_size == 0:
+        video_path.unlink(missing_ok=True)
+        raise HTTPException(400, "The file is empty.")
 
-    # Register job in Redis
-    job_id = _job_store.create_job(
-        filename=file.filename or safe_name,
-        model=arch,
-        file_size=file_size,
-        options={
-            "sample_every_n_sec": sample_every_n_sec,
-            "max_frames":         max_frames,
-            "fusion_strategy":    fusion_strategy,
-            "run_ensemble":       run_ensemble,
-            "submitted_by":       auth.key_id,
-        },
-    )
-
-    # Submit Celery task
-    task = _celery_app.send_task(
-        "worker.tasks.analyse_video",
-        kwargs={
-            "job_id":             job_id,
-            "video_path":         str(video_path),
-            "model":              arch,
-            "sample_every_n_sec": sample_every_n_sec,
-            "max_frames":         max_frames,
-            "fusion_strategy":    fusion_strategy,
-            "run_ensemble":       run_ensemble,
-        },
-        queue="video",
-    )
-    _job_store.set_celery_id(job_id, task.id)
+    options = {"sample_every_n_sec": sample_every_n_sec, "max_frames": max_frames,
+               "fusion_strategy": fusion_strategy, "run_ensemble": run_ensemble}
+    try:
+        job_id = _job_store.create_job(
+            filename=file.filename or safe_name, model=arch, file_size=file_size,
+            options={**options, "submitted_by": auth.key_id, "video_path": str(video_path)})
+        task = _celery_app.send_task("worker.tasks.analyse_video", queue="video", retry=False,
+                                     kwargs={"job_id": job_id, "video_path": str(video_path), "model": arch, **options})
+        _job_store.set_celery_id(job_id, task.id)
+    except (redis.RedisError, OperationalError) as error:
+        video_path.unlink(missing_ok=True)
+        raise HTTPException(503, NO_QUEUE) from error
 
     return {
         "job_id":      job_id,
@@ -1049,12 +990,7 @@ async def predict_video_async(
         "poll_url":    f"/api/jobs/{job_id}",
         "cancel_url":  f"/api/jobs/{job_id}/cancel",
         "submitted_at": time.time(),
-        "options": {
-            "sample_every_n_sec": sample_every_n_sec,
-            "max_frames":         max_frames,
-            "fusion_strategy":    fusion_strategy,
-            "run_ensemble":       run_ensemble,
-        },
+        "options": options,
         "_auth": {
             "key_id": auth.key_id,
             "tier":   auth.tier.name,
@@ -1063,56 +999,57 @@ async def predict_video_async(
 
 
 def _own_job(job_id: str, auth: AuthContext) -> dict:
-    """The job, if this key submitted it or belongs to an admin.
-
-    Another key's job gives the same 404 as an unknown one, so the answer does not reveal that it exists.
-    """
-    job = _job_store.get_job(job_id)
-    if job is None or (job.pop("submitted_by", None) != auth.key_id and not auth.tier.can_manage_keys):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Job '{job_id}' not found or expired (TTL: {_job_store.JOB_TTL_SECONDS}s)",
-        )
+    try:
+        job = _job_store.get_job(job_id)
+    except redis.RedisError as error:
+        raise HTTPException(503, NO_QUEUE) from error
+    if job is None or (job.pop("submitted_by") != auth.key_id and not auth.tier.can_manage_keys):
+        raise HTTPException(404, JOB_NOT_FOUND)
     return job
 
 
-@app.get("/api/jobs/{job_id}", tags=["Video jobs"])
-async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
-    """Poll the status and result of a video job that your key submitted. Admins can read every job."""
+@app.get("/api/jobs/{job_id}", tags=["Video jobs"], summary="Get a video job",
+         description="Status, progress and result of a video job that your key submitted. Admins can read every job.",
+         response_model=schemas.Job)
+def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
     return _own_job(job_id, auth)
 
 
-@app.get("/api/jobs", tags=["Video jobs"])
-async def list_jobs(limit: int = Query(default=20, le=100), auth: AuthContext = Depends(require_auth)):
-    """List the most recent video jobs that your key submitted. Admins see the jobs of every key."""
-    return {"jobs": _job_store.list_jobs(limit=limit, submitted_by=None if auth.tier.can_manage_keys else auth.key_id)}
+@app.get("/api/jobs", tags=["Video jobs"], summary="List video jobs",
+         description="The latest video jobs that your key submitted, newest first. Admins see the jobs of every key.",
+         response_model=schemas.JobList)
+def list_jobs(limit: int = Query(default=20, ge=1, le=100, description="How many jobs to return."),
+              auth: AuthContext = Depends(require_auth)):
+    try:
+        return {"jobs": _job_store.list_jobs(limit=limit, submitted_by=None if auth.tier.can_manage_keys else auth.key_id)}
+    except redis.RedisError as error:
+        raise HTTPException(503, NO_QUEUE) from error
 
 
-@app.post("/api/jobs/{job_id}/cancel", tags=["Video jobs"])
-async def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
-    """
-    Cancel a pending or running job that your key submitted. Admins can cancel every job.
-    Running jobs receive a SoftTimeLimitExceeded exception and clean up.
-    """
+@app.post("/api/jobs/{job_id}/cancel", tags=["Video jobs"], summary="Cancel a video job",
+          description="Stops a job that is waiting or running. The worker stops at the next step and deletes the video. "
+                      "A job that has already ended keeps its status.",
+          response_model=schemas.Cancelled)
+def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     job = _own_job(job_id, auth)
-
-    if job["status"] in ("done", "error", "cancelled"):
-        return {"job_id": job_id, "status": job["status"],
-                "message": "Job already completed"}
-
-    celery_id = job.get("celery_id")
-    if celery_id:
-        AsyncResult(celery_id, app=_celery_app).revoke(terminate=True)
-
-    _job_store.set_status(job_id, "cancelled")
+    if not _job_store.set_cancelled(job_id):
+        return {"job_id": job_id, "status": _own_job(job_id, auth)["status"], "message": "The job had already ended."}
+    if job["celery_id"]:
+        with suppress(OperationalError, redis.RedisError):
+            AsyncResult(job["celery_id"], app=_celery_app).revoke()
+    if job["status"] == "pending" and job["video_path"]:
+        with suppress(OSError):
+            os.unlink(job["video_path"])
     return {"job_id": job_id, "status": "cancelled"}
 
 
 # ── Model Registry & Compare Endpoints ───────────────────────────────────────
 
-@app.get("/api/models", tags=["Models"])
+@app.get("/api/models", tags=["Models"],
+          summary='List models',
+          description='Every model with its state, file, fingerprint and calibration. Models are loaded when they are first used.',
+          response_model=dict[str, schemas.ModelState])
 async def list_models(auth: AuthContext = Depends(require_auth)):
-    """Return the status of every registered model."""
     from deepfake_recognition.utils.model_factory import supports_gradcam
     result = {}
     for arch, entry in MODEL_REGISTRY.items():
@@ -1131,106 +1068,53 @@ async def list_models(auth: AuthContext = Depends(require_auth)):
     return result
 
 
-@app.post("/api/model/load", tags=["Models"])
-async def load_model(body: dict, auth: AuthContext = Depends(require_admin)):
-    """Load a model into memory. Body: {"architecture": "efficientnet_b0"}."""
-    arch = body.get("architecture", "").lower()
-    if arch not in SUPPORTED_ARCHITECTURES:
-        raise HTTPException(status_code=400, detail=f"Unknown architecture: '{arch}'")
-    ok = _load_arch(arch)
-    if not ok:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Model '{arch}' not loaded. {MODEL_REGISTRY[arch]['error']}"
-        )
-    return {"status": "loaded", "architecture": arch,
-            "params": MODEL_REGISTRY[arch]["params"]}
+def _load_or_refuse(arch: str, checkpoint: str | None = None) -> dict:
+    if not _load_arch(arch, checkpoint):
+        raise HTTPException(503, f"Model '{arch}' not loaded. {MODEL_REGISTRY[arch]['error']}")
+    _load_calibration(arch)
+    return {"architecture": arch, "checkpoint": MODEL_REGISTRY[arch]["checkpoint"], "params": MODEL_REGISTRY[arch]["params"]}
 
 
-@app.post("/api/model/reload", tags=["Models"])
-async def reload_model(request: Request, auth: AuthContext = Depends(require_admin)):
-    """Load a model again from disk, for example after training. Body: {"architecture": "efficientnet_b0"}."""
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+@app.post("/api/model/load", tags=["Models"], summary="Load a model",
+          description="Loads a model into memory before its first use, so that the first photo is not slower. Admin keys only.",
+          response_model=schemas.ModelLoaded)
+def load_model(body: schemas.ModelRequest, auth: AuthContext = Depends(require_admin)):
+    return {"status": "loaded", **_load_or_refuse(body.architecture)}
 
-    arch = body.get("architecture")
-    ckpt = body.get("checkpoint_path")
 
-    if not arch:
-        if ckpt and "efficientnet" in ckpt.lower():
-            arch = "efficientnet_b0"
-        else:
-            arch = DEFAULT_MODEL
-
-    if arch not in SUPPORTED_ARCHITECTURES:
-        raise HTTPException(status_code=400, detail=f"Unknown architecture: '{arch}'")
-    ok = _load_arch(arch, ckpt)
-    if not ok:
-        raise HTTPException(status_code=503, detail=f"Model '{arch}' not loaded. {MODEL_REGISTRY[arch]['error']}")
-
-    if arch == DEFAULT_MODEL:
+@app.post("/api/model/reload", tags=["Models"], summary="Reload a model",
+          description="Reads a model file and its calibration again, for example after training. Admin keys only.",
+          response_model=schemas.ModelLoaded)
+def reload_model(body: schemas.ReloadRequest, auth: AuthContext = Depends(require_admin)):
+    result = _load_or_refuse(body.architecture, body.checkpoint_path)
+    if body.architecture == DEFAULT_MODEL:
         app.state.predictor = True
-
-    return {
-        "status":     "reloaded",
-        "architecture": arch,
-        "checkpoint": MODEL_REGISTRY[arch]["checkpoint"],
-        "params":     MODEL_REGISTRY[arch]["params"],
-    }
+    return {"status": "reloaded", **result}
 
 
-@app.post("/api/model/calibrate", tags=["Models"])
-async def reload_calibration(request: Request, auth: AuthContext = Depends(require_admin)):
-    """
-    Hot-reload temperature calibration for one or all architectures.
-
-    Body (JSON):
-        {"architecture": "efficientnet_b0"} — reload one
-        {} or {"architecture": "all"}      — reload all
-
-    Returns the updated calibration state.
-    """
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-
-    arch = body.get("architecture", "all").lower()
-
-    if arch == "all":
-        results = {}
-        for a in SUPPORTED_ARCHITECTURES:
-            ok = _load_calibration(a)
-            cal = CALIBRATION_REGISTRY.get(a)
-            results[a] = {
-                "calibrated": cal is not None,
-                "temperature": round(cal.temperature, 4) if cal else None,
-            }
-        return {"status": "reloaded", "architectures": results}
-
-    if arch not in SUPPORTED_ARCHITECTURES:
-        raise HTTPException(400, f"Unknown architecture: '{arch}'")
-
-    ok = _load_calibration(arch)
-    cal = CALIBRATION_REGISTRY.get(arch)
-    return {
-        "status": "reloaded" if ok else "no_calibration",
-        "architecture": arch,
-        "calibrated": cal is not None,
-        "temperature": round(cal.temperature, 4) if cal else None,
-    }
+@app.post("/api/model/calibrate", tags=["Models"], summary="Reload calibration",
+          description="Reads the temperature files again, for one model or for all. Admin keys only.",
+          response_model=schemas.CalibrationReloaded)
+def reload_calibration(body: schemas.CalibrationRequest, auth: AuthContext = Depends(require_admin)):
+    chosen = list(SUPPORTED_ARCHITECTURES) if body.architecture == "all" else [body.architecture]
+    for arch in chosen:
+        _load_calibration(arch)
+    return {"status": "reloaded", "architectures": {arch: {
+        "calibrated": CALIBRATION_REGISTRY[arch] is not None,
+        "temperature": round(CALIBRATION_REGISTRY[arch].temperature, 4) if CALIBRATION_REGISTRY[arch] else None,
+    } for arch in chosen}}
 
 
-@app.post("/api/compare", tags=["Examine"])
+@app.post("/api/compare", tags=["Examine"],
+          summary='Compare all models on a photo',
+          description='Examines one photo with every model and shows the scores side by side.',
+          response_model=schemas.Comparison)
 async def compare_models(
     file: UploadFile = File(...),
-    face_detect: bool = Query(default=True),
-    max_faces: int    = Query(default=3),
+    face_detect: bool = Query(default=True, description="Find and align faces first."),
+    max_faces: int    = Query(default=3, ge=1, le=50, description="The most faces to score, largest first."),
     auth: AuthContext = Depends(require_auth),
 ):
-    """Examine one photo with every loaded model and show the scores side by side."""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(415, f"Unsupported type: {file.content_type}")
 
@@ -1246,10 +1130,11 @@ async def compare_models(
     # Detect once — share crops across all models
     detections, crops = find_faces(pil_image, max_faces, face_detect)
 
+    _load_every_model()
     results = {}
     for arch, entry in MODEL_REGISTRY.items():
         if not entry["loaded"]:
-            results[arch] = {"error": "not loaded"}
+            results[arch] = {"error": entry["error"] or "not loaded"}
             continue
 
         net = entry["model"]
@@ -1291,7 +1176,7 @@ async def compare_models(
         for arch, r in results.items()
         if "probabilities" in r and "fake" in r.get("probabilities", {})
     }
-    ensemble_result = {}
+    ensemble_result = None
     if member_probs_compare:
         ensemble_result = ENSEMBLE.score(member_probs_compare)
 
@@ -1315,19 +1200,18 @@ AUDIO_MIME_TYPES = {
     ".aac", ".wma", ".opus",
 }
 
-@app.post("/api/predict/audio", tags=["Examine"])
+@app.post("/api/predict/audio", tags=["Examine"],
+          summary='Examine a voice recording',
+          description='Needs your own checkpoint: this project has no trained audio model, so the endpoint answers 503 until you install one.',
+          response_model=schemas.AudioAnswer)
 async def predict_audio(
     file: UploadFile = File(...),
-    aggregate: str   = Query(
+    aggregate: Literal["mean", "majority", "max_spoof"] = Query(
         default="mean",
-        description="Segment aggregation: mean | majority | max_spoof",
+        description="How the segments are combined.",
     ),
     auth: AuthContext = Depends(require_auth),
 ):
-    """
-    Analyse an audio-only file for voice synthesis / voice conversion deepfakes.
-    Accepts: MP3, WAV, FLAC, M4A, OGG, AAC, WMA, OPUS.
-    """
     if not AUDIO_PIPELINE.loaded:
         print("[audio] Lazily loading audio pipeline on request...", flush=True)
         AUDIO_PIPELINE.load()
@@ -1335,7 +1219,7 @@ async def predict_audio(
         raise HTTPException(
             status_code=503,
             detail=errors.problem("audio_unavailable", "Audio analysis is not available: this project has no trained audio model yet.",
-                                  "Nothing you can change in the request will help."),
+                                  "Install your own AASIST checkpoint on the server as checkpoints/aasist/best.pth."),
         )
 
     ext = Path(file.filename or "upload.wav").suffix.lower()
@@ -1373,33 +1257,24 @@ async def predict_audio(
 
 # ── Async Explainability Endpoints ────────────────────────────────────────────
 
-@app.post("/api/explain", tags=["Explain"])
+@app.post("/api/explain", tags=["Explain"],
+          summary='Ask for an explanation',
+          description='Starts a slow explanation, LIME or SHAP, of the largest face. It returns a job id at once. Needs a pro or admin key.',
+          response_model=schemas.ExplainAccepted)
 async def submit_explain_job(
     file:           UploadFile = File(...),
-    model:          str        = Query(default=DEFAULT_MODEL),
-    method:         str        = Query(default="lime",
-                                       description="lime | shap"),
-    # LIME params
-    lime_samples:   int        = Query(default=1000),
-    lime_segments:  int        = Query(default=75),
-    lime_top_k:     int        = Query(default=10),
-    lime_pos_only:  bool       = Query(default=False),
-    # SHAP params
-    shap_n_bg:      int        = Query(default=50),
-    shap_n_evals:   int        = Query(default=50),
+    model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model to explain."),
+    method: Literal["lime", "shap"] = Query(default="lime", description="lime hides parts of the face and watches the score. shap estimates what every part adds to it."),
+    lime_samples: int = Query(default=1000, ge=50, le=5000, description="Only for lime: how many variations to score."),
+    lime_segments: int = Query(default=75, ge=5, le=300, description="Only for lime: into how many parts the face is cut."),
+    lime_top_k: int = Query(default=10, ge=1, le=100, description="Only for lime: how many parts to highlight."),
+    lime_pos_only: bool = Query(default=False, description="Only for lime: show only parts that speak for fake."),
+    shap_n_bg: int = Query(default=50, ge=1, le=200, description="Only for shap: how many background pictures to compare with."),
+    shap_n_evals: int = Query(default=50, ge=10, le=1000, description="Only for shap: how many variations to score."),
     auth: AuthContext = Depends(require_feature("can_use_explain")),
 ):
-    """
-    Submit an async LIME or SHAP explanation job.
-    Returns immediately with a job_id. Poll GET /api/explain/{job_id} for result.
-    """
-    from deepfake_recognition.utils.explainability.router import SLOW_METHODS, get_explanation
-    method = method.lower()
-    if method not in SLOW_METHODS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"'{method}' is a fast method — use GET /api/predict/image?explain_method={method} instead.",
-        )
+    from deepfake_recognition.utils.explainability.router import get_explanation
+    _refuse_too_many_jobs(auth)
 
     arch  = model.lower()
     _ensure_model_loaded(arch)
@@ -1447,7 +1322,10 @@ async def submit_explain_job(
         )
         return {"explainability": b64, "explainability_meta": meta}
 
-    job_id = EXPLAIN_CACHE.submit(_job)
+    def _notify(job_id: str, job: dict) -> None:
+        _webhooks.emit(events.job_event(job_id, "explanation", job["status"], auth.key_id, error=job["error"]))
+
+    job_id = EXPLAIN_CACHE.submit(_job, owner=auth.key_id, on_finish=_notify)
 
     return {
         "job_id":    job_id,
@@ -1455,6 +1333,7 @@ async def submit_explain_job(
         "method":    method,
         "model":     arch,
         "poll_url":  f"/api/explain/{job_id}",
+        "cancel_url": f"/api/explain/{job_id}/cancel",
         "estimated_seconds": 8 if method == "lime" else 18,
         "_auth": {
             "key_id": auth.key_id,
@@ -1463,22 +1342,35 @@ async def submit_explain_job(
     }
 
 
-@app.get("/api/explain/{job_id}", tags=["Explain"])
-async def poll_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
-    """Poll the status of an async LIME or SHAP explanation job."""
-    entry = EXPLAIN_CACHE.get(job_id)
-    if entry is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Job '{job_id}' not found or expired (TTL: 300s).",
-        )
-    return entry
+def _own_explanation(job_id: str, auth: AuthContext) -> dict:
+    job = EXPLAIN_CACHE.get(job_id)
+    if job is None or (job.pop("owner") != auth.key_id and not auth.tier.can_manage_keys):
+        raise HTTPException(404, JOB_NOT_FOUND)
+    return job
 
 
+@app.get("/api/explain/{job_id}", tags=["Explain"], summary="Get an explanation",
+         description="Status and result of an explanation that your key asked for. Results are kept for 5 minutes.",
+         response_model=schemas.ExplainJob)
+def poll_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
+    return _own_explanation(job_id, auth)
 
-@app.post("/api/ensemble/reload", tags=["Models"])
+
+@app.post("/api/explain/{job_id}/cancel", tags=["Explain"], summary="Cancel an explanation",
+          description="Cancels an explanation that is waiting or running. The result of a running one is thrown away.",
+          response_model=schemas.Cancelled)
+def cancel_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
+    _own_explanation(job_id, auth)
+    if EXPLAIN_CACHE.cancel(job_id):
+        return {"job_id": job_id, "status": "cancelled"}
+    return {"job_id": job_id, "status": _own_explanation(job_id, auth)["status"], "message": "The job had already ended."}
+
+
+@app.post("/api/ensemble/reload", tags=["Models"],
+          summary='Reload the ensemble weights',
+          description='Reads checkpoints/ensemble/weights.json again. The file only exists if you fitted an ensemble yourself. Admin keys only.',
+          response_model=schemas.EnsembleReloaded)
 async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
-    """Reload ensemble weights from checkpoints/ensemble/weights.json."""
     global ENSEMBLE
     path = "checkpoints/ensemble/weights.json"
     if not Path(path).exists():
@@ -1502,48 +1394,48 @@ async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
 
 # ── System / Health / Config Endpoints ────────────────────────────────────────
 
-@app.get("/api/health", tags=["System"])
-async def health(model: str = Query(default=DEFAULT_MODEL)):
-    """Whether the server, the model and Redis are ready. Needs no key."""
+@app.get("/api/health", tags=["System"],
+          summary='Check the server',
+          description='Whether the server, the model, Redis and webhooks are ready. Needs no key.',
+          response_model=schemas.Health)
+def health(model: schemas.Architecture = Query(default=DEFAULT_MODEL, description="Which model to report on.")):
     arch = model.lower()
     entry = MODEL_REGISTRY.get(arch)
     loaded = entry is not None and entry["loaded"]
 
-    # Redis connectivity check
     try:
-        import redis as _redis_lib
-        from celery_app import sanitize_redis_url as _sanitize
-        _r = _redis_lib.Redis.from_url(
-            _sanitize(os.environ.get("CELERY_BROKER_URL")) or "redis://localhost:6379/0"
-        )
-        _r.ping()
-        redis_connected = True
-        video_queue_len = _r.llen("video")
-    except Exception:
-        redis_connected = False
-        video_queue_len = -1
+        client = redis.Redis.from_url(broker_url(), socket_connect_timeout=2, socket_timeout=2)
+        redis_connected, video_queue_len = True, client.llen("video")
+    except redis.RedisError:
+        redis_connected, video_queue_len = False, -1
+    try:
+        _webhook_store.cipher()
+        webhooks_enabled = True
+    except _webhook_store.NotConfigured:
+        webhooks_enabled = False
 
     return {
         "status": "ok",
         "model_loaded": loaded,
         "audio_model_loaded": AUDIO_PIPELINE.loaded,
-        "audio_checkpoint":   AUDIO_PIPELINE.checkpoint_path,
         "explain_queue_pending": EXPLAIN_CACHE.pending_count(),
         "ensemble_strategy":  ENSEMBLE.strategy,
-        "ensemble_fitted":    ENSEMBLE.is_fitted,
+        "webhooks_enabled":   webhooks_enabled,
         "ensemble_members":   list(ENSEMBLE.active_weights.keys())
                               if ENSEMBLE.strategy == "weighted_average" else [],
         "redis_connected":    redis_connected,
         "video_queue_depth":  video_queue_len,
         "auth_enabled":       True,
-        "version": "0.1.0",
+        "version": VERSION,
         "uptime_seconds": int(time.time() - app.state.start_time),
     }
 
 
-@app.get("/api/metrics", tags=["System"])
+@app.get("/api/metrics", tags=["System"],
+          summary='Get request counters',
+          description='Number of requests and errors, and the average response time, since the counters were created.',
+          response_model=schemas.Metrics)
 async def metrics(auth: AuthContext = Depends(require_auth)):
-    """Number of requests and errors, and the average response time, since the counters were created."""
     m = get_all()
     n = int(m.get("total_requests", 0))
     errors = int(m.get("error_requests", 0))
@@ -1552,53 +1444,50 @@ async def metrics(auth: AuthContext = Depends(require_auth)):
             "avg_latency_ms": round(latency / max(n, 1), 1)}
 
 
-@app.get("/api/config", tags=["System"])
+@app.get("/api/config", tags=["System"],
+          summary='Get public settings',
+          description='Settings that a web page needs to call this server. Needs no key.',
+          response_model=schemas.Config)
 async def config():
-    """Settings that a web page needs to call this server. Needs no key."""
     return {
         "api_base_url": os.getenv("PUBLIC_API_BASE_URL", ""),
-        "version": "0.1.0",
+        "version": VERSION,
     }
 
 # ── Key management ─────────────────────────────────────────────────────────
 
-@app.post("/api/keys", tags=["Keys"])
+@app.post("/api/keys", tags=["Keys"],
+          summary='Create a key',
+          description='Makes a new API key. The answer is the only time the key is shown. Admin keys only.',
+          response_model=schemas.NewKey)
 async def create_api_key(
-    body: dict,
+    body: schemas.KeyRequest,
     auth: AuthContext = Depends(require_admin),
 ):
-    """Create a new API key. Admin only."""
-    name  = body.get("name", "").strip()
-    tier  = body.get("tier", "free")
-    notes = body.get("notes", "")
-
-    if not name:
-        raise HTTPException(status_code=400, detail="'name' is required")
-    if tier not in TIERS:
-        raise HTTPException(status_code=400,
-                            detail=f"Invalid tier '{tier}'. Valid: {list(TIERS)}")
-
-    result = await create_key(name=name, tier=tier,
-                               created_by=auth.key_id, notes=notes)
-    return result   # includes raw_key — shown once
+    result = await create_key(name=body.name.strip() or "unnamed", tier=body.tier, created_by=auth.key_id, notes=body.notes)
+    return result
 
 
-@app.get("/api/keys", tags=["Keys"])
+@app.get("/api/keys", tags=["Keys"],
+          summary='List keys',
+          description='All keys without their secret part. Admin keys only.',
+          response_model=schemas.KeyList)
 async def list_api_keys(
-    include_inactive: bool = Query(default=False),
+    include_inactive: bool = Query(default=False, description="Also list revoked keys."),
     auth: AuthContext = Depends(require_admin),
 ):
-    """List all API keys (hashes redacted). Admin only."""
     keys = await list_keys(include_inactive=include_inactive)
     return {"keys": keys, "total": len(keys)}
 
 
-@app.delete("/api/keys/{key_id}", tags=["Keys"])
+@app.delete("/api/keys/{key_id}", tags=["Keys"],
+          summary='Revoke a key',
+          description='The key stops working at once. You cannot revoke the key you are using. Admin keys only.',
+          response_model=schemas.KeyRevoked)
 async def revoke_api_key(
     key_id: str,
     auth:   AuthContext = Depends(require_admin),
 ):
-    """Revoke an API key. Admin only."""
     if key_id == auth.key_id:
         raise HTTPException(
             status_code=400,
@@ -1610,12 +1499,14 @@ async def revoke_api_key(
     return {"key_id": key_id, "status": "revoked"}
 
 
-@app.get("/api/keys/me/usage", tags=["Keys"])
+@app.get("/api/keys/me/usage", tags=["Keys"],
+          summary='Get your usage',
+          description='Requests per day and endpoint for the calling key.',
+          response_model=schemas.MyUsage)
 async def get_my_usage(
-    days: int = Query(default=30, le=90),
+    days: int = Query(default=30, ge=1, le=90, description="How many days back."),
     auth: AuthContext = Depends(require_auth),
 ):
-    """Get your own usage stats."""
     usage = await get_usage(auth.key_id, days=days)
     return {
         "key_id": auth.key_id,
@@ -1626,29 +1517,20 @@ async def get_my_usage(
     }
 
 
-@app.get("/api/keys/{key_id}/usage", tags=["Keys"])
+@app.get("/api/keys/{key_id}/usage", tags=["Keys"],
+          summary="Get a key's usage",
+          description='Requests per day and endpoint for any key. Admin keys only.',
+          response_model=schemas.KeyUsage)
 async def get_key_usage(
     key_id: str,
-    days:   int = Query(default=30, le=90),
+    days:   int = Query(default=30, ge=1, le=90, description="How many days back."),
     auth:   AuthContext = Depends(require_admin),
 ):
-    """Get per-endpoint usage stats for a key. Admin only."""
     usage = await get_usage(key_id, days=days)
     return {"key_id": key_id, "days": days, "usage": usage}
 
 
-# ── Static / Frontend Serving ──────────────────────────────────────────────────
-
-
-@app.get("/", response_class=FileResponse)
-@app.get("/index.html", response_class=FileResponse)
-def serve_frontend():
-    if Path("index.html").exists():
-        return FileResponse("index.html")
-    raise HTTPException(status_code=404, detail="index.html not found. Check deployment.")
-
-
-@app.get("/webhooks", response_class=FileResponse)
-@app.get("/webhooks.html", response_class=FileResponse)
-async def docs():
-    return FileResponse("webhooks.html")
+@app.get("/", tags=["System"], summary="Links", description="Where to find the documentation. Needs no key.", response_model=schemas.Links)
+def root():
+    return {"name": "DeepTrace API", "version": VERSION, "documentation": "https://obstinix.github.io/deeptrace/docs/",
+            "reference": "/docs", "openapi": "/openapi.json", "health": "/api/health"}
