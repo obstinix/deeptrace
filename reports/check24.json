@@ -1,0 +1,1031 @@
+{
+ "about": "24 new pictures, chosen before any model had seen them. A small check, not a benchmark.",
+ "chosen": "2027-01-01, before any model had seen them",
+ "website": "https://obstinix.github.io/deeptrace/",
+ "website_model_sha256": "c3d60280e4d2dfaeb752de3c2d8fe63776d76047cdb09dbca72773711ff887f3",
+ "largest_difference_between_website_and_api": 0.0108,
+ "totals": {
+  "efficientnet_b0": {
+   "real": 0,
+   "stylegan": 4,
+   "diffusion": 0
+  },
+  "efficientnet_b3": {
+   "real": 0,
+   "stylegan": 4,
+   "diffusion": 0
+  },
+  "vit_b16": {
+   "real": 0,
+   "stylegan": 5,
+   "diffusion": 0
+  }
+ },
+ "novelty": {
+  "images_compared": 260000,
+  "by_set": {
+   "140k": 140000,
+   "dff-inpainting": 30000,
+   "dff-insight": 30000,
+   "dff-text2img": 30000,
+   "dff-wiki": 30000
+  },
+  "exact_copies": 0,
+  "method": "SHA-256 of the file, 64-bit DCT hash of the picture and of the face region, and FaceNet (VGGFace2) similarity of the face, also mirrored",
+  "closest_hash_distance": 4,
+  "closest_face_similarity": 0.8117,
+  "looked_at": "The closest match by hash and by face was looked at for every picture. None showed the same picture."
+ },
+ "pictures": [
+  {
+   "file": "real-01.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-ZG1SST226T",
+   "photographer": "Matt Moloney",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "9d14a51a58c1ef3467835cc6c9709ce68b79ebb13eff11e61edacbc0965d9dba",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0009,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0009,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/AF7Y19QZZM.jpg",
+    "face_similarity": 0.6701,
+    "face_image": "140k/9ZYBWW0231.jpg"
+   }
+  },
+  {
+   "file": "real-02.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-I5FGYWDOH2",
+   "photographer": "Candace McDaniel",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "579f9caa06d934f8ffb8dce9d44123e5f30f92fd54bbda27d0f379b1575000bf",
+   "size": [
+    960,
+    1440
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0118,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0125,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0006,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/8WIFEQSBZR.jpg",
+    "face_similarity": 0.6374,
+    "face_image": "140k/30825.jpg"
+   }
+  },
+  {
+   "file": "real-03.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-FL7B8THF3Q",
+   "photographer": "Matt Moloney",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "ace294677af3f1bada80fe8b3858b735761c4d3cb59257953228b23a14e0b7e3",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0006,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0006,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0007,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/PO3PR152PO.jpg",
+    "face_similarity": 0.6783,
+    "face_image": "140k/34357.jpg"
+   }
+  },
+  {
+   "file": "real-04.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-KSXH58AKBR",
+   "photographer": "Candace McDaniel",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "5f28994bc9304fa5fbe05de560d02020cc92cfc1e38aa25982ea2190d9e2e564",
+   "size": [
+    960,
+    674
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0116,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0117,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/30686.jpg",
+    "face_similarity": 0.6543,
+    "face_image": "140k/9V6WEOPBF2.jpg"
+   }
+  },
+  {
+   "file": "real-05.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-OLT5TSPKH5",
+   "photographer": "Joseph L. Etchingham",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "ca64351cec7e30e319d1f500328f5e1bdbb8bf73ad9337fc6955f837a20112e3",
+   "size": [
+    960,
+    1440
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0026,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0025,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0002,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "dff-inpainting/inpainting/56/33897056_1989-08-20_2012.jpg",
+    "face_similarity": 0.6514,
+    "face_image": "140k/10733.jpg"
+   }
+  },
+  {
+   "file": "real-06.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/woman-portrait-E0WBOPWDCM",
+   "photographer": "Candace McDaniel",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "ac9b3b41fa621b579c57248a240187b84267f75b99c2c58d67116467981b7c9e",
+   "size": [
+    960,
+    887
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0003,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/08M5MNL74W.jpg",
+    "face_similarity": 0.6933,
+    "face_image": "140k/S9THW309IM.jpg"
+   }
+  },
+  {
+   "file": "real-07.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/man-portrait-ZTNVVRFBWS",
+   "photographer": "Matt Moloney",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "ba79b7f6d52d2ddb3ee2760b904ee5aa134fd9740f5bf19167c19591bfc0f20d",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0034,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0034,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0017,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/53667.jpg",
+    "face_similarity": 0.6919,
+    "face_image": "140k/ABXX8GIS05.jpg"
+   }
+  },
+  {
+   "file": "real-08.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/male-doctor-KN1OCKC4Y2",
+   "photographer": "Direct Media",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "b79c9d608c42149c4570fafa8b9d6e09785f128ec6d4e6ba47a21e39da871c08",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0201,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0204,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0005,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "dff-inpainting/inpainting/20/361020_1971-05-14_2014.jpg",
+    "face_similarity": 0.6067,
+    "face_image": "dff-wiki/wiki/69/37063869_1991-04-12_2011.jpg"
+   }
+  },
+  {
+   "file": "real-09.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/male-doctor-XTPQ1UMFH1",
+   "photographer": "Direct Media",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "7229f200b503c72dd8ea807d105ce0e6e9d7ddd1823a7bd5e62065fdd736327f",
+   "size": [
+    960,
+    1440
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0014,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0014,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0005,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/25221.jpg",
+    "face_similarity": 0.8117,
+    "face_image": "140k/5FBR0C8GHZ.jpg"
+   }
+  },
+  {
+   "file": "real-10.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/smiling-man-3LMPSCJQGQ",
+   "photographer": "Matt Moloney",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "56e72bce463512d80793c3a316429ca217c4d343e11d329f115d61354a47979b",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0021,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0021,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/16464.jpg",
+    "face_similarity": 0.6885,
+    "face_image": "140k/FMJT6KS4LK.jpg"
+   }
+  },
+  {
+   "file": "real-11.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/black-portrait-T8VNJRQH7F",
+   "photographer": "Kristin Hardwick",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "c01d28e8688a808174f09f2d9c2c378af509ea00e35f8afda8f72c8f24ed4aba",
+   "size": [
+    960,
+    640
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0016,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0016,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0006,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/WD64XE8CGV.jpg",
+    "face_similarity": 0.704,
+    "face_image": "dff-wiki/wiki/84/4782784_1982-11-10_2014.jpg"
+   }
+  },
+  {
+   "file": "real-12.jpg",
+   "kind": "real",
+   "source": "https://stocksnap.io/photo/cowboy-man-09YLYTDCOY",
+   "photographer": "Leroy Skalstad",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "sha256": "7bdd6673975d2437c2693db412eb38b17bcf59eb12f9a7eef16b104efa8bee0c",
+   "size": [
+    960,
+    1200
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0016,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0016,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/03877.jpg",
+    "face_similarity": 0.6593,
+    "face_image": "dff-text2img/text2img/73/2175773_1979-09-23_2013.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70002.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70002,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "29effce43d73efb6c01765549a8afc9e13acc7ca97c3d34285665889c7d028a3",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0404,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0408,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.2711,
+     "outcome": "inconclusive"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.9997,
+     "outcome": "likely_fake"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 8,
+    "hash_image": "140k/03MQCT6SCX.jpg",
+    "face_similarity": 0.7936,
+    "face_image": "140k/L35KR7Z1GW.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70003.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70003,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "39ba4d7b20d0d30ec4d5bf42cf9ccdf992690e2e91df96e638dcc62d5540a60a",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0069,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0071,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.7161,
+     "outcome": "likely_fake"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.9997,
+     "outcome": "likely_fake"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/HTKC64WWSG.jpg",
+    "face_similarity": 0.6905,
+    "face_image": "140k/PN3F2O79PP.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70004.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70004,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "95e553e20dcb7bfa45073aad15d1d58232bfb258d553e4f057e35ba0df355ef1",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.9986,
+    "outcome": "likely_fake"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.9986,
+     "outcome": "likely_fake"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.984,
+     "outcome": "likely_fake"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.9997,
+     "outcome": "likely_fake"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 10,
+    "hash_image": "140k/46862.jpg",
+    "face_similarity": 0.7735,
+    "face_image": "140k/23350.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70005.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70005,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "34545101194a7d78457e9965fddac3ea982db4458afcdf39bec419dfed577541",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.9969,
+    "outcome": "likely_fake"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.9969,
+     "outcome": "likely_fake"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.9992,
+     "outcome": "likely_fake"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0007,
+     "outcome": "inconclusive"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 6,
+    "hash_image": "140k/4OFJLSG5P9.jpg",
+    "face_similarity": 0.7584,
+    "face_image": "140k/838OIJ1MX2.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70006.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70006,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "36b7954a176cbe08732082389777e08678640c28b5e8737305b64642b541ea0c",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.9995,
+    "outcome": "likely_fake"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.9995,
+     "outcome": "likely_fake"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.9995,
+     "outcome": "likely_fake"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.9993,
+     "outcome": "likely_fake"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 4,
+    "hash_image": "140k/26504.jpg",
+    "face_similarity": 0.7431,
+    "face_image": "140k/OWVCDJU9IR.jpg"
+   }
+  },
+  {
+   "file": "stylegan-70007.png",
+   "kind": "stylegan",
+   "source": "https://github.com/open-mmlab/mmgeneration/tree/master/configs/styleganv1",
+   "generator": "StyleGAN (2019 design) trained on FFHQ by OpenMMLab, 1024 px",
+   "seed": 70007,
+   "truncation": 0.7,
+   "licence": "Weights Apache-2.0; trained on FFHQ, CC BY-NC-SA 4.0",
+   "sha256": "5ac4c143aa0f880cb5ed5ef06d908c735801e682805bff323a033a9d59f66351",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.9121,
+    "outcome": "likely_fake"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.9229,
+     "outcome": "likely_fake"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.1076,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.9997,
+     "outcome": "likely_fake"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 8,
+    "hash_image": "140k/P7GWWZ5DER.jpg",
+    "face_similarity": 0.7101,
+    "face_image": "140k/5J40VL72VM.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80001.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80001,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "1bbeea8c9697b15a97af35ff1a0e073659d05e52e898df56339050bfda3db5e1",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.001,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.001,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0005,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/27877.jpg",
+    "face_similarity": 0.6362,
+    "face_image": "140k/B1QGSJ62S2.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80002.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80002,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "452a22d0f11f9d95e5b60eb0394cf53645e0ef30dd79a00a8c352d5d7eb432d7",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0024,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0023,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0002,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/07220.jpg",
+    "face_similarity": 0.7383,
+    "face_image": "140k/MN4AH8ST55.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80003.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80003,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "9e914e0ac8edd4f82115572232f36311c01f0fd3fd7c322fe614ae08ec3cb888",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0015,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0015,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "dff-inpainting/inpainting/96/38672896_1968-05-16_2000.jpg",
+    "face_similarity": 0.6862,
+    "face_image": "dff-inpainting/inpainting/35/4331135_1923-12-11_2007.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80004.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80004,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "8f66ac57616589df87a4a19c7ebe302ee360e98653755716233168ca71a8ddf3",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0011,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0011,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "140k/67752.jpg",
+    "face_similarity": 0.6547,
+    "face_image": "140k/57296.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80005.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80005,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "2cf25d83eab780516171873264d7443b6b806d1c9d6e5b764923440a07c4d35d",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0014,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0014,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0004,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 14,
+    "hash_image": "140k/04395.jpg",
+    "face_similarity": 0.6919,
+    "face_image": "140k/I6ZHE1H2O9.jpg"
+   }
+  },
+  {
+   "file": "diffusion-80006.png",
+   "kind": "diffusion",
+   "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "generator": "Stable Diffusion XL base 1.0",
+   "seed": 80006,
+   "licence": "CreativeML Open RAIL++-M",
+   "sha256": "57ec722646f5cf4ab292f0d150dadb7b313bb0a56a56cb82e783e3dd95515127",
+   "size": [
+    1024,
+    1024
+   ],
+   "website": {
+    "faces": 1,
+    "p_fake": 0.0025,
+    "outcome": "likely_real"
+   },
+   "api": {
+    "efficientnet_b0": {
+     "faces": 1,
+     "p_fake": 0.0025,
+     "outcome": "likely_real"
+    },
+    "efficientnet_b3": {
+     "faces": 1,
+     "p_fake": 0.0005,
+     "outcome": "likely_real"
+    },
+    "vit_b16": {
+     "faces": 1,
+     "p_fake": 0.0003,
+     "outcome": "likely_real"
+    }
+   },
+   "nearest_in_datasets": {
+    "hash_distance": 12,
+    "hash_image": "dff-wiki/wiki/68/2968668_1952-11-02_1976.jpg",
+    "face_similarity": 0.6338,
+    "face_image": "140k/47290.jpg"
+   }
+  }
+ ]
+}
