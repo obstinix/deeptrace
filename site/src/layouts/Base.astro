@@ -4,7 +4,7 @@ import "../styles/global.css";
 interface Props { title: string; description: string }
 const { title, description } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const pages = [["", "Examine"], ["break-it/", "Break it"], ["results/", "Results"], ["how-it-works/", "How it works"]];
+const pages = [["", "Examine"], ["break-it/", "Break it"], ["results/", "Results"], ["how-it-works/", "How it works"], ["docs/", "Docs"]];
 const here = Astro.url.pathname.replace(base, "").replace(/\/?$/, "/").replace(/^\/$/, "");
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -39,7 +39,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         <span>DeepTrace</span>
       </a>
       <nav aria-label="Pages">
-        {pages.map(([path, name]) => <a href={base + path} aria-current={here === path ? "page" : undefined}>{name}</a>)}
+        {pages.map(([path, name]) => <a href={base + path} aria-current={here === path || (path === "docs/" && here.startsWith(path)) ? "page" : undefined}>{name}</a>)}
         <a href="https://github.com/obstinix/deeptrace">Source code</a>
       </nav>
     </header>

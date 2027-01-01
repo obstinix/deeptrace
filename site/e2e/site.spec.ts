@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const fixtures = join(import.meta.dirname, "..", "..", "tests", "fixtures");
-const pages = ["./", "break-it/", "results/", "how-it-works/", "404.html"];
+const pages = ["./", "break-it/", "results/", "how-it-works/", "docs/", "docs/api/", "404.html"];
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every page fits and is accessible, ${colorScheme}`, async ({ browser, baseURL }) => {

@@ -1,0 +1,96 @@
+---
+import Base from "../../layouts/Base.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+<Base title="Run your own: DeepTrace" description="How to run DeepTrace on your own computer or server, and how to use its API.">
+  <article>
+    <h1>Run your own</h1>
+    <p class="lead">You do not need any of this to check a photo: <a href={base}>the website</a> does that in your browser. Run a server if you want to check many files, use the larger models or call DeepTrace from your own program.</p>
+
+    <h2>Start the server</h2>
+    <p>You need Python 3.11, Git and <a href="https://git-lfs.com">Git LFS</a>, which holds the model files. Redis is only needed for long videos.</p>
+    <h3>Linux and macOS</h3>
+    <pre tabindex="0"><code>{`git lfs install
+git clone https://github.com/obstinix/deeptrace.git
+cd deeptrace
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-deploy.txt
+export PYTHONPATH=src:.
+python scripts/create_admin_key.py --name "my key"
+uvicorn api.main:app --port 8000`}</code></pre>
+    <h3>Windows PowerShell</h3>
+    <pre tabindex="0"><code>{`git lfs install
+git clone https://github.com/obstinix/deeptrace.git
+cd deeptrace
+py -3.11 -m venv .venv
+.venv\\Scripts\\Activate.ps1
+pip install -r requirements-deploy.txt
+$env:PYTHONPATH = "src;."
+python scripts/create_admin_key.py --name "my key"
+uvicorn api.main:app --port 8000`}</code></pre>
+    <p>The key is shown once. Only a hash of it is stored, so save it now.</p>
+
+    <h2>Check a photo</h2>
+    <pre tabindex="0"><code>{`curl -X POST "http://localhost:8000/api/predict/image" \\
+  -H "X-API-Key: $DEEPTRACE_KEY" \\
+  -F "file=@photo.jpg"`}</code></pre>
+    <p>The same in Python:</p>
+    <pre tabindex="0"><code>{`import os, requests
+
+with open("photo.jpg", "rb") as photo:
+    answer = requests.post(
+        "http://localhost:8000/api/predict/image",
+        headers={"X-API-Key": os.environ["DEEPTRACE_KEY"]},
+        files={"file": ("photo.jpg", photo, "image/jpeg")},
+    )
+answer.raise_for_status()
+for face in answer.json()["face_results"]:
+    print(face["face_idx"], face["outcome"], face["p_fake"])`}</code></pre>
+
+    <h2>Read the answer</h2>
+    <dl>
+      <dt><code>outcome</code></dt><dd><code>likely_real</code>, <code>inconclusive</code> or <code>likely_fake</code>. For several faces, the most suspicious one decides.</dd>
+      <dt><code>p_fake</code></dt><dd>The score from 0 to 1. It is calibrated on pictures like the training data, so do not read it as a probability for other kinds of fakes.</dd>
+      <dt><code>face_results</code></dt><dd>One entry per face, with its box, score, outcome and heatmap.</dd>
+      <dt><code>model</code></dt><dd>Which model answered, the SHA-256 of its file and the two thresholds. Keep these if you store results.</dd>
+    </dl>
+    <p>Handle <code>inconclusive</code> as "no answer", not as "probably fine". See <a href={`${base}results/`}>how often the models are wrong</a> before you rely on any of this.</p>
+
+    <h2>When it says no</h2>
+    <dl>
+      <dt>401</dt><dd>The key is missing, wrong or was revoked.</dd>
+      <dt>403</dt><dd>Your key's tier does not include this endpoint.</dd>
+      <dt>413, 415</dt><dd>The file is too large for your tier, or not a supported type.</dd>
+      <dt>422</dt><dd>No face was found. DeepTrace never scores a picture without a face.</dd>
+      <dt>429</dt><dd>Too many requests. The answer says how long to wait.</dd>
+      <dt>503</dt><dd>The model could not be loaded, and the message says why. The usual reason is that Git LFS was not installed: run <code>git lfs pull</code>.</dd>
+    </dl>
+
+    <h2>Long videos</h2>
+    <p>Videos go to a queue, which needs Redis and a worker. Start both next to the server, send the video to <code>/api/predict/video</code> and ask <code>/api/jobs/</code> for the result.</p>
+    <pre tabindex="0"><code>{`docker run -d -p 6379:6379 redis:7-alpine
+celery -A celery_app worker --loglevel=info --concurrency=1 --queues=video,default`}</code></pre>
+    <p>Each sampled frame is checked as a single photo, and the largest face counts. This has not been tested on a collection of videos.</p>
+
+    <h2>Call it from a web page</h2>
+    <p>Browsers only allow this if the server names your site. Set <code>CORS_ORIGINS=https://your-site.example</code> before starting it. Never put a key into a public page: call DeepTrace from your own server.</p>
+
+    <h2>Not built yet</h2>
+    <p>Voice detection has no trained model, so <code>/api/predict/audio</code> answers 503. There are no webhooks and no client packages for Python or Node.js.</p>
+
+    <p class="next"><a href={`${base}docs/api/`}>Every endpoint, with its parameters</a></p>
+  </article>
+</Base>
+<style>
+  article { padding: clamp(1rem, 3vw, 2.5rem) var(--page) 0; max-width: calc(52rem + 2 * var(--page)); }
+  h1 { font-size: clamp(2.5rem, 5.4vw, 4.6rem); letter-spacing: -0.045em; line-height: 0.95; }
+  .lead { font-size: 1.1875rem; margin-top: 1.2rem; }
+  h2 { font-size: 2rem; margin: 3rem 0 0.7rem; } h3 { font-size: 1.125rem; letter-spacing: 0; margin: 1.3rem 0 0.5rem; }
+  p { max-width: 65ch; margin-block: 0.7rem; }
+  code { font-family: var(--edge-print); font-size: 0.84em; letter-spacing: -0.02em; }
+  pre { background: var(--film); color: var(--table); padding: 1.1rem 1.3rem; overflow-x: auto; line-height: 1.65; margin: 0; }
+  dl { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.7rem 1.5rem; margin-block: 1rem; } dt { font-weight: 640; } dd { margin: 0; max-width: 60ch; }
+  .next { margin-top: 3rem; font-size: 1.25rem; font-weight: 640; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 0.1rem; } dd { margin-bottom: 0.8rem; } }
+</style>

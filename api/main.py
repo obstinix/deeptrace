@@ -429,7 +429,7 @@ def _run_batched_inference(
     return results
 
 
-@app.post("/api/predict/image")
+@app.post("/api/predict/image", tags=["Examine"])
 @limiter.limit("30/minute")
 async def predict_image(
     request: Request,
@@ -451,6 +451,12 @@ async def predict_image(
     ),
     auth: AuthContext = Depends(require_auth),
 ):
+    """
+    Examine one photo with one model. Every face is found, aligned and scored on its own.
+
+    "outcome" is likely_real, inconclusive or likely_fake, and the most suspicious face decides it.
+    "p_fake" is the calibrated score from 0 to 1. Answers 422 if there is no face in the photo.
+    """
     from deepfake_recognition.utils.explainability.router import SLOW_METHODS
 
     # Backward compatibility with test_predict_no_model_503
@@ -549,7 +555,7 @@ async def predict_image(
     }
 
 
-@app.post("/api/predict/ensemble")
+@app.post("/api/predict/ensemble", tags=["Examine"])
 async def predict_ensemble(
     file:      UploadFile = File(...),
     strategy:  str        = Query(
@@ -665,7 +671,7 @@ async def predict_ensemble(
     }
 
 
-@app.post("/api/predict/group")
+@app.post("/api/predict/group", tags=["Examine"])
 async def predict_group(
     file: UploadFile = File(...),
 
@@ -787,7 +793,7 @@ async def predict_group(
     return res
 
 
-@app.post("/api/predict/video/sync")
+@app.post("/api/predict/video/sync", tags=["Examine"])
 @limiter.limit("5/minute")
 async def predict_video_sync(
     request: Request,
@@ -939,7 +945,7 @@ async def predict_video_sync(
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv", ".m4v"}
 VIDEO_MAX_SIZE_MB = int(os.environ.get("DEEPTRACE_VIDEO_MAX_MB", "2000"))
 
-@app.post("/api/predict/video")
+@app.post("/api/predict/video", tags=["Examine"])
 async def predict_video_async(
     file:               UploadFile = File(...),
     model:              str        = Query(default=DEFAULT_MODEL),
@@ -1049,7 +1055,7 @@ async def predict_video_async(
     }
 
 
-@app.get("/api/jobs/{job_id}")
+@app.get("/api/jobs/{job_id}", tags=["Video jobs"])
 async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth)):
     """Poll the status and result of an async video analysis job."""
     job = _job_store.get_job(job_id)
@@ -1061,13 +1067,13 @@ async def get_job_status(job_id: str, auth: AuthContext = Depends(require_auth))
     return job
 
 
-@app.get("/api/jobs")
+@app.get("/api/jobs", tags=["Video jobs"])
 async def list_jobs(limit: int = Query(default=20, le=100), auth: AuthContext = Depends(require_auth)):
     """List the most recently submitted jobs."""
     return {"jobs": _job_store.list_jobs(limit=limit)}
 
 
-@app.post("/api/jobs/{job_id}/cancel")
+@app.post("/api/jobs/{job_id}/cancel", tags=["Video jobs"])
 async def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     """
     Cancel a pending or running job.
@@ -1091,7 +1097,7 @@ async def cancel_job(job_id: str, auth: AuthContext = Depends(require_auth)):
 
 # ── Model Registry & Compare Endpoints ───────────────────────────────────────
 
-@app.get("/api/models")
+@app.get("/api/models", tags=["Models"])
 async def list_models(auth: AuthContext = Depends(require_auth)):
     """Return the status of every registered model."""
     from deepfake_recognition.utils.model_factory import supports_gradcam
@@ -1112,8 +1118,9 @@ async def list_models(auth: AuthContext = Depends(require_auth)):
     return result
 
 
-@app.post("/api/model/load")
+@app.post("/api/model/load", tags=["Models"])
 async def load_model(body: dict, auth: AuthContext = Depends(require_admin)):
+    """Load a model into memory. Body: {"architecture": "efficientnet_b0"}."""
     arch = body.get("architecture", "").lower()
     if arch not in SUPPORTED_ARCHITECTURES:
         raise HTTPException(status_code=400, detail=f"Unknown architecture: '{arch}'")
@@ -1127,8 +1134,9 @@ async def load_model(body: dict, auth: AuthContext = Depends(require_admin)):
             "params": MODEL_REGISTRY[arch]["params"]}
 
 
-@app.post("/api/model/reload")
+@app.post("/api/model/reload", tags=["Models"])
 async def reload_model(request: Request, auth: AuthContext = Depends(require_admin)):
+    """Load a model again from disk, for example after training. Body: {"architecture": "efficientnet_b0"}."""
     try:
         body = await request.json()
     except Exception:
@@ -1160,7 +1168,7 @@ async def reload_model(request: Request, auth: AuthContext = Depends(require_adm
     }
 
 
-@app.post("/api/model/calibrate")
+@app.post("/api/model/calibrate", tags=["Models"])
 async def reload_calibration(request: Request, auth: AuthContext = Depends(require_admin)):
     """
     Hot-reload temperature calibration for one or all architectures.
@@ -1202,13 +1210,14 @@ async def reload_calibration(request: Request, auth: AuthContext = Depends(requi
     }
 
 
-@app.post("/api/compare")
+@app.post("/api/compare", tags=["Examine"])
 async def compare_models(
     file: UploadFile = File(...),
     face_detect: bool = Query(default=True),
     max_faces: int    = Query(default=3),
     auth: AuthContext = Depends(require_auth),
 ):
+    """Examine one photo with every loaded model and show the scores side by side."""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(415, f"Unsupported type: {file.content_type}")
 
@@ -1293,7 +1302,7 @@ AUDIO_MIME_TYPES = {
     ".aac", ".wma", ".opus",
 }
 
-@app.post("/api/predict/audio")
+@app.post("/api/predict/audio", tags=["Examine"])
 async def predict_audio(
     file: UploadFile = File(...),
     aggregate: str   = Query(
@@ -1350,7 +1359,7 @@ async def predict_audio(
 
 # ── Async Explainability Endpoints ────────────────────────────────────────────
 
-@app.post("/api/explain")
+@app.post("/api/explain", tags=["Explain"])
 async def submit_explain_job(
     file:           UploadFile = File(...),
     model:          str        = Query(default=DEFAULT_MODEL),
@@ -1440,7 +1449,7 @@ async def submit_explain_job(
     }
 
 
-@app.get("/api/explain/{job_id}")
+@app.get("/api/explain/{job_id}", tags=["Explain"])
 async def poll_explain_job(job_id: str, auth: AuthContext = Depends(require_auth)):
     """Poll the status of an async LIME or SHAP explanation job."""
     entry = EXPLAIN_CACHE.get(job_id)
@@ -1453,7 +1462,7 @@ async def poll_explain_job(job_id: str, auth: AuthContext = Depends(require_auth
 
 
 
-@app.post("/api/ensemble/reload")
+@app.post("/api/ensemble/reload", tags=["Models"])
 async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
     """Reload ensemble weights from checkpoints/ensemble/weights.json."""
     global ENSEMBLE
@@ -1479,8 +1488,9 @@ async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
 
 # ── System / Health / Config Endpoints ────────────────────────────────────────
 
-@app.get("/api/health")
+@app.get("/api/health", tags=["System"])
 async def health(model: str = Query(default=DEFAULT_MODEL)):
+    """Whether the server, the model and Redis are ready. Needs no key."""
     arch = model.lower()
     entry = MODEL_REGISTRY.get(arch)
     loaded = entry is not None and entry["loaded"]
@@ -1517,8 +1527,9 @@ async def health(model: str = Query(default=DEFAULT_MODEL)):
     }
 
 
-@app.get("/api/metrics")
+@app.get("/api/metrics", tags=["System"])
 async def metrics(auth: AuthContext = Depends(require_auth)):
+    """Number of requests and errors, and the average response time, since the counters were created."""
     m = get_all()
     n = int(m.get("total_requests", 0))
     errors = int(m.get("error_requests", 0))
@@ -1527,8 +1538,9 @@ async def metrics(auth: AuthContext = Depends(require_auth)):
             "avg_latency_ms": round(latency / max(n, 1), 1)}
 
 
-@app.get("/api/config")
+@app.get("/api/config", tags=["System"])
 async def config():
+    """Settings that a web page needs to call this server. Needs no key."""
     return {
         "api_base_url": os.getenv("PUBLIC_API_BASE_URL", ""),
         "version": "0.1.0",
@@ -1536,7 +1548,7 @@ async def config():
 
 # ── Key management ─────────────────────────────────────────────────────────
 
-@app.post("/api/keys")
+@app.post("/api/keys", tags=["Keys"])
 async def create_api_key(
     body: dict,
     auth: AuthContext = Depends(require_admin),
@@ -1557,7 +1569,7 @@ async def create_api_key(
     return result   # includes raw_key — shown once
 
 
-@app.get("/api/keys")
+@app.get("/api/keys", tags=["Keys"])
 async def list_api_keys(
     include_inactive: bool = Query(default=False),
     auth: AuthContext = Depends(require_admin),
@@ -1567,7 +1579,7 @@ async def list_api_keys(
     return {"keys": keys, "total": len(keys)}
 
 
-@app.delete("/api/keys/{key_id}")
+@app.delete("/api/keys/{key_id}", tags=["Keys"])
 async def revoke_api_key(
     key_id: str,
     auth:   AuthContext = Depends(require_admin),
@@ -1584,7 +1596,7 @@ async def revoke_api_key(
     return {"key_id": key_id, "status": "revoked"}
 
 
-@app.get("/api/keys/me/usage")
+@app.get("/api/keys/me/usage", tags=["Keys"])
 async def get_my_usage(
     days: int = Query(default=30, le=90),
     auth: AuthContext = Depends(require_auth),
@@ -1600,7 +1612,7 @@ async def get_my_usage(
     }
 
 
-@app.get("/api/keys/{key_id}/usage")
+@app.get("/api/keys/{key_id}/usage", tags=["Keys"])
 async def get_key_usage(
     key_id: str,
     days:   int = Query(default=30, le=90),

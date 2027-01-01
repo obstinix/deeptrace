@@ -1,0 +1,1718 @@
+{
+ "components": {
+  "schemas": {
+   "Body_compare_models_api_compare_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_compare_models_api_compare_post",
+    "type": "object"
+   },
+   "Body_predict_audio_api_predict_audio_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_audio_api_predict_audio_post",
+    "type": "object"
+   },
+   "Body_predict_ensemble_api_predict_ensemble_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_ensemble_api_predict_ensemble_post",
+    "type": "object"
+   },
+   "Body_predict_group_api_predict_group_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_group_api_predict_group_post",
+    "type": "object"
+   },
+   "Body_predict_image_api_predict_image_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_image_api_predict_image_post",
+    "type": "object"
+   },
+   "Body_predict_video_async_api_predict_video_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_video_async_api_predict_video_post",
+    "type": "object"
+   },
+   "Body_predict_video_sync_api_predict_video_sync_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_predict_video_sync_api_predict_video_sync_post",
+    "type": "object"
+   },
+   "Body_submit_explain_job_api_explain_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_submit_explain_job_api_explain_post",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "APIKeyHeader": {
+    "in": "header",
+    "name": "X-API-Key",
+    "type": "apiKey"
+   }
+  }
+ },
+ "info": {
+  "title": "Deepfake Recognition API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/": {
+   "get": {
+    "operationId": "serve_frontend__get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Serve Frontend",
+    "x-access": "public"
+   }
+  },
+  "/api/compare": {
+   "post": {
+    "description": "Examine one photo with every loaded model and show the scores side by side.",
+    "operationId": "compare_models_api_compare_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "face_detect",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Face Detect",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_faces",
+      "required": false,
+      "schema": {
+       "default": 3,
+       "title": "Max Faces",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_compare_models_api_compare_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Compare Models",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/config": {
+   "get": {
+    "description": "Settings that a web page needs to call this server. Needs no key.",
+    "operationId": "config_api_config_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Config",
+    "tags": [
+     "System"
+    ],
+    "x-access": "public"
+   }
+  },
+  "/api/ensemble/reload": {
+   "post": {
+    "description": "Reload ensemble weights from checkpoints/ensemble/weights.json.",
+    "operationId": "reload_ensemble_api_ensemble_reload_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Reload Ensemble",
+    "tags": [
+     "Models"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/explain": {
+   "post": {
+    "description": "Submit an async LIME or SHAP explanation job.\nReturns immediately with a job_id. Poll GET /api/explain/{job_id} for result.",
+    "operationId": "submit_explain_job_api_explain_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "description": "lime | shap",
+      "in": "query",
+      "name": "method",
+      "required": false,
+      "schema": {
+       "default": "lime",
+       "description": "lime | shap",
+       "title": "Method",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lime_samples",
+      "required": false,
+      "schema": {
+       "default": 1000,
+       "title": "Lime Samples",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lime_segments",
+      "required": false,
+      "schema": {
+       "default": 75,
+       "title": "Lime Segments",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lime_top_k",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "title": "Lime Top K",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lime_pos_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Lime Pos Only",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "shap_n_bg",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Shap N Bg",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "shap_n_evals",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Shap N Evals",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_submit_explain_job_api_explain_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Submit Explain Job",
+    "tags": [
+     "Explain"
+    ],
+    "x-access": "pro or admin"
+   }
+  },
+  "/api/explain/{job_id}": {
+   "get": {
+    "description": "Poll the status of an async LIME or SHAP explanation job.",
+    "operationId": "poll_explain_job_api_explain__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Poll Explain Job",
+    "tags": [
+     "Explain"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/health": {
+   "get": {
+    "description": "Whether the server, the model and Redis are ready. Needs no key.",
+    "operationId": "health_api_health_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "System"
+    ],
+    "x-access": "public"
+   }
+  },
+  "/api/jobs": {
+   "get": {
+    "description": "List the most recently submitted jobs.",
+    "operationId": "list_jobs_api_jobs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "List Jobs",
+    "tags": [
+     "Video jobs"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/jobs/{job_id}": {
+   "get": {
+    "description": "Poll the status and result of an async video analysis job.",
+    "operationId": "get_job_status_api_jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Get Job Status",
+    "tags": [
+     "Video jobs"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/jobs/{job_id}/cancel": {
+   "post": {
+    "description": "Cancel a pending or running job.\nRunning jobs receive a SoftTimeLimitExceeded exception and clean up.",
+    "operationId": "cancel_job_api_jobs__job_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Cancel Job",
+    "tags": [
+     "Video jobs"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/keys": {
+   "get": {
+    "description": "List all API keys (hashes redacted). Admin only.",
+    "operationId": "list_api_keys_api_keys_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "include_inactive",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Inactive",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "List Api Keys",
+    "tags": [
+     "Keys"
+    ],
+    "x-access": "admin"
+   },
+   "post": {
+    "description": "Create a new API key. Admin only.",
+    "operationId": "create_api_key_api_keys_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Create Api Key",
+    "tags": [
+     "Keys"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/keys/me/usage": {
+   "get": {
+    "description": "Get your own usage stats.",
+    "operationId": "get_my_usage_api_keys_me_usage_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Get My Usage",
+    "tags": [
+     "Keys"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/keys/{key_id}": {
+   "delete": {
+    "description": "Revoke an API key. Admin only.",
+    "operationId": "revoke_api_key_api_keys__key_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key_id",
+      "required": true,
+      "schema": {
+       "title": "Key Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Revoke Api Key",
+    "tags": [
+     "Keys"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/keys/{key_id}/usage": {
+   "get": {
+    "description": "Get per-endpoint usage stats for a key. Admin only.",
+    "operationId": "get_key_usage_api_keys__key_id__usage_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key_id",
+      "required": true,
+      "schema": {
+       "title": "Key Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Get Key Usage",
+    "tags": [
+     "Keys"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/metrics": {
+   "get": {
+    "description": "Number of requests and errors, and the average response time, since the counters were created.",
+    "operationId": "metrics_api_metrics_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Metrics",
+    "tags": [
+     "System"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/model/calibrate": {
+   "post": {
+    "description": "Hot-reload temperature calibration for one or all architectures.\n\nBody (JSON):\n    {\"architecture\": \"efficientnet_b0\"} \u2014 reload one\n    {} or {\"architecture\": \"all\"}      \u2014 reload all\n\nReturns the updated calibration state.",
+    "operationId": "reload_calibration_api_model_calibrate_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Reload Calibration",
+    "tags": [
+     "Models"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/model/load": {
+   "post": {
+    "description": "Load a model into memory. Body: {\"architecture\": \"efficientnet_b0\"}.",
+    "operationId": "load_model_api_model_load_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Load Model",
+    "tags": [
+     "Models"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/model/reload": {
+   "post": {
+    "description": "Load a model again from disk, for example after training. Body: {\"architecture\": \"efficientnet_b0\"}.",
+    "operationId": "reload_model_api_model_reload_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Reload Model",
+    "tags": [
+     "Models"
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/api/models": {
+   "get": {
+    "description": "Return the status of every registered model.",
+    "operationId": "list_models_api_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "List Models",
+    "tags": [
+     "Models"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/predict/audio": {
+   "post": {
+    "description": "Analyse an audio-only file for voice synthesis / voice conversion deepfakes.\nAccepts: MP3, WAV, FLAC, M4A, OGG, AAC, WMA, OPUS.",
+    "operationId": "predict_audio_api_predict_audio_post",
+    "parameters": [
+     {
+      "description": "Segment aggregation: mean | majority | max_spoof",
+      "in": "query",
+      "name": "aggregate",
+      "required": false,
+      "schema": {
+       "default": "mean",
+       "description": "Segment aggregation: mean | majority | max_spoof",
+       "title": "Aggregate",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_audio_api_predict_audio_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Audio",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/predict/ensemble": {
+   "post": {
+    "description": "Run all loaded models on the image and return a single fused verdict.\nUses calibrated probabilities and either weighted averaging or a\ntrained meta-classifier to combine per-model predictions.",
+    "operationId": "predict_ensemble_api_predict_ensemble_post",
+    "parameters": [
+     {
+      "description": "auto       \u2014 use whatever strategy is in weights.json\nweighted_average \u2014 use fixed per-arch weights\nlearned    \u2014 use fitted logistic regression meta-classifier",
+      "in": "query",
+      "name": "strategy",
+      "required": false,
+      "schema": {
+       "default": "auto",
+       "description": "auto       \u2014 use whatever strategy is in weights.json\nweighted_average \u2014 use fixed per-arch weights\nlearned    \u2014 use fitted logistic regression meta-classifier",
+       "title": "Strategy",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Decision threshold for fake vs real (default 0.5)",
+      "in": "query",
+      "name": "threshold",
+      "required": false,
+      "schema": {
+       "default": 0.5,
+       "description": "Decision threshold for fake vs real (default 0.5)",
+       "title": "Threshold",
+       "type": "number"
+      }
+     },
+     {
+      "description": "Maximum number of faces to analyse.",
+      "in": "query",
+      "name": "max_faces",
+      "required": false,
+      "schema": {
+       "default": 5,
+       "description": "Maximum number of faces to analyse.",
+       "title": "Max Faces",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_ensemble_api_predict_ensemble_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Ensemble",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "pro or admin"
+   }
+  },
+  "/api/predict/group": {
+   "post": {
+    "description": "Analyse a group photo. Detects all faces, runs deepfake inference on each,\nand returns a per-face verdict plus a configurable image-level aggregate.",
+    "operationId": "predict_group_api_predict_group_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Minimum MediaPipe face detection confidence (0-1).",
+      "in": "query",
+      "name": "min_confidence",
+      "required": false,
+      "schema": {
+       "default": 0.5,
+       "description": "Minimum MediaPipe face detection confidence (0-1).",
+       "title": "Min Confidence",
+       "type": "number"
+      }
+     },
+     {
+      "description": "Minimum face area as a fraction of image area. Smaller faces are ignored. Faces under 40 px are always ignored.",
+      "in": "query",
+      "name": "min_face_fraction",
+      "required": false,
+      "schema": {
+       "default": 0.0,
+       "description": "Minimum face area as a fraction of image area. Smaller faces are ignored. Faces under 40 px are always ignored.",
+       "title": "Min Face Fraction",
+       "type": "number"
+      }
+     },
+     {
+      "description": "IoU threshold for NMS duplicate removal.",
+      "in": "query",
+      "name": "iou_threshold",
+      "required": false,
+      "schema": {
+       "default": 0.45,
+       "description": "IoU threshold for NMS duplicate removal.",
+       "title": "Iou Threshold",
+       "type": "number"
+      }
+     },
+     {
+      "description": "Hard cap on faces to analyse per image.",
+      "in": "query",
+      "name": "max_faces",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "description": "Hard cap on faces to analyse per image.",
+       "title": "Max Faces",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Verdict strategy: any_fake | majority | weighted | confident",
+      "in": "query",
+      "name": "strategy",
+      "required": false,
+      "schema": {
+       "default": "any_fake",
+       "description": "Verdict strategy: any_fake | majority | weighted | confident",
+       "title": "Strategy",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Used only by 'confident' strategy: fake_prob threshold.",
+      "in": "query",
+      "name": "confidence_threshold",
+      "required": false,
+      "schema": {
+       "default": 0.7,
+       "description": "Used only by 'confident' strategy: fake_prob threshold.",
+       "title": "Confidence Threshold",
+       "type": "number"
+      }
+     },
+     {
+      "description": "Include base64 face crop images in the response.",
+      "in": "query",
+      "name": "include_crops",
+      "required": false,
+      "schema": {
+       "default": true,
+       "description": "Include base64 face crop images in the response.",
+       "title": "Include Crops",
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "Include Grad-CAM / Attention Rollout maps. Adds significant response size for many faces.",
+      "in": "query",
+      "name": "include_explainability",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Include Grad-CAM / Attention Rollout maps. Adds significant response size for many faces.",
+       "title": "Include Explainability",
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_group_api_predict_group_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Group",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/predict/image": {
+   "post": {
+    "description": "Examine one photo with one model. Every face is found, aligned and scored on its own.\n\n\"outcome\" is likely_real, inconclusive or likely_fake, and the most suspicious face decides it.\n\"p_fake\" is the calibrated score from 0 to 1. Answers 422 if there is no face in the photo.",
+    "operationId": "predict_image_api_predict_image_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Find and align faces first. Set to false only if the image already is an aligned DeepTrace face crop.",
+      "in": "query",
+      "name": "face_detect",
+      "required": false,
+      "schema": {
+       "default": true,
+       "description": "Find and align faces first. Set to false only if the image already is an aligned DeepTrace face crop.",
+       "title": "Face Detect",
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "Maximum number of faces to analyse per image.",
+      "in": "query",
+      "name": "max_faces",
+      "required": false,
+      "schema": {
+       "default": 5,
+       "description": "Maximum number of faces to analyse per image.",
+       "title": "Max Faces",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Explainability method: auto | grad_cam | attention_rollout | lime | shap. lime and shap are slow (3\u201320s) \u2014 use /api/explain for async. auto selects grad_cam for CNNs, attention_rollout for ViT.",
+      "in": "query",
+      "name": "explain_method",
+      "required": false,
+      "schema": {
+       "default": "auto",
+       "description": "Explainability method: auto | grad_cam | attention_rollout | lime | shap. lime and shap are slow (3\u201320s) \u2014 use /api/explain for async. auto selects grad_cam for CNNs, attention_rollout for ViT.",
+       "title": "Explain Method",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_image_api_predict_image_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Image",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/predict/video": {
+   "post": {
+    "description": "Submit a video for async deepfake analysis.\nReturns immediately with a job_id.\nPoll GET /api/jobs/{job_id} to check status and retrieve results.",
+    "operationId": "predict_video_async_api_predict_video_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Sample one frame every N seconds",
+      "in": "query",
+      "name": "sample_every_n_sec",
+      "required": false,
+      "schema": {
+       "default": 5.0,
+       "description": "Sample one frame every N seconds",
+       "title": "Sample Every N Sec",
+       "type": "number"
+      }
+     },
+     {
+      "description": "Hard cap on frames to analyse per video",
+      "in": "query",
+      "name": "max_frames",
+      "required": false,
+      "schema": {
+       "default": 120,
+       "description": "Hard cap on frames to analyse per video",
+       "title": "Max Frames",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Audio/visual fusion: weighted | conflict_flag | visual_only",
+      "in": "query",
+      "name": "fusion_strategy",
+      "required": false,
+      "schema": {
+       "default": "weighted",
+       "description": "Audio/visual fusion: weighted | conflict_flag | visual_only",
+       "title": "Fusion Strategy",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Run all models + ensemble scoring",
+      "in": "query",
+      "name": "run_ensemble",
+      "required": false,
+      "schema": {
+       "default": true,
+       "description": "Run all models + ensemble scoring",
+       "title": "Run Ensemble",
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_video_async_api_predict_video_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Video Async",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/api/predict/video/sync": {
+   "post": {
+    "description": "Synchronous video analysis. Blocks until complete.\nUse only for files < 50 MB or in development.\nFor large files use POST /api/predict/video (async).",
+    "operationId": "predict_video_sync_api_predict_video_sync_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "efficientnet_b0",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sample_frames",
+      "required": false,
+      "schema": {
+       "default": 16,
+       "title": "Sample Frames",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_predict_video_sync_api_predict_video_sync_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "APIKeyHeader": []
+     }
+    ],
+    "summary": "Predict Video Sync",
+    "tags": [
+     "Examine"
+    ],
+    "x-access": "any key"
+   }
+  },
+  "/index.html": {
+   "get": {
+    "operationId": "serve_frontend_index_html_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Serve Frontend",
+    "x-access": "public"
+   }
+  },
+  "/webhooks": {
+   "get": {
+    "operationId": "docs_webhooks_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Docs",
+    "x-access": "public"
+   }
+  },
+  "/webhooks.html": {
+   "get": {
+    "operationId": "docs_webhooks_html_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Docs",
+    "x-access": "public"
+   }
+  }
+ },
+ "x-tiers": {
+  "admin": {
+   "can_manage_keys": true,
+   "can_submit_video": true,
+   "can_use_ensemble": true,
+   "can_use_explain": true,
+   "max_concurrent_jobs": 50,
+   "max_image_mb": 500,
+   "max_video_mb": 10000,
+   "name": "admin",
+   "requests_per_day": 1000000,
+   "requests_per_hour": 100000,
+   "requests_per_minute": 600
+  },
+  "free": {
+   "can_manage_keys": false,
+   "can_submit_video": true,
+   "can_use_ensemble": false,
+   "can_use_explain": false,
+   "max_concurrent_jobs": 1,
+   "max_image_mb": 10,
+   "max_video_mb": 100,
+   "name": "free",
+   "requests_per_day": 500,
+   "requests_per_hour": 100,
+   "requests_per_minute": 10
+  },
+  "pro": {
+   "can_manage_keys": false,
+   "can_submit_video": true,
+   "can_use_ensemble": true,
+   "can_use_explain": true,
+   "max_concurrent_jobs": 5,
+   "max_image_mb": 50,
+   "max_video_mb": 2000,
+   "name": "pro",
+   "requests_per_day": 10000,
+   "requests_per_hour": 1000,
+   "requests_per_minute": 60
+  }
+ }
+}

@@ -1,6 +1,8 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.11.0+cpu
-torchvision==0.26.0+cpu
+torch==2.11.0+cpu ; sys_platform != "darwin"
+torch==2.11.0 ; sys_platform == "darwin"
+torchvision==0.26.0+cpu ; sys_platform != "darwin"
+torchvision==0.26.0 ; sys_platform == "darwin"
 # mediapipe needs the contrib build. Installing opencv-python as well would overwrite it.
 opencv-contrib-python==4.11.0.86
 scikit-learn==1.9.0
@@ -21,6 +23,7 @@ aiosqlite==0.22.1
 bcrypt==5.0.0
 redis==8.0.1
 celery==5.6.3
+flower==2.0.1
 librosa==0.11.0
 shap==0.46.0
 lime==0.2.0.1
