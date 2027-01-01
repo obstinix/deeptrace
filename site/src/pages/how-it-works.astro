@@ -2,15 +2,13 @@
 import manifest from "../../public/models/manifest.json";
 import pipeline from "../data/pipeline.json";
 import Base from "../layouts/Base.astro";
+import { limits, outcome, score } from "../lib/pipeline";
 import { params } from "../lib/preprocess";
 import { percent } from "../lib/reports";
 import { to } from "../lib/site";
 
 const [x1, y1, x2, y2] = pipeline.box;
 const [lx, ly, rx, ry] = pipeline.eyes;
-const score = 1 / (1 + Math.exp((pipeline.logits[0] - pipeline.logits[1]) / manifest.temperature));
-const limits = manifest.thresholds;
-const outcome = score >= limits.fake_above ? "likely fake" : score < limits.real_below ? "no StyleGAN traces" : "inconclusive";
 ---
 <Base title="How it works" description="Follow one picture through DeepTrace, step by step, with the model's real intermediate results.">
   <div class="wrap page">
