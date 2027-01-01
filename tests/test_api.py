@@ -1,11 +1,11 @@
 import sys
 from io import BytesIO
 
+import pytest
 from PIL import Image
 
 sys.path.insert(0, "src")
 
-# Set up dependency overrides for tests so they bypass auth
 from api.auth.middleware import AuthContext, require_auth
 from api.auth.tiers import get_tier
 from api.main import app
@@ -19,7 +19,11 @@ async def override_require_auth():
         rate_limit_state={}
     )
 
-app.dependency_overrides[require_auth] = override_require_auth
+
+@pytest.fixture(autouse=True)
+def without_auth(monkeypatch):
+    """Only for the tests in this file. Other files must see the real check."""
+    monkeypatch.setitem(app.dependency_overrides, require_auth, override_require_auth)
 
 
 def _jpeg(size=(64,64)):

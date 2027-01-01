@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING, Any
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
+from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from api import errors
 from api.db import get_all, init_db
 from api.middleware import track_metrics
 
@@ -266,7 +266,11 @@ async def lifespan(app: FastAPI):
 
     yield
 
-app = FastAPI(title="Deepfake Recognition API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="DeepTrace API", version="0.1.0", lifespan=lifespan,
+    responses={"4XX": {"model": errors.ErrorAnswer, "description": "The request was refused"},
+               "5XX": {"model": errors.ErrorAnswer, "description": "The server could not answer"}},
+)
 
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -295,7 +299,7 @@ app.add_middleware(RateLimitHeadersMiddleware)
 for k, v in [("predictor", None), ("request_count", 0), ("error_count", 0), ("total_latency_ms", 0.0), ("start_time", time.time()), ("limiter", limiter)]:
     setattr(app.state, k, v)
 
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+errors.install(app)
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000").split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 app.middleware("http")(track_metrics)
 
@@ -324,7 +328,10 @@ def decode_image(contents: bytes) -> PILImage.Image:
         raise HTTPException(status_code=400, detail="Could not decode image.") from None
 
 
-NO_FACE_DETAIL = "No face found. DeepTrace only scores faces, so this file was not scored."
+NO_FACE_DETAIL = errors.problem(
+    "no_face", "No face found. DeepTrace only scores faces, so this file was not scored.",
+    "Use a picture where a face is clearly visible, seen from the front and not very small.",
+)
 
 
 def find_faces(image: PILImage.Image, max_faces: int, face_detect: bool = True) -> tuple[list, list]:
@@ -991,7 +998,7 @@ async def predict_video_async(
                 dst.write(chunk)
     except Exception as e:
         video_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Upload failed: {e}") from e
+        raise HTTPException(status_code=500, detail="The video could not be saved.") from e
 
     file_size = video_path.stat().st_size
     if file_size > auth.tier.max_video_mb * 1024 * 1024:
@@ -1327,7 +1334,8 @@ async def predict_audio(
     if not AUDIO_PIPELINE.loaded:
         raise HTTPException(
             status_code=503,
-            detail="Audio analysis is not available: this project has no trained audio model yet.",
+            detail=errors.problem("audio_unavailable", "Audio analysis is not available: this project has no trained audio model yet.",
+                                  "Nothing you can change in the request will help."),
         )
 
     ext = Path(file.filename or "upload.wav").suffix.lower()
@@ -1489,7 +1497,7 @@ async def reload_ensemble(auth: AuthContext = Depends(require_admin)):
                         if ENSEMBLE.strategy == "weighted_average" else None,
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Reload failed: {e}") from e
+        raise HTTPException(status_code=500, detail="The ensemble weights could not be loaded.") from e
 
 
 # ── System / Health / Config Endpoints ────────────────────────────────────────

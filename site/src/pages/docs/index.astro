@@ -58,11 +58,19 @@ for face in answer.json()["face_results"]:
     <p>Handle <code>inconclusive</code> as "no answer", not as "probably fine". See <a href={`${base}results/`}>how often the models are wrong</a> before you rely on any of this.</p>
 
     <h2>When it says no</h2>
+    <p>Every failed request has the same form. Use <code>code</code> in your program and show <code>message</code> to people.</p>
+    <pre tabindex="0"><code>{`{
+  "error": {
+    "code": "no_face",
+    "message": "No face found. DeepTrace only scores faces, so this file was not scored.",
+    "hint": "Use a picture where a face is clearly visible, seen from the front and not very small."
+  }
+}`}</code></pre>
     <dl>
       <dt>401</dt><dd>The key is missing, wrong or was revoked.</dd>
       <dt>403</dt><dd>Your key's tier does not include this endpoint.</dd>
       <dt>413, 415</dt><dd>The file is too large for your tier, or not a supported type.</dd>
-      <dt>422</dt><dd>No face was found. DeepTrace never scores a picture without a face.</dd>
+      <dt>422</dt><dd>No face was found (<code>no_face</code>), because DeepTrace never scores a picture without one. Or a parameter is wrong (<code>invalid_request</code>), and the message names it.</dd>
       <dt>429</dt><dd>Too many requests. The answer says how long to wait.</dd>
       <dt>503</dt><dd>The model could not be loaded, and the message says why. The usual reason is that Git LFS was not installed: run <code>git lfs pull</code>.</dd>
     </dl>

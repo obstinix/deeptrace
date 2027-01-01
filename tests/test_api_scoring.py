@@ -130,7 +130,7 @@ def test_photo_without_a_face_is_not_scored(client, trained, use_checkpoint, rou
     use_checkpoint(trained[0])
     main._ensure_model_loaded(ARCH)
     response = post(client, route, Image.open("tests/fixtures/group_noface.jpg"))
-    assert response.status_code == 422 and "No face found" in response.json()["detail"]
+    assert response.status_code == 422 and "No face found" in response.json()["error"]["message"]
 
 
 def test_group_ensemble_and_compare_score_every_face(client, trained, use_checkpoint):
@@ -162,7 +162,7 @@ def test_checkpoint_without_label_order_is_refused_with_the_reason(client, tmp_p
     torch.save({"epoch": 1, "model_state_dict": TinyNet().state_dict()}, tmp_path / "old.pth")
     use_checkpoint(tmp_path / "old.pth")
     response = post(client, "/api/predict/image", drawn_photo(0, False))
-    assert response.status_code == 503 and "Retrain the model" in response.json()["detail"]
+    assert response.status_code == 503 and "Retrain the model" in response.json()["error"]["message"]
 
 
 def test_heatmap_with_the_real_architecture(tmp_path, faces):
@@ -227,7 +227,7 @@ def test_loading_a_model_is_for_admins(client, monkeypatch):
 
 def test_audio_says_it_is_not_available(client):
     response = client.post("/api/predict/audio", files={"file": ("a.wav", b"RIFF", "audio/wav")})
-    assert response.status_code == 503 and "no trained audio model" in response.json()["detail"]
+    assert response.status_code == 503 and "no trained audio model" in response.json()["error"]["message"]
 
 
 def test_video_jobs_belong_to_the_key_that_sent_them(client, monkeypatch):
