@@ -1,0 +1,95 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "reports/**", "src/deepfake_recognition/preprocess.json", "src/deepfake_recognition/assets/**", "checkpoints/efficientnet_b0/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-deploy.txt
+
+      - name: Install the website's packages
+        working-directory: site
+        run: npm ci
+      - name: Compare the preprocessing with Python's results
+        working-directory: site
+        run: npm test
+      - name: Build
+        working-directory: site
+        run: npm run build
+      - name: Check the model file
+        working-directory: site
+        run: node scripts/check-model.mjs dist/models
+
+      - name: Score the parity pictures with PyTorch
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
+          git lfs pull --include "checkpoints/efficientnet_b0/best.pth"
+          pip install -q -r requirements-deploy.txt pytest
+          python tests/make_parity_fixtures.py --checkpoint checkpoints/efficientnet_b0/best.pth
+      - name: Test in a browser
+        working-directory: site
+        run: npx playwright test --project=chromium
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  # Safari's engine only has what the worker needs on a Mac. These do not hold back the deployment.
+  other-browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: webkit, os: macos-latest }
+          - { browser: firefox, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Examine photos in ${{ matrix.browser }}
+        working-directory: site
+        run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+          npm run build
+          npx playwright test --project=${{ matrix.browser }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
