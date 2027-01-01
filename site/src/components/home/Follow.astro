@@ -1,0 +1,112 @@
+---
+import pipeline from "../../data/pipeline.json";
+import { limits, outcome, score } from "../../lib/pipeline";
+import { params } from "../../lib/preprocess";
+import { percent } from "../../lib/reports";
+import { to } from "../../lib/site";
+import { MAPS, box, eyes, size } from "../../lib/trace";
+
+const maps = Array.from({ length: MAPS.columns * MAPS.rows }, (_, i) => i);
+const [w, h] = [MAPS.cell / MAPS.columns, MAPS.cell / MAPS.rows];
+const answer = outcome[0].toUpperCase() + outcome.slice(1);
+---
+<section class="follow" id="follow">
+  <div class="wrap">
+    <h2>Follow one face</h2>
+    <div class="track">
+      <div class="stage-side" aria-hidden="true">
+        <div class="held">
+          <canvas data-photo={to("samples/stylegan.jpg")} data-crop={to("how/crop.jpg")} data-maps={to("how/early.png")} data-heat={to("how/heat.jpg")}></canvas>
+          <div class="outcome" data-score={score}>
+            <div class="scale"><i style={`left:${limits.real_below * 100}%;right:${100 - limits.fake_above * 100}%`}></i><b></b></div>
+            <p class="ends small soft"><span>No traces</span><span class="number">Score {percent(score)}</span><span>Fake</span></p>
+            <p class="answer-word">{answer}</p>
+          </div>
+        </div>
+      </div>
+      <ol>
+        <li>
+          <figure class="still">
+            <img src={to("sheet/followed.webp")} width="640" height="640" alt="A woman's face with a pencilled box around it and a ring on each eye" loading="lazy" />
+            <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+              {["shade", "line"].map((name) => <g class={name}>{box.map((d) => <path d={d}></path>)}{eyes.map(({ x, y, path }) => <path d={path} transform={`translate(${x} ${y})`}></path>)}</g>)}
+            </svg>
+          </figure>
+          <div><h3>Find the face</h3><p>StyleGAN made this one, so it belongs to nobody. A small detector finds the face and both eyes, and is {percent(pipeline.confidence)} sure.</p></div>
+        </li>
+        <li>
+          <figure class="still"><img src={to("how/crop.jpg")} width="320" height="320" alt="The same face, cut out and turned upright" loading="lazy" /></figure>
+          <div><h3>Line it up</h3><p>The picture turns and scales until the eyes sit where they sit in every face it examines. The rest is cut away, down to {params.crop.size} by {params.crop.size} pixels.</p></div>
+        </li>
+        <li>
+          <figure class="still">
+            <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="The face as twelve grey tiles, each from a different map of the network">
+              {maps.map((i) => {
+                const [column, row] = [i % MAPS.columns, Math.floor(i / MAPS.columns)];
+                return (
+                  <svg x={(column * size) / MAPS.columns} y={(row * size) / MAPS.rows} width={size / MAPS.columns - 4} height={size / MAPS.rows - 4} viewBox={`${(i % MAPS.perRow) * MAPS.pitch + column * w} ${Math.floor(i / MAPS.perRow) * MAPS.pitch + row * h} ${w} ${h}`} preserveAspectRatio="none">
+                    <image href={to("how/early.png")} width="702" height="230"></image>
+                  </svg>
+                );
+              })}
+            </svg>
+          </figure>
+          <div><h3>Look for traces</h3><p>The first layers of the network react to edges and fine texture. Each tile comes from a different one of its {pipeline.channels.early[0]} maps, and bright means a strong reaction.</p></div>
+        </li>
+        <li>
+          <figure class="still">
+            <img src={to("how/heat.jpg")} width="320" height="320" alt="The face in grey, with red across the eyes and nose" loading="lazy" />
+            <div class="scale" aria-hidden="true"><i style={`left:${limits.real_below * 100}%;right:${100 - limits.fake_above * 100}%`}></i><b style={`left:${score * 100}%`}></b></div>
+          </figure>
+          <div><h3>Show why</h3><p>Red areas pushed the score towards fake. This face scores {percent(score)}, and the answer is "{outcome}".</p><p><a href={to("how-it-works/")}>See how it works, step by step</a></p></div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { follow } from "../../scripts/follow";
+  follow(document.getElementById("follow")!);
+</script>
+
+<style>
+  .follow { margin-top: clamp(5rem, 9vw, 8rem); }
+  .follow > .wrap > h2 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); line-height: 1.04; letter-spacing: -0.035em; }
+  .stage-side { display: none; }
+  ol { display: grid; gap: 3.5rem; margin-top: 2rem; }
+  li { display: grid; gap: 1.25rem; }
+  li > div { display: grid; gap: 0.75rem; max-width: 30em; }
+  h3 { font-size: var(--title); letter-spacing: -0.024em; line-height: 1.14; }
+  .still { position: relative; max-width: 30rem; }
+  .still img { width: 100%; height: auto; }
+  .still > svg { width: 100%; height: auto; }
+  .still > img + svg { position: absolute; inset: 0; height: 100%; }
+  .still image { image-rendering: pixelated; }
+  .still path { fill: none; stroke: var(--pencil); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  .still .shade path { stroke: rgb(22 24 23 / 0.5); stroke-width: 12; }
+  .scale { position: relative; height: 30px; border-bottom: 1px solid var(--ink); }
+  .still .scale { margin-top: 1rem; }
+  .scale i { position: absolute; bottom: 0; height: 9px; border-inline: 1px solid var(--ink); background: repeating-linear-gradient(115deg, var(--line-strong) 0 1px, transparent 1px 5px); }
+  .scale b { position: absolute; left: 0; bottom: -5px; width: 5px; height: 32px; margin-left: -2.5px; background: var(--pencil); outline: 1px solid var(--ink); rotate: 4deg; }
+
+  @media (min-width: 52rem) {
+    li { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2rem clamp(3rem, 6vw, 6rem); align-items: center; }
+  }
+  @media (min-width: 52rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .still { display: none; }
+    .track { --side: min(50vw, 46rem, calc(100dvh - 56px - 11.5rem)); margin-top: 1.75rem; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: clamp(3rem, 9vw, 9rem); }
+    .stage-side { display: block; }
+    .held { position: sticky; top: calc(56px + 2rem); }
+    .held canvas { width: var(--side); aspect-ratio: 1; background: var(--sheet); }
+    .outcome { width: var(--side); display: grid; grid-template-columns: 1fr auto; gap: 0 2rem; align-items: center; margin-top: 1rem; opacity: 0; }
+    .outcome .ends { grid-area: 2 / 1; display: flex; justify-content: space-between; margin-top: 0.5rem; }
+    .outcome .number { color: var(--ink); font-weight: 560; }
+    .answer-word { grid-area: 1 / 2 / 3; font-size: var(--title); font-weight: 620; letter-spacing: -0.024em; color: var(--red); transition: opacity var(--calm); }
+    ol { display: block; margin: 0; }
+    li { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 66dvh; align-content: center; }
+    li:first-child { min-height: 78dvh; }
+    li > div { transition: color var(--calm); }
+    li:not([data-now]) > div { color: var(--soft); }
+  }
+</style>
