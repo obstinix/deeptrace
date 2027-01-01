@@ -477,6 +477,7 @@ Versions come from the requirements files and `site/package-lock.json`, and a te
 | react | 19.3.1 | Interactive parts |
 | react-dom | 19.3.1 | Interactive parts |
 | typescript | 6.0.3 | Types |
+| sharp | 0.35.6 | Small pictures for the contact sheet, at build time |
 | onnxruntime-web | 1.31.1 | Runs both networks in the browser |
 | @fontsource-variable/schibsted-grotesk | 6.0.2 | Text |
 | @fontsource-variable/martian-mono | 6.0.3 | Code |
@@ -611,7 +612,7 @@ The browser tests use Google Chrome. The comparison with PyTorch needs its pictu
 
 ## Use it
 
-**On the website:** open [the site](https://obstinix.github.io/deeptrace/), choose a photo or a sample and move the loupe. [Examine](https://obstinix.github.io/deeptrace/examine/) adds videos, a comparison of two pictures and notes as a PDF. [Break it](https://obstinix.github.io/deeptrace/break-it/) damages a photo until the answer flips.
+**On the website:** open [the site](https://obstinix.github.io/deeptrace/), guess which 12 of the 24 faces were made by a computer, then choose a photo or a sample further down and move the loupe. [Examine](https://obstinix.github.io/deeptrace/examine/) adds videos, a comparison of two pictures and notes as a PDF. [Break it](https://obstinix.github.io/deeptrace/break-it/) damages a photo until the answer flips.
 
 **From a program:**
 
