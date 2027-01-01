@@ -1,5 +1,47 @@
 # Training log
 
-Earlier entries were withdrawn. They described runs whose reports are missing, and results that were measured on synthetic test data.
+Written by `scripts/summarise_reports.py` from the files in `reports/`. Every model was trained on StyleGAN faces and real photos, and every choice was made on validation pictures. Results on the test sets are in the [README](README.md#results).
 
-No valid run has been recorded yet. Each new run will add its hardware, settings, duration and a link to the evaluation report that a script wrote.
+Earlier entries were withdrawn: they described runs whose reports are missing, and results that were measured on synthetic test data.
+
+# Final models
+
+# Experiments
+
+One change at a time. A change is kept only if something improves beyond the 95% intervals and nothing gets worse beyond them.
+
+## `b0-1-baseline`
+
+| | |
+|---|---|
+| Model | EfficientNet-B0, 4.0 million parameters |
+| Computer | NVIDIA GeForce RTX 5070 Laptop GPU, PyTorch 2.11.0+cu128 |
+| Settings | 15 of 15 epochs, batch 64 in 1 part(s), learning rate 2e-05 to 5e-05 for the backbone and 0.0001 for the last layer |
+| Time | 75 minutes of training |
+| Best epoch | 14, validation AUC 0.99986 |
+| Validation | balanced accuracy 99.68% (99.59% to 99.75%), 99.60% of fakes caught, 0.25% of real photos wrongly flagged |
+
+## `b0-2-noise`
+
+Change against `b0-1-baseline`: noise augmentation: p 0.25 to 0.35, sigma up to 9 to 22. Clearly better: `noise_sigma_15`. Clearly worse: nothing. **Kept.**
+
+| | |
+|---|---|
+| Model | EfficientNet-B0, 4.0 million parameters |
+| Computer | NVIDIA GeForce RTX 5070 Laptop GPU, PyTorch 2.11.0+cu128 |
+| Settings | 15 of 15 epochs, batch 64 in 1 part(s), learning rate 2e-05 to 5e-05 for the backbone and 0.0001 for the last layer |
+| Time | 46 minutes of training |
+| Best epoch | 12, validation AUC 0.99976 |
+| Validation | balanced accuracy 99.59% (99.49% to 99.68%), 99.53% of fakes caught, 0.35% of real photos wrongly flagged |
+
+## `shuffled-labels`
+
+A check for cheating: the labels were shuffled, so the model must not learn anything. An AUC near 0.5 or below is the right result.
+
+| | |
+|---|---|
+| Model | EfficientNet-B0, 4.0 million parameters |
+| Computer | NVIDIA GeForce RTX 5070 Laptop GPU, PyTorch 2.11.0+cu128 |
+| Settings | 3 of 3 epochs, batch 64 in 1 part(s), learning rate 2e-05 to 5e-05 for the backbone and 0.0001 for the last layer |
+| Time | 5 minutes of training |
+| Best epoch | 2, validation AUC 0.47042 |
