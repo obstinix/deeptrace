@@ -1,0 +1,56 @@
+{
+  "model": "vit_b16",
+  "dataset": "gan140k",
+  "split": "val",
+  "checkpoint_sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
+  "git": {
+    "commit": "29459179201bfa528fe4dfd0be578a1feb70853d",
+    "uncommitted_changes": true
+  },
+  "temperature": {
+    "value": 0.460201,
+    "fitted_on_images": 9450,
+    "calibration_error_before": 0.024952,
+    "calibration_error_after": 0.000189,
+    "measured_on_images": 9646
+  },
+  "thresholds": {
+    "real_below": 0.0007,
+    "fake_above": 0.5,
+    "precision_target": 0.999,
+    "checkpoint_sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
+    "chosen_on": "the other half of validation, damaged like online pictures: clean, jpeg_70, jpeg_50, jpeg_30, downscale_half, downscale_quarter, blur_sigma_1, noise_sigma_5"
+  },
+  "outcomes_on_damaged_pictures": {
+    "precision": {
+      "likely_fake": 1.0,
+      "likely_real": 0.999139
+    },
+    "real_images": {
+      "likely_real": 0.998199,
+      "likely_fake": 0.0,
+      "inconclusive": 0.001801
+    },
+    "fake_images": {
+      "likely_real": 0.00086,
+      "likely_fake": 0.998279,
+      "inconclusive": 0.00086
+    }
+  },
+  "outcomes_on_clean_pictures": {
+    "precision": {
+      "likely_fake": 1.0,
+      "likely_real": 1.0
+    },
+    "real_images": {
+      "likely_real": 0.9992,
+      "likely_fake": 0.0,
+      "inconclusive": 0.0008
+    },
+    "fake_images": {
+      "likely_real": 0.0,
+      "likely_fake": 0.99957,
+      "inconclusive": 0.00043
+    }
+  }
+}

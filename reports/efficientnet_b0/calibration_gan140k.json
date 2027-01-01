@@ -1,0 +1,56 @@
+{
+  "model": "efficientnet_b0",
+  "dataset": "gan140k",
+  "split": "val",
+  "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+  "git": {
+    "commit": "29459179201bfa528fe4dfd0be578a1feb70853d",
+    "uncommitted_changes": true
+  },
+  "temperature": {
+    "value": 0.564656,
+    "fitted_on_images": 9450,
+    "calibration_error_before": 0.026433,
+    "calibration_error_after": 0.001098,
+    "measured_on_images": 9646
+  },
+  "thresholds": {
+    "real_below": 0.1686,
+    "fake_above": 0.6416,
+    "precision_target": 0.995,
+    "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+    "chosen_on": "the other half of validation, damaged like online pictures: clean, jpeg_70, jpeg_50, jpeg_30, downscale_half, downscale_quarter, blur_sigma_1, noise_sigma_5"
+  },
+  "outcomes_on_damaged_pictures": {
+    "precision": {
+      "likely_fake": 0.99517,
+      "likely_real": 0.995033
+    },
+    "real_images": {
+      "likely_real": 0.990995,
+      "likely_fake": 0.004803,
+      "inconclusive": 0.004203
+    },
+    "fake_images": {
+      "likely_real": 0.004947,
+      "likely_fake": 0.989675,
+      "inconclusive": 0.005378
+    }
+  },
+  "outcomes_on_clean_pictures": {
+    "precision": {
+      "likely_fake": 0.997391,
+      "likely_real": 0.997413
+    },
+    "real_images": {
+      "likely_real": 0.994997,
+      "likely_fake": 0.002602,
+      "inconclusive": 0.002401
+    },
+    "fake_images": {
+      "likely_real": 0.002581,
+      "likely_fake": 0.994407,
+      "inconclusive": 0.003011
+    }
+  }
+}

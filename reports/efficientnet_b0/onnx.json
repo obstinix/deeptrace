@@ -1,0 +1,45 @@
+{
+  "model": "efficientnet_b0",
+  "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+  "git": {
+    "commit": "29459179201bfa528fe4dfd0be578a1feb70853d",
+    "uncommitted_changes": true
+  },
+  "compared_on": {
+    "dataset": "gan140k",
+    "split": "val",
+    "images": 4000
+  },
+  "pytorch_balanced_accuracy": 0.9955,
+  "allowed_drop": 0.005,
+  "versions": {
+    "fp32": {
+      "bytes": 16021148,
+      "sha256": "bfc24f295c05f320a1ef021204d00e873fe75aefb4ff6095ac3dfda60863f0ae",
+      "balanced_accuracy": 0.9955,
+      "auc": 0.999895,
+      "balanced_accuracy_drop": 0.0,
+      "p_fake_difference_mean": 0.0,
+      "p_fake_difference_max": 7e-06
+    },
+    "fp16": {
+      "bytes": 8060531,
+      "sha256": "c3d60280e4d2dfaeb752de3c2d8fe63776d76047cdb09dbca72773711ff887f3",
+      "balanced_accuracy": 0.9955,
+      "auc": 0.999895,
+      "balanced_accuracy_drop": 0.0,
+      "p_fake_difference_mean": 0.000142,
+      "p_fake_difference_max": 0.020687
+    },
+    "int8": {
+      "bytes": 4815608,
+      "sha256": "00e4e93aad26ab4c71ff07f3ad4c529730eb17ad61b65edf286d0246d1b6dd7d",
+      "balanced_accuracy": 0.50475,
+      "auc": 0.623912,
+      "balanced_accuracy_drop": 0.49075,
+      "p_fake_difference_mean": 0.465047,
+      "p_fake_difference_max": 0.975583
+    }
+  },
+  "shipped": "fp16"
+}

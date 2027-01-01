@@ -1,0 +1,6 @@
+{
+  "real_below": 0.1686,
+  "fake_above": 0.6416,
+  "precision_target": 0.995,
+  "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9"
+}

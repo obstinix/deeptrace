@@ -1,0 +1,13 @@
+{
+  "temperature": 0.4781158710648624,
+  "fit_meta": {
+    "n_val_samples": 9450,
+    "temperature": 0.478116,
+    "pre_ece": 0.026215,
+    "post_ece": 0.000812,
+    "ece_improvement": 0.025403,
+    "converged": true,
+    "nll_final": 0.005097
+  },
+  "checkpoint_sha256": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb"
+}

@@ -1,0 +1,56 @@
+{
+  "dataset": "gan140k",
+  "split": "val, second half, damaged like online pictures",
+  "images": 9646,
+  "git": {
+    "commit": "29459179201bfa528fe4dfd0be578a1feb70853d",
+    "uncommitted_changes": true
+  },
+  "checkpoints": {
+    "efficientnet_b0": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+    "efficientnet_b3": "9099530d680fe290d394f06be85a95f9a1d6d5166b9a1e21ead1c1b4e3ee32fb",
+    "vit_b16": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e"
+  },
+  "results": {
+    "efficientnet_b0": {
+      "balanced_accuracy": 0.992911,
+      "auc": 0.999265,
+      "recall": 0.991826,
+      "false_positive_rate": 0.006004
+    },
+    "efficientnet_b3": {
+      "balanced_accuracy": 0.99515,
+      "auc": 0.999841,
+      "recall": 0.992902,
+      "false_positive_rate": 0.002602
+    },
+    "vit_b16": {
+      "balanced_accuracy": 0.99914,
+      "auc": 0.999996,
+      "recall": 0.998279,
+      "false_positive_rate": 0.0
+    },
+    "mean": {
+      "balanced_accuracy": 0.998824,
+      "auc": 0.999997,
+      "recall": 0.997849,
+      "false_positive_rate": 0.0002
+    },
+    "logistic regression": {
+      "balanced_accuracy": 0.999362,
+      "auc": 0.999997,
+      "recall": 0.998924,
+      "false_positive_rate": 0.0002
+    }
+  },
+  "best_single": "vit_b16",
+  "best_combination": "logistic regression",
+  "difference_in_balanced_accuracy": {
+    "value": 0.000223,
+    "confidence_95": [
+      -0.0003,
+      0.000753
+    ]
+  },
+  "kept": false
+}

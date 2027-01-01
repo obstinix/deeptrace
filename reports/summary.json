@@ -13,43 +13,43 @@
           "fake": 9106
         },
         "threshold": 0.5,
-        "checkpoint_sha256": "8b365a4eb0b663fdc5f68c458641c2e5fec2ca74de52f4c7e1b726056d01beea",
-        "balanced_accuracy": 0.996772,
-        "auc": 0.999842,
-        "recall": 0.996047,
-        "false_positive_rate": 0.002503,
-        "equal_error_rate": 0.003404,
-        "precision": 0.997251,
-        "f1": 0.996649,
-        "calibration_error": 0.026331,
+        "checkpoint_sha256": "c5a2b7d7ba87cfff81f68251bf35d6f84ab6749eee7fb69c8f54c25c4f3607b9",
+        "balanced_accuracy": 0.995887,
+        "auc": 0.999685,
+        "recall": 0.995278,
+        "false_positive_rate": 0.003504,
+        "equal_error_rate": 0.004173,
+        "precision": 0.996153,
+        "f1": 0.995715,
+        "calibration_error": 0.026261,
         "confidence_95": {
           "balanced_accuracy": [
-            0.99595,
-            0.997515
+            0.994898,
+            0.996778
           ],
           "auc": [
-            0.999667,
-            0.999951
+            0.999412,
+            0.999893
           ],
           "recall": [
-            0.994635,
-            0.997234
+            0.993746,
+            0.996523
           ],
           "false_positive_rate": [
-            0.001595,
-            0.003577
+            0.002398,
+            0.004812
           ],
           "equal_error_rate": [
-            0.002623,
-            0.00455
+            0.003202,
+            0.005122
           ],
           "precision": [
-            0.996066,
-            0.998252
+            0.994758,
+            0.997349
           ],
           "f1": [
-            0.99581,
-            0.997412
+            0.994684,
+            0.996633
           ]
         },
         "called_fake_by_source": null
@@ -125,7 +125,7 @@
           "fake": 9106
         },
         "threshold": 0.5,
-        "checkpoint_sha256": "45f0be6edd99f741ed74973c46ad4698bd4a228d59f5e734fdc927f5642cc6b3",
+        "checkpoint_sha256": "3aeb4868582398577c4c098340d226a9bbfd3866e0bea0e2a5ed19e5756a2d1e",
         "balanced_accuracy": 0.99962,
         "auc": 1.0,
         "recall": 0.999341,
@@ -133,7 +133,7 @@
         "equal_error_rate": 0.000329,
         "precision": 0.99989,
         "f1": 0.999616,
-        "calibration_error": 0.024985,
+        "calibration_error": 0.000356,
         "confidence_95": {
           "balanced_accuracy": [
             0.999343,
