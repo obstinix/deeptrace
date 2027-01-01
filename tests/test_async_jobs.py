@@ -110,7 +110,7 @@ def test_set_result(mock_redis):
     mock_redis.set.assert_any_call(
         f"deeptrace:job:{job_id}:result",
         json.dumps(result),
-        ex=3600
+        ex=storage.JOB_TTL_SECONDS
     )
 
     # Verify status is changed to "done"

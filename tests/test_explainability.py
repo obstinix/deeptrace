@@ -26,9 +26,9 @@ def test_explain_cache_success():
         time.sleep(0.1)
         return x + y
 
-    job_id = cache.submit(job_fn, 5, 7)
+    job_id = cache.submit(lambda: job_fn(5, 7))
     status = cache.get(job_id)
-    assert status["status"] in ("pending", "done")
+    assert status["status"] in ("pending", "running", "done")
 
     # Wait for completion
     time.sleep(0.3)
@@ -49,7 +49,7 @@ def test_explain_cache_error():
     time.sleep(0.2)
     status = cache.get(job_id)
     assert status["status"] == "error"
-    assert "Job crashed!" in status["error"]
+    assert "Job crashed!" not in status["error"] and "problem on the server" in status["error"]
 
 
 def test_lime_explainer_prediction_wrapper():

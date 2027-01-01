@@ -1,102 +1,91 @@
-"""
-src/deepfake_recognition/utils/explainability/explainability_cache.py
-
-In-process async job store for LIME / SHAP explain jobs.
-Jobs are submitted, run in a ThreadPoolExecutor, and polled via job ID.
-
-Usage:
-    cache = ExplainCache(max_workers=2, ttl_seconds=300)
-    job_id = cache.submit(fn, args)
-    result = cache.get(job_id)   # {"status": "pending"|"done"|"error", ...}
-"""
 from __future__ import annotations
 
+import logging
+import threading
 import time
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
+
+log = logging.getLogger(__name__)
+
+OnFinish = Callable[[str, dict[str, Any]], None]
 
 
 class ExplainCache:
-    """
-    Thread-safe in-process job store for async explainability jobs.
-
-    Args:
-        max_workers: Max concurrent LIME/SHAP jobs.
-                     Keep at 1–2 — these are CPU-bound and memory-heavy.
-        ttl_seconds: How long to keep completed results in memory.
-                     After TTL, results are evicted on the next get() call.
-    """
-
     def __init__(self, max_workers: int = 2, ttl_seconds: int = 300):
-        self._executor   = ThreadPoolExecutor(max_workers=max_workers)
-        self._jobs: dict[str, dict] = {}
-        self._ttl        = ttl_seconds
+        self._executor = ThreadPoolExecutor(max_workers=max_workers)
+        self._jobs: dict[str, dict[str, Any]] = {}
+        self._futures: dict[str, Future[None]] = {}
+        self._on_finish: dict[str, OnFinish] = {}
+        self._lock = threading.Lock()
+        self._ttl = ttl_seconds
 
-    def submit(
-        self,
-        fn:    Callable,
-        *args: Any,
-        **kwargs: Any,
-    ) -> str:
-        """
-        Submit a job. Returns a job_id string immediately.
-        fn is called in a background thread with *args, **kwargs.
-        """
+    def submit(self, fn: Callable[[], Any], owner: str | None = None, on_finish: OnFinish | None = None) -> str:
         job_id = str(uuid.uuid4())
-        self._jobs[job_id] = {
-            "status":     "pending",
-            "submitted":  time.time(),
-            "completed":  None,
-            "result":     None,
-            "error":      None,
-        }
-
-        def _run():
-            try:
-                result = fn(*args, **kwargs)
-                self._jobs[job_id].update({
-                    "status":    "done",
-                    "completed": time.time(),
-                    "result":    result,
-                })
-            except Exception as e:
-                self._jobs[job_id].update({
-                    "status":    "error",
-                    "completed": time.time(),
-                    "error":     str(e),
-                })
-
-        self._executor.submit(_run)
+        with self._lock:
+            self._evict()
+            self._jobs[job_id] = {"job_id": job_id, "status": "pending", "submitted": time.time(), "completed": None,
+                                  "result": None, "error": None, "owner": owner}
+            if on_finish:
+                self._on_finish[job_id] = on_finish
+            self._futures[job_id] = self._executor.submit(self._run, job_id, fn)
         return job_id
 
-    def get(self, job_id: str) -> dict | None:
-        """
-        Get the status/result of a job. Returns None if job_id is unknown.
-        Evicts expired completed jobs.
-        """
-        job = self._jobs.get(job_id)
-        if job is None:
-            return None
+    def _run(self, job_id: str, fn: Callable[[], Any]) -> None:
+        with self._lock:
+            if self._jobs[job_id]["status"] != "pending":
+                return
+            self._jobs[job_id]["status"] = "running"
+        try:
+            result = fn()
+        except Exception as error:
+            log.warning("explanation %s failed", job_id, exc_info=error)
+            self._finish(job_id, "error", error="The explanation could not be made because of a problem on the server.")
+        else:
+            self._finish(job_id, "done", result=result)
 
-        # Evict expired completed jobs
-        if job["status"] in ("done", "error"):
-            if job["completed"] and (time.time() - job["completed"]) > self._ttl:
-                del self._jobs[job_id]
-                return None
+    def _finish(self, job_id: str, status: str, **values: Any) -> bool:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None or job["completed"] is not None:
+                return False
+            job.update(status=status, completed=time.time(), **values)
+            self._futures.pop(job_id, None)
+            on_finish = self._on_finish.pop(job_id, None)
+            finished = dict(job)
+        if on_finish:
+            try:
+                on_finish(job_id, finished)
+            except Exception:
+                log.exception("the notification for explanation %s failed", job_id)
+        return True
 
-        return {
-            "job_id":    job_id,
-            "status":    job["status"],
-            "submitted": job["submitted"],
-            "completed": job.get("completed"),
-            "result":    job.get("result"),
-            "error":     job.get("error"),
-        }
+    def _evict(self) -> None:
+        oldest = time.time() - self._ttl
+        for job_id in [name for name, job in self._jobs.items() if job["completed"] and job["completed"] < oldest]:
+            del self._jobs[job_id]
+
+    def get(self, job_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            self._evict()
+            job = self._jobs.get(job_id)
+            return dict(job) if job else None
+
+    def cancel(self, job_id: str) -> bool:
+        future = self._futures.get(job_id)
+        if future:
+            future.cancel()
+        return self._finish(job_id, "cancelled")
+
+    def active_count(self, owner: str) -> int:
+        with self._lock:
+            return sum(job["owner"] == owner and job["completed"] is None for job in self._jobs.values())
 
     def pending_count(self) -> int:
-        return sum(1 for j in self._jobs.values() if j["status"] == "pending")
+        with self._lock:
+            return sum(job["status"] == "pending" for job in self._jobs.values())
 
-    def shutdown(self):
-        self._executor.shutdown(wait=False)
+    def shutdown(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)

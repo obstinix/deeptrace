@@ -1,23 +1,7 @@
-"""
-worker/storage.py
-
-Redis-backed job result store for DeepTrace video jobs.
-
-Separate from Celery's result backend (which stores task state).
-This store holds structured progress events and the final result dict,
-accessible by job_id from both the API and the worker.
-
-Key schema:
-  deeptrace:job:{job_id}:meta     — JSON: job metadata (submitted, filename, model, etc.)
-  deeptrace:job:{job_id}:progress — Redis list (LPUSH): JSON progress event objects
-  deeptrace:job:{job_id}:result   — JSON: final result dict (set on completion)
-  deeptrace:jobs                  — Redis sorted set: job_id → submitted_ts (for listing)
-
-TTL: all keys expire after JOB_TTL_SECONDS (default 3600 = 1 hour).
-"""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 import uuid
@@ -25,192 +9,142 @@ from typing import Any
 
 import redis
 
+from worker import events
+from worker.redis_url import broker_url
 
-def _sanitize_redis_url(val: str) -> str:
-    raw_val = val
-    val = (val or "").strip()
-    if not val:
-        return ""
-    if "redis://" in val:
-        val = val[val.find("redis://"):]
-    elif "rediss://" in val:
-        val = val[val.find("rediss://"):]
-    val = val.split()[0]
-    if "rediss://" not in val and ("--tls" in raw_val or "upstash.io" in val):
-        val = val.replace("redis://", "rediss://")
-    if val.startswith("rediss://") and "ssl_cert_reqs=" not in val:
-        separator = "&" if "?" in val else "?"
-        val = f"{val}{separator}ssl_cert_reqs=none"
-    return val.strip()
+log = logging.getLogger("deeptrace.worker")
 
-REDIS_URL       = _sanitize_redis_url(os.environ.get("CELERY_BROKER_URL")) or "redis://localhost:6379/0"
-JOB_TTL_SECONDS = int(os.environ.get("DEEPTRACE_JOB_TTL", "3600"))
+REDIS_URL = broker_url()
+JOB_TTL_SECONDS = int(os.environ.get("DEEPTRACE_JOB_TTL", "86400"))
+TERMINAL = ("done", "error", "cancelled")
 
-_KEY_META     = "deeptrace:job:{job_id}:meta"
+_KEY_META = "deeptrace:job:{job_id}:meta"
 _KEY_PROGRESS = "deeptrace:job:{job_id}:progress"
-_KEY_RESULT   = "deeptrace:job:{job_id}:result"
-_KEY_JOBS     = "deeptrace:jobs"
+_KEY_RESULT = "deeptrace:job:{job_id}:result"
+_KEY_FINAL = "deeptrace:job:{job_id}:final"
+_KEY_JOBS = "deeptrace:jobs"
 
 
 def _r() -> redis.Redis:
-    """Return a Redis connection. Called per-operation — no persistent connection held."""
     return redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
 
-# ---------------------------------------------------------------------------
-# Job lifecycle
-# ---------------------------------------------------------------------------
-
-def create_job(
-    filename:  str,
-    model:     str,
-    file_size: int,
-    options:   dict[str, Any] | None = None,
-) -> str:
-    """
-    Register a new job in Redis. Returns the job_id.
-    Called from the FastAPI endpoint before submitting to Celery.
-    """
-    job_id  = str(uuid.uuid4())
-    now     = time.time()
-    meta    = {
-        "job_id":    job_id,
-        "status":    "pending",
-        "submitted": now,
-        "filename":  filename,
-        "file_size": file_size,
-        "model":     model,
-        "options":   options or {},
-        "celery_id": None,
+def create_job(filename: str, model: str, file_size: int, options: dict[str, Any] | None = None) -> str:
+    job_id = str(uuid.uuid4())
+    now = time.time()
+    meta = {
+        "job_id": job_id, "status": "pending", "submitted": now, "filename": filename, "file_size": file_size,
+        "model": model, "options": options or {}, "celery_id": None,
     }
-    r = _r()
-    pipe = r.pipeline()
+    pipe = _r().pipeline()
     pipe.set(_KEY_META.format(job_id=job_id), json.dumps(meta), ex=JOB_TTL_SECONDS)
     pipe.zadd(_KEY_JOBS, {job_id: now})
+    pipe.zremrangebyscore(_KEY_JOBS, 0, now - JOB_TTL_SECONDS)
     pipe.expire(_KEY_JOBS, JOB_TTL_SECONDS)
     pipe.execute()
     return job_id
 
 
-def set_celery_id(job_id: str, celery_task_id: str) -> None:
-    """Record the Celery task ID on the job meta — used for cancellation."""
-    r   = _r()
-    raw = r.get(_KEY_META.format(job_id=job_id))
-    if raw:
-        meta = json.loads(raw)
-        meta["celery_id"] = celery_task_id
-        r.set(_KEY_META.format(job_id=job_id), json.dumps(meta), ex=JOB_TTL_SECONDS)
-
-
-def set_status(job_id: str, status: str) -> None:
-    """Update the job status field in meta."""
-    r   = _r()
+def _change_meta(client: redis.Redis, job_id: str, **changes: Any) -> dict[str, Any] | None:
     key = _KEY_META.format(job_id=job_id)
-    raw = r.get(key)
-    if raw:
-        meta = json.loads(raw)
-        meta["status"] = status
-        if status in ("done", "error", "cancelled"):
-            meta["completed"] = time.time()
-        r.set(key, json.dumps(meta), ex=JOB_TTL_SECONDS)
+    raw = client.get(key)
+    if not raw:
+        return None
+    meta = {**json.loads(raw), **changes}
+    client.set(key, json.dumps(meta), ex=JOB_TTL_SECONDS)
+    return meta
+
+
+def set_celery_id(job_id: str, celery_task_id: str) -> None:
+    _change_meta(_r(), job_id, celery_id=celery_task_id)
+
+
+def set_running(job_id: str) -> None:
+    client = _r()
+    if client.get(_KEY_FINAL.format(job_id=job_id)) is None:
+        _change_meta(client, job_id, status="running")
+
+
+def is_cancelled(job_id: str) -> bool:
+    return _r().get(_KEY_FINAL.format(job_id=job_id)) == "cancelled"
+
+
+def _finish(job_id: str, status: str, result: dict[str, Any] | None = None, error: str | None = None) -> bool:
+    client = _r()
+    if not client.set(_KEY_FINAL.format(job_id=job_id), status, nx=True, ex=JOB_TTL_SECONDS):
+        return False
+    answer = {"error": error} if error else result
+    if answer is not None:
+        client.set(_KEY_RESULT.format(job_id=job_id), json.dumps(answer), ex=JOB_TTL_SECONDS)
+    meta = _change_meta(client, job_id, status=status, completed=time.time())
+    owner = ((meta or {}).get("options") or {}).get("submitted_by")
+    if owner:
+        try:
+            events.publish(client, events.job_event(job_id, "video", status, owner, result, error))
+        except redis.RedisError:
+            log.exception("job %s ended, but its webhook event was lost", job_id)
+    return True
+
+
+def set_result(job_id: str, result: dict[str, Any]) -> bool:
+    return _finish(job_id, "done", result=result)
+
+
+def set_error(job_id: str, error: str) -> bool:
+    return _finish(job_id, "error", error=error)
+
+
+def set_cancelled(job_id: str) -> bool:
+    return _finish(job_id, "cancelled")
 
 
 def push_progress(job_id: str, event: dict[str, Any]) -> None:
-    """
-    Append a progress event to the job's progress list.
-    Events are stored newest-first (LPUSH) for efficient recent-N reads.
-    """
-    r   = _r()
+    client = _r()
     key = _KEY_PROGRESS.format(job_id=job_id)
-    r.lpush(key, json.dumps({**event, "ts": time.time()}))
-    r.expire(key, JOB_TTL_SECONDS)
+    client.lpush(key, json.dumps({**event, "ts": time.time()}))
+    client.expire(key, JOB_TTL_SECONDS)
 
-
-def set_result(job_id: str, result: dict[str, Any]) -> None:
-    """Store the final result dict and mark the job as done."""
-    r   = _r()
-    r.set(
-        _KEY_RESULT.format(job_id=job_id),
-        json.dumps(result),
-        ex=JOB_TTL_SECONDS,
-    )
-    set_status(job_id, "done")
-
-
-def set_error(job_id: str, error: str) -> None:
-    """Mark the job as failed with an error message."""
-    r   = _r()
-    r.set(
-        _KEY_RESULT.format(job_id=job_id),
-        json.dumps({"error": error}),
-        ex=JOB_TTL_SECONDS,
-    )
-    set_status(job_id, "error")
-
-
-# ---------------------------------------------------------------------------
-# Job retrieval
-# ---------------------------------------------------------------------------
 
 def get_job(job_id: str) -> dict[str, Any] | None:
-    """
-    Return the full job state dict for polling.
-    Returns None if the job is unknown or expired.
-    """
-    r    = _r()
-    raw  = r.get(_KEY_META.format(job_id=job_id))
+    client = _r()
+    raw = client.get(_KEY_META.format(job_id=job_id))
     if raw is None:
         return None
-
-    meta     = json.loads(raw)
-    progress = [
-        json.loads(e)
-        for e in (r.lrange(_KEY_PROGRESS.format(job_id=job_id), 0, 49) or [])
-    ]   # last 50 events, newest first
-    result_raw = r.get(_KEY_RESULT.format(job_id=job_id))
-    result     = json.loads(result_raw) if result_raw else None
-
+    meta = json.loads(raw)
+    progress = [json.loads(event) for event in client.lrange(_KEY_PROGRESS.format(job_id=job_id), 0, 49) or []]
+    result = client.get(_KEY_RESULT.format(job_id=job_id))
+    options = meta.get("options") or {}
     return {
-        "job_id":    job_id,
-        "status":    meta.get("status"),
+        "job_id": job_id,
+        "status": meta.get("status"),
         "submitted": meta.get("submitted"),
         "completed": meta.get("completed"),
-        "filename":  meta.get("filename"),
+        "filename": meta.get("filename"),
         "file_size": meta.get("file_size"),
-        "model":     meta.get("model"),
+        "model": meta.get("model"),
         "celery_id": meta.get("celery_id"),
-        "submitted_by": (meta.get("options") or {}).get("submitted_by"),
-        "progress":  progress,
-        "result":    result,
+        "submitted_by": options.get("submitted_by"),
+        "video_path": options.get("video_path"),
+        "progress": progress,
+        "result": json.loads(result) if result else None,
     }
 
 
 def list_jobs(limit: int = 20, submitted_by: str | None = None) -> list[dict[str, Any]]:
-    """The most recently submitted jobs, up to limit. With submitted_by, only those of that key."""
-    r       = _r()
-    job_ids = r.zrevrange(_KEY_JOBS, 0, -1)
-    jobs    = []
-    for jid in job_ids:
-        raw = r.get(_KEY_META.format(job_id=jid))
-        if raw:
-            meta = json.loads(raw)
-            if submitted_by is not None and (meta.get("options") or {}).get("submitted_by") != submitted_by:
-                continue
-            jobs.append({
-                "job_id":    jid,
-                "status":    meta.get("status"),
-                "submitted": meta.get("submitted"),
-                "filename":  meta.get("filename"),
-                "model":     meta.get("model"),
-            })
-            if len(jobs) == limit:
-                break
+    client = _r()
+    jobs: list[dict[str, Any]] = []
+    for job_id in client.zrevrange(_KEY_JOBS, 0, -1):
+        raw = client.get(_KEY_META.format(job_id=job_id))
+        if not raw:
+            continue
+        meta = json.loads(raw)
+        if submitted_by is not None and (meta.get("options") or {}).get("submitted_by") != submitted_by:
+            continue
+        jobs.append({name: meta.get(name) for name in ("job_id", "status", "submitted", "filename", "model")})
+        if len(jobs) == limit:
+            break
     return jobs
 
 
-def get_celery_id(job_id: str) -> str | None:
-    r   = _r()
-    raw = r.get(_KEY_META.format(job_id=job_id))
-    if raw:
-        return json.loads(raw).get("celery_id")
-    return None
+def count_active(submitted_by: str) -> int:
+    return sum(job["status"] not in TERMINAL for job in list_jobs(limit=1000, submitted_by=submitted_by))
