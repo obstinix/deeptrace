@@ -18,6 +18,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/docs/)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime_Web-1.31.1-005CED?style=flat-square&logo=onnx&logoColor=white)](https://onnxruntime.ai/docs/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://obstinix.github.io/deeptrace/docs/self-hosting/)
+[![Licence](https://img.shields.io/badge/code_licence-MIT-161817?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/obstinix/deeptrace?style=flat-square&logo=github&logoColor=white)](https://github.com/obstinix/deeptrace/stargazers)
 
 <a href="https://github.com/obstinix/deeptrace/releases/download/v0.1.0/deeptrace-demo-4k.mp4"><img src="docs/preview.gif" width="840" alt="The website examines a face made by StyleGAN, calls it likely fake, and a loupe shows the pixels and the heatmap"></a>
@@ -692,7 +693,7 @@ Documentation: [PyTorch](https://pytorch.org/docs/stable/), [timm](https://huggi
 
 ## Licence and credits
 
-The code has no licence yet: `LICENSE` is empty until the author decides, so ask before you reuse it.
+The code is under the [MIT License](LICENSE). The models and the training pictures are not: they keep their own terms, below.
 
 The training pictures are for non-commercial use, and the models follow those terms: research only. The BlazeFace model is Google's, under Apache 2.0. The fonts Schibsted Grotesk and Martian Mono are under the SIL Open Font License.
 
