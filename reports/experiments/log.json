@@ -335,5 +335,346 @@
         ]
       }
     }
+  },
+  {
+    "before": "b0-2-noise",
+    "after": "b0-3-framing",
+    "change": "framing augmentation: zoom up to 1.08 to 1.45",
+    "split": "val",
+    "better_beyond_interval": [
+      "crop_85pct",
+      "crop_70pct"
+    ],
+    "worse_beyond_interval": [
+      "downscale_quarter",
+      "blur_sigma_2"
+    ],
+    "kept_by_rule": false,
+    "conditions": {
+      "clean": {
+        "balanced_accuracy": [
+          0.995887,
+          0.994687
+        ],
+        "recall": [
+          0.995278,
+          0.99418
+        ],
+        "false_positive_rate": [
+          0.003504,
+          0.004805
+        ],
+        "auc": [
+          0.999685,
+          0.999804
+        ]
+      },
+      "jpeg_90": {
+        "balanced_accuracy": [
+          0.995114,
+          0.993804
+        ],
+        "recall": [
+          0.993631,
+          0.992313
+        ],
+        "false_positive_rate": [
+          0.003403,
+          0.004705
+        ],
+        "auc": [
+          0.9996,
+          0.999623
+        ]
+      },
+      "jpeg_70": {
+        "balanced_accuracy": [
+          0.994487,
+          0.993221
+        ],
+        "recall": [
+          0.99418,
+          0.99385
+        ],
+        "false_positive_rate": [
+          0.005205,
+          0.007407
+        ],
+        "auc": [
+          0.999726,
+          0.999614
+        ]
+      },
+      "jpeg_50": {
+        "balanced_accuracy": [
+          0.992453,
+          0.991322
+        ],
+        "recall": [
+          0.992313,
+          0.991654
+        ],
+        "false_positive_rate": [
+          0.007407,
+          0.009009
+        ],
+        "auc": [
+          0.999419,
+          0.999373
+        ]
+      },
+      "jpeg_30": {
+        "balanced_accuracy": [
+          0.987495,
+          0.984754
+        ],
+        "recall": [
+          0.986602,
+          0.985724
+        ],
+        "false_positive_rate": [
+          0.011612,
+          0.016216
+        ],
+        "auc": [
+          0.998697,
+          0.998569
+        ]
+      },
+      "downscale_half": {
+        "balanced_accuracy": [
+          0.995136,
+          0.993811
+        ],
+        "recall": [
+          0.995278,
+          0.994729
+        ],
+        "false_positive_rate": [
+          0.005005,
+          0.007107
+        ],
+        "auc": [
+          0.999673,
+          0.999547
+        ]
+      },
+      "downscale_quarter": {
+        "balanced_accuracy": [
+          0.979545,
+          0.975281
+        ],
+        "recall": [
+          0.981111,
+          0.980892
+        ],
+        "false_positive_rate": [
+          0.022022,
+          0.03033
+        ],
+        "auc": [
+          0.99689,
+          0.996318
+        ]
+      },
+      "blur_sigma_1": {
+        "balanced_accuracy": [
+          0.995346,
+          0.994066
+        ],
+        "recall": [
+          0.995497,
+          0.994839
+        ],
+        "false_positive_rate": [
+          0.004805,
+          0.006707
+        ],
+        "auc": [
+          0.99969,
+          0.999562
+        ]
+      },
+      "blur_sigma_2": {
+        "balanced_accuracy": [
+          0.982748,
+          0.978534
+        ],
+        "recall": [
+          0.981111,
+          0.980892
+        ],
+        "false_positive_rate": [
+          0.015616,
+          0.023824
+        ],
+        "auc": [
+          0.99761,
+          0.997126
+        ]
+      },
+      "blur_sigma_3": {
+        "balanced_accuracy": [
+          0.936068,
+          0.93919
+        ],
+        "recall": [
+          0.893257,
+          0.912915
+        ],
+        "false_positive_rate": [
+          0.021121,
+          0.034535
+        ],
+        "auc": [
+          0.983908,
+          0.983373
+        ]
+      },
+      "noise_sigma_5": {
+        "balanced_accuracy": [
+          0.993396,
+          0.991906
+        ],
+        "recall": [
+          0.994399,
+          0.993521
+        ],
+        "false_positive_rate": [
+          0.007608,
+          0.00971
+        ],
+        "auc": [
+          0.999396,
+          0.999292
+        ]
+      },
+      "noise_sigma_15": {
+        "balanced_accuracy": [
+          0.979611,
+          0.975127
+        ],
+        "recall": [
+          0.980343,
+          0.979684
+        ],
+        "false_positive_rate": [
+          0.021121,
+          0.029429
+        ],
+        "auc": [
+          0.996966,
+          0.99639
+        ]
+      },
+      "darker_40pct": {
+        "balanced_accuracy": [
+          0.992812,
+          0.991183
+        ],
+        "recall": [
+          0.989128,
+          0.987371
+        ],
+        "false_positive_rate": [
+          0.003504,
+          0.005005
+        ],
+        "auc": [
+          0.999381,
+          0.99943
+        ]
+      },
+      "brighter_40pct": {
+        "balanced_accuracy": [
+          0.991594,
+          0.989585
+        ],
+        "recall": [
+          0.990995,
+          0.988579
+        ],
+        "false_positive_rate": [
+          0.007808,
+          0.009409
+        ],
+        "auc": [
+          0.99924,
+          0.998769
+        ]
+      },
+      "greyscale": {
+        "balanced_accuracy": [
+          0.989005,
+          0.987994
+        ],
+        "recall": [
+          0.98792,
+          0.9877
+        ],
+        "false_positive_rate": [
+          0.00991,
+          0.011712
+        ],
+        "auc": [
+          0.998571,
+          0.998631
+        ]
+      },
+      "border_hidden_8pct": {
+        "balanced_accuracy": [
+          0.984923,
+          0.986752
+        ],
+        "recall": [
+          0.99407,
+          0.995827
+        ],
+        "false_positive_rate": [
+          0.024224,
+          0.022322
+        ],
+        "auc": [
+          0.997422,
+          0.997753
+        ]
+      },
+      "crop_85pct": {
+        "balanced_accuracy": [
+          0.992617,
+          0.995277
+        ],
+        "recall": [
+          0.989238,
+          0.995058
+        ],
+        "false_positive_rate": [
+          0.004004,
+          0.004505
+        ],
+        "auc": [
+          0.998834,
+          0.999446
+        ]
+      },
+      "crop_70pct": {
+        "balanced_accuracy": [
+          0.934215,
+          0.990735
+        ],
+        "recall": [
+          0.871733,
+          0.993081
+        ],
+        "false_positive_rate": [
+          0.003303,
+          0.011612
+        ],
+        "auc": [
+          0.989336,
+          0.998935
+        ]
+      }
+    }
   }
 ]

@@ -34,6 +34,19 @@ Change against `b0-1-baseline`: noise augmentation: p 0.25 to 0.35, sigma up to 
 | Best epoch | 12, validation AUC 0.99976 |
 | Validation | balanced accuracy 99.59% (99.49% to 99.68%), 99.53% of fakes caught, 0.35% of real photos wrongly flagged |
 
+## `b0-3-framing`
+
+Change against `b0-2-noise`: framing augmentation: zoom up to 1.08 to 1.45. Clearly better: `crop_85pct`, `crop_70pct`. Clearly worse: `downscale_quarter`, `blur_sigma_2`. **Not kept.**
+
+| | |
+|---|---|
+| Model | EfficientNet-B0, 4.0 million parameters |
+| Computer | NVIDIA GeForce RTX 5070 Laptop GPU, PyTorch 2.11.0+cu128 |
+| Settings | 15 of 15 epochs, batch 64 in 1 part(s), learning rate 2e-05 to 5e-05 for the backbone and 0.0001 for the last layer |
+| Time | 43 minutes of training |
+| Best epoch | 10, validation AUC 0.99983 |
+| Validation | balanced accuracy 99.47% (99.36% to 99.57%), 99.42% of fakes caught, 0.48% of real photos wrongly flagged |
+
 ## `shuffled-labels`
 
 A check for cheating: the labels were shuffled, so the model must not learn anything. An AUC near 0.5 or below is the right result.
