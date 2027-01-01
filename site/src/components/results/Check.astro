@@ -31,7 +31,7 @@ const people = Array.from(new Set(real.map((row: any) => row.photographer)));
     <p>The results are from this website's model. The API gave the same outcomes. EfficientNet-B3 called {check.totals.efficientnet_b3.stylegan} of 6 StyleGAN faces, {check.totals.efficientnet_b3.diffusion} of 6 diffusion faces and {check.totals.efficientnet_b3.real} of 12 real photos fake. For ViT-B/16 the numbers were {check.totals.vit_b16.stylegan}, {check.totals.vit_b16.diffusion} and {check.totals.vit_b16.real}.</p>
     <p>Each picture was compared with all {check.novelty.images_compared.toLocaleString("en")} images of the two datasets, by exact copy, by visual fingerprint and by face. There were {check.novelty.exact_copies} exact copies. The closest matches were looked at one by one, and none showed the same picture.</p>
     <p>The StyleGAN faces come from a StyleGAN that OpenMMLab trained on the same photos as the original, with new seeds. The other fakes come from Stable Diffusion XL. None of these people exist.</p>
-    <p>The real photos are free to use under CC0. They are by {people.join(", ")}, from StockSnap: {real.map((row: any, i: number) => <Fragment>{i > 0 && ", "}<a href={row.source}>{i + 1}</a></Fragment>)}.</p>
+    <p id="credits">The real photos are free to use under CC0. They are by {people.join(", ")}, from StockSnap: {real.map((row: any, i: number) => <Fragment>{i > 0 && ", "}<a href={row.source}>{i + 1}</a></Fragment>)}.</p>
   </div>
 </details>
 <style>

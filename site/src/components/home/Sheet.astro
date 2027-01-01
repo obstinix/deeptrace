@@ -1,0 +1,127 @@
+---
+import { faces, invented, key, leftOut, people } from "../../lib/sheet";
+import { to } from "../../lib/site";
+import { challenge, counted, headline, machine, yours } from "../../lib/verdict";
+
+const caught = faces.filter((face) => face.caught);
+const learned = caught.filter((face) => face.kind === "stylegan").length;
+const longest = `${yours({ invented, people, found: invented - 1, accused: people })} ${machine({ invented, caught: caught.length, learned, leftOut })}`;
+const room = longest.replace(/\S/g, "n");
+const title = headline(invented, people);
+---
+<section class="hero">
+  <div class="wrap">
+    <div class="band">
+      <h1 class:list={{ short: title.length < 36 }}>{title}</h1>
+      <div class="intro">
+        <p class="lead">{challenge(invented, people).map((line) => <span>{line} </span>)}</p>
+        <p class="go"><a class="button primary" href="#examine">Examine your own photo</a><a class="button" href={to("docs/")}>Read the docs</a></p>
+      </div>
+    </div>
+
+    <div class="game" id="game" data-waiting data-key={key} data-left-out={leftOut}>
+      <div class="proof" role="group" aria-label={`Contact sheet with ${faces.length} faces. The arrow keys move between them.`}>
+        <ol>
+          {faces.map(({ number, name }) => (
+            <li>
+              <button type="button" aria-pressed="false" data-round="0.94" data-inset="-5">
+                <span class="face">
+                  <img src={to(`sheet/${name}-168.webp`)} srcset={`${to(`sheet/${name}-168.webp`)} 168w, ${to(`sheet/${name}-336.webp`)} 336w`}
+                    sizes="(min-width: 64rem) min(10.5rem, 11.3vw), (min-width: 40rem) 15vw, 21vw" alt={`Face ${number}`} width="168" height="168" decoding="async" draggable="false" />
+                </span>
+              </button>
+              <p class="edge"><span aria-hidden="true">{number}</span><span class="label"></span></p>
+            </li>
+          ))}
+        </ol>
+        <canvas class="lens" aria-hidden="true" hidden></canvas>
+      </div>
+
+      <div class="answer">
+        <div class="before">
+          <p class="count">{counted(0)}</p>
+          <button class="button show" type="button">Show me</button>
+        </div>
+        <div class="after" inert>
+          <p class="verdict" role="status" data-room={room}></p>
+          <p class="next"><a href={to("results/#check")}>See every score</a><button class="button again" type="button">Start again</button></p>
+        </div>
+        <p class="small legend"><svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M17 1v16H1z"></path></svg>DeepTrace caught this one</p>
+        <p class="small soft credit">The real photos are free CC0 portraits. <a href={to("results/#credits")}>See who took them</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+<noscript><style>.answer .before { visibility: hidden; }</style></noscript>
+
+<script>
+  import { play } from "../../scripts/sheet";
+  play(document.getElementById("game")!);
+</script>
+
+<style is:global>
+  .hero { --head: clamp(2.625rem, 11.6vw, 4.25rem); --strip: 18px; --row: 3.25rem; overflow-x: clip; padding-top: clamp(0.5rem, 1.6dvh, 1.25rem); }
+  .hero .wrap { container-type: inline-size; }
+  .hero h1 { font-size: var(--head); line-height: 1; letter-spacing: -0.04em; text-wrap: balance; }
+  .hero .intro { display: grid; gap: 1.25rem 2rem; margin-block: 1rem 1.5rem; }
+  .hero .lead { text-wrap: pretty; line-height: 1.36; }
+  .hero .go { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+  .proof { --gap: 5px; position: relative; padding: var(--gap); background: #161817; color: #eceeed; outline: 1px solid var(--line); }
+  .proof ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--gap); }
+  .proof li { min-width: 0; }
+  .proof button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .proof button:focus-visible { z-index: 4; outline: 2px solid #161817; outline-offset: 0; box-shadow: 0 0 0 4px #fff; border-radius: 0; }
+  .proof .face { position: relative; display: block; background: #eceeed; opacity: var(--near, 1); transition: opacity 180ms linear; }
+  .proof .face > * { display: block; width: 100%; height: var(--tall, auto); aspect-ratio: var(--shape, 1); object-fit: cover; object-position: 50% 42%; }
+  .proof img { animation: develop 640ms cubic-bezier(0.3, 0.1, 0.4, 1) backwards; }
+  .proof .face canvas { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+  .proof .corner { position: absolute; right: 0; bottom: 0; width: clamp(16px, 15%, 24px); height: auto; z-index: 2; transform-origin: 100% 100%; animation: turn 260ms var(--ease) backwards; }
+  .proof .corner path, .legend path { fill: var(--pencil); stroke: #161817; stroke-width: 1.5; stroke-linejoin: round; }
+  .proof .edge { display: flex; gap: 0.5em; min-height: var(--strip); font: 400 10.5px / var(--strip) var(--mono); font-stretch: 75%; letter-spacing: 0; white-space: nowrap; color: #a5aba8; }
+  .proof .label { color: #eceeed; opacity: 0; transition: opacity 200ms; }
+  .proof .label.seen { opacity: 1; }
+  .proof .lens { position: absolute; left: 0; top: 0; width: clamp(8.5rem, 12vw, 11rem); aspect-ratio: 1; max-width: none; border-radius: 50%; pointer-events: none; z-index: 6; opacity: 0; transition: opacity 150ms; will-change: transform; box-shadow: 0 0 0 1.5px #161817, 0 0 0 5px #fff, 0 0 0 6px #a9afac, 0 14px 34px rgb(0 0 0 / 0.24); }
+  .proof .lens[hidden] { display: none; }
+  .proof .lens.on { opacity: 1; }
+  @keyframes develop { from { opacity: 0.06; } }
+  @keyframes turn { from { transform: scale(0); } }
+
+  .answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem 2rem; margin-top: 0.75rem; }
+  .answer .before, .answer .after { grid-area: 1 / 1; transition: opacity 200ms; }
+  .answer .before { display: flex; align-items: center; gap: 1.25rem; align-self: start; min-height: 44px; }
+  .answer .count { min-width: 9.5em; font-variant-numeric: tabular-nums; }
+  .answer .after { display: grid; gap: 0.75rem 2.5rem; align-items: start; }
+  .answer .verdict { display: grid; max-width: 47em; }
+  .answer .verdict::before { content: attr(data-room); visibility: hidden; }
+  .answer .verdict::before, .answer .verdict > span { grid-area: 1 / 1; }
+  .answer .verdict strong { font-weight: 620; }
+  .answer .next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; }
+  .answer .next a { display: inline-flex; align-items: center; min-height: 44px; }
+  .answer .legend { display: flex; align-items: center; gap: 0.5rem; transition: opacity 200ms; }
+  .game:not([data-shown]) :is(.after, .legend) { opacity: 0; visibility: hidden; }
+  .game[data-shown] .before { opacity: 0; visibility: hidden; }
+
+  @media (min-width: 40rem) {
+    .hero { --head: clamp(3.5rem, 8.4vw, 5rem); }
+    .hero .lead > span { display: block; }
+    .proof ol { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .answer { grid-template-columns: minmax(0, 1fr) auto; }
+    .answer .before, .answer .after { grid-column: 1 / -1; }
+    .answer .legend { grid-area: 2 / 1; }
+    .answer .credit { grid-area: 2 / 2; }
+  }
+  @media (min-width: 64rem) {
+    .hero h1 { font-size: min(6.9cqi, 10dvh, 6rem); }
+    .hero h1.short { white-space: nowrap; }
+    .hero .intro { grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-block: clamp(0.5rem, 1.4dvh, 1rem) clamp(0.75rem, 2dvh, 1.25rem); }
+    .hero .lead { font-size: clamp(1.125rem, 2.3dvh, 1.3125rem); }
+    .proof { --wide: calc((100cqi - 9 * var(--gap)) / 8); --tall: clamp(calc(var(--wide) * 0.74), calc((100dvh - var(--bar) - min(6.9cqi, 10dvh, 6rem) - 11rem) / 3 - var(--strip)), var(--wide)); --shape: auto; }
+    .proof ol { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .answer .after { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  @media (max-width: 60rem) {
+    .hero { --strip: 27px; }
+    .proof .edge { display: grid; grid-template-columns: auto 1fr; line-height: 12px; padding-top: 2px; white-space: normal; }
+  }
+</style>
