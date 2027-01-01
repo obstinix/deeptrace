@@ -1,0 +1,22 @@
+# Experiment 3: like efficientnet_b0.yaml, with tighter framing (zoom up to 1.45 instead of 1.08).
+# Values that are not listed use the defaults in src/deepfake_recognition/training/trainer.py
+# and src/deepfake_recognition/data/augment.py
+model:
+  architecture: efficientnet_b0
+  dropout: 0.2
+
+data:
+  manifest: data/manifests/gan140k.csv
+  threads: 8
+
+training:
+  epochs: 15
+  batch_size: 64  # images per optimiser step
+  accumulate: 1  # parts each batch is split into; doubles by itself if memory runs out
+
+augmentation:
+  noise:
+    p: 0.35
+    sigma: [1.0, 22.0]
+  affine:
+    scale: [0.94, 1.45]
